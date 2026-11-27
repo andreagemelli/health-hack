@@ -1,0 +1,42 @@
+# Scope for /graphify on context/. Run it with VCS ignores disabled (context/ is gitignored);
+# graphify-out/.graphify_build.json holds {"gitignore": false}.
+# Code gets free AST extraction; docs cost LLM tokens, so only curated docs are kept.
+context/data/
+context/libs/llama.cpp/
+context/specs/mcp/blog/
+context/specs/mcp/seps/
+context/specs/mcp/plugins/
+context/specs/mcp/tools/
+context/specs/mcp/scripts/
+context/specs/mcp/schema/*
+!context/specs/mcp/schema/2026-07-28/
+# media
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.svg
+*.mp4
+*.mov
+*.webm
+*.wav
+*.mp3
+*.m4a
+*.pdf
+# docs: drop all, then keep the curated set
+*.md
+*.mdx
+*.txt
+*.rst
+*.html
+!context/SOURCES.md
+!context/docs/*.md
+!context/models/*/README.md
+!context/apps/*/README.md
+!context/libs/*/README.md
+!context/apps/tracky/CLAUDE.md
+!context/specs/mcp/docs/specification/2026-07-28/index.mdx
+!context/specs/mcp/docs/specification/2026-07-28/architecture/*.mdx
+!context/specs/mcp/docs/specification/2026-07-28/server/*.mdx
+!context/specs/mcp/docs/specification/2026-07-28/server/**/*.mdx

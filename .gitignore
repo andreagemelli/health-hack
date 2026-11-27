@@ -1,0 +1,22 @@
+# context is fetched, not committed
+context/*
+!context/SOURCES.md
+!context/fetch.sh
+# graphify output stays local (regenerate with the skill)
+graphify-out/
+# secrets and local env
+.env
+.env.*
+# audio and models never committed
+*.wav
+*.mp3
+*.m4a
+*.gguf
+*.safetensors
+# OS / build
+.DS_Store
+build/
+.build/
+node_modules/
+__pycache__/
+.venv/
