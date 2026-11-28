@@ -2,11 +2,20 @@ import { Room } from 'colyseus';
 import { schema, t, MapSchema } from '@colyseus/schema';
 import { CODE, latest, merge } from './ingest.js';
 import { verifyToken } from './auth.js';
+import { ATTRIBUTES } from './hero.js';
+import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
+import { createStarterHero } from './party.js';
+import { getProfile, profiles } from './profile.js';
 
 const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean(),
-  steps: t.number(), mana: t.number(), linked: t.boolean() });
+  steps: t.number(), mana: t.number(), linked: t.boolean(),
+  heroClass: t.string(), level: t.number(), xp: t.number(), hair: t.string(),
+  skin: t.string(), hairStyle: t.string(), boots: t.string(), meditating: t.boolean(),
+  constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
+  weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string() });
 const TownState = schema({ heroes: t.map(Hero) });
 
+export const SAGE = { x: 7, z: 1 }; // the meditation circle in town
 const SIZE = 18; // the town is a square from -SIZE to SIZE
 const SPEED = 4; // units per second
 const clamp = (v) => Math.max(-SIZE, Math.min(SIZE, Number(v) || 0));
@@ -40,7 +49,8 @@ export class TownRoom extends Room {
   onCreate() {
     this.state.heroes = new MapSchema();
     SYNTHETIC.forEach(([name, color], i) => {
-      this.state.heroes.set(`synthetic-${i}`, new Hero({ name, color, x: rand(), z: rand(), synthetic: true }));
+      this.state.heroes.set(`synthetic-${i}`, new Hero({
+        name, color, x: rand(), z: rand(), synthetic: true, level: 2 + i, hair: HAIRS[i % HAIRS.length], ...DEFAULT_LOADOUT }));
     });
     this.setSimulationInterval((dt) => this.tick(dt / 1000), 100);
   }
@@ -64,7 +74,7 @@ export class TownRoom extends Room {
       this.players.set(client.sessionId, player);
     }
     this.state.heroes.set(client.sessionId, new Hero({
-      name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false }));
+      name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT }));
     this.bind(client.sessionId, String(options.code || '').toUpperCase());
     this.onHeroJoined?.(name, color);
   }
@@ -96,6 +106,9 @@ export class TownRoom extends Room {
     hero.linked = false;
     hero.steps = 0;
     hero.mana = 0;
+    const p = getProfile(code, { hero: createStarterHero(), name: hero.name, color: hero.color });
+    p.name = hero.name;
+    this.refresh(code);
     if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });
     return true;
   }
@@ -103,6 +116,36 @@ export class TownRoom extends Room {
   heroByCode(code) {
     const id = this.codes.get(code);
     return id ? this.state.heroes.get(id) : undefined;
+  }
+
+  // The Hero sits in the Sage's circle while its player meditates on the phone.
+  setMeditating(code, on) {
+    const hero = this.heroByCode(code);
+    if (!hero) return;
+    hero.meditating = !!on;
+    if (on) { // walk over and sit in the circle around the Sage
+      const a = Math.random() * Math.PI * 2;
+      this.targets.set(this.codes.get(code), { x: SAGE.x + 1.7 * Math.cos(a), z: SAGE.z + 1.7 * Math.sin(a) });
+    }
+  }
+
+  // The profile (progression, gear, look) changed, e.g. from the phone: the Hero in town mirrors it.
+  refresh(code) {
+    const hero = this.heroByCode(code);
+    const p = profiles.get(code);
+    if (!hero || !p) return false;
+    hero.color = p.color;
+    hero.hair = p.hair;
+    hero.skin = p.skin;
+    hero.hairStyle = p.hairStyle;
+    hero.boots = p.boots;
+    hero.mana = Math.max(hero.mana, p.hero.mana / 10);
+    hero.heroClass = p.hero.heroClass || 'Adventurer';
+    hero.level = p.hero.level;
+    hero.xp = p.hero.xp;
+    for (const a of ATTRIBUTES) hero[a] = p.hero.attributes[a];
+    Object.assign(hero, p.loadout);
+    return true;
   }
 
   // A day summary arrived for this code: the Hero mirrors it. New steps walk the Hero along the ring.

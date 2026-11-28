@@ -1,13 +1,16 @@
 import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Canvas } from '@react-three/fiber';
 import { Client } from '@colyseus/sdk';
 import { resolveCollision } from '../server/collision.js';
 import { DungeonArena } from './DungeonArena.jsx';
+import { GEAR, TUNICS, isUnlocked } from '../server/gear.js';
+import { ATTRIBUTES } from '../server/hero.js';
+import { Hero } from './Hero.jsx';
+import { HeroMenu } from './HeroMenu.jsx';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
-const COLORS = ['#6fa8dc', '#e06666', '#93c47d', '#f6b26b', '#8e7cc3', '#ffd966'];
+const COLORS = TUNICS;
 const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // matches server/ingest.js CODE
 
@@ -20,161 +23,6 @@ function pairingCode() {
   const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
   try { localStorage.setItem('pairingCode', code); } catch {}
   return code;
-}
-
-// Floating "+N steps" / "+1 water" bubbles and a little hop whenever the Hero's real-life numbers rise.
-function useGains(hero) {
-  const prev = useRef({ steps: hero.steps, mana: hero.mana });
-  const [gains, setGains] = useState([]);
-  const hop = useRef(0);
-  useEffect(() => {
-    const add = [];
-    if (hero.steps > prev.current.steps) add.push({ id: Math.random(), text: `+${hero.steps - prev.current.steps} steps`, kind: 'steps' });
-    if (hero.mana > prev.current.mana) add.push({ id: Math.random(), text: '+1 water, Mana up', kind: 'mana' });
-    prev.current = { steps: hero.steps, mana: hero.mana };
-    if (!add.length) return;
-    hop.current = 1;
-    setGains((g) => [...g, ...add]);
-    const ids = add.map((a) => a.id);
-    setTimeout(() => setGains((g) => g.filter((x) => !ids.includes(x.id))), 2000);
-  }, [hero.steps, hero.mana]);
-  return { gains, hop };
-}
-
-function Hero({ hero, me }) {
-  const ref = useRef();
-  const body = useRef();
-  const leftLeg = useRef();
-  const rightLeg = useRef();
-  const leftArm = useRef();
-  const rightArm = useRef();
-  const { gains, hop } = useGains(hero);
-  useFrame(({ clock }, dt) => {
-    if (!ref.current) return;
-    const dx = hero.x - ref.current.position.x;
-    const dz = hero.z - ref.current.position.z;
-    ref.current.position.x += dx * 0.2; // smooth the 10 Hz server updates
-    ref.current.position.z += dz * 0.2;
-    hop.current = Math.max(0, hop.current - dt * 2);
-    const moving = Math.hypot(dx, dz) > 0.02;
-    const t = clock.getElapsedTime();
-    if (body.current) {
-      const walkOrIdle = moving ? Math.abs(Math.sin(t * 10)) * 0.1 : Math.sin(t * 2.5) * 0.03;
-      body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + walkOrIdle;
-    }
-    const swing = moving ? Math.sin(t * 10) * 0.55 : 0;
-    if (leftLeg.current) leftLeg.current.rotation.x = swing;
-    if (rightLeg.current) rightLeg.current.rotation.x = -swing;
-    if (leftArm.current) leftArm.current.rotation.x = -swing * 0.7;
-    if (rightArm.current) rightArm.current.rotation.x = swing * 0.7;
-    if (moving) {
-      ref.current.rotation.y = Math.atan2(dx, dz);
-    }
-  });
-  return (
-    <group ref={ref} position={[hero.x, 0, hero.z]}>
-      {hero.mana > 0 && (
-        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.5, 0.5 + Math.min(0.5, hero.mana * 0.06), 32]} />
-          <meshBasicMaterial color="#6fc3ff" transparent opacity={0.7} />
-        </mesh>
-      )}
-      <group ref={body}>
-        {/* Boots / Legs */}
-        <group ref={leftLeg} position={[-0.14, 0.28, 0]}>
-          <mesh position={[0, -0.14, 0.03]} castShadow>
-            <boxGeometry args={[0.16, 0.26, 0.22]} />
-            <meshStandardMaterial color="#4a3728" roughness={0.8} />
-          </mesh>
-        </group>
-        <group ref={rightLeg} position={[0.14, 0.28, 0]}>
-          <mesh position={[0, -0.14, 0.03]} castShadow>
-            <boxGeometry args={[0.16, 0.26, 0.22]} />
-            <meshStandardMaterial color="#4a3728" roughness={0.8} />
-          </mesh>
-        </group>
-
-        {/* Tunic / Torso */}
-        <mesh position={[0, 0.62, 0]} castShadow>
-          <cylinderGeometry args={[0.26, 0.34, 0.62, 12]} />
-          <meshStandardMaterial color={hero.color} roughness={0.65} />
-        </mesh>
-        {/* Belt + Buckle */}
-        <mesh position={[0, 0.46, 0]} castShadow>
-          <cylinderGeometry args={[0.32, 0.33, 0.1, 12]} />
-          <meshStandardMaterial color="#5c4033" roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 0.46, 0.32]}>
-          <boxGeometry args={[0.12, 0.1, 0.04]} />
-          <meshStandardMaterial color="#ffd166" metalness={0.4} roughness={0.3} />
-        </mesh>
-
-        {/* Cape */}
-        <mesh position={[0, 0.6, -0.28]} rotation={[0.18, 0, 0]} castShadow>
-          <boxGeometry args={[0.46, 0.58, 0.06]} />
-          <meshStandardMaterial color="#3b4d6b" roughness={0.8} />
-        </mesh>
-
-        {/* Left Arm + Shield */}
-        <group ref={leftArm} position={[-0.36, 0.78, 0]}>
-          <mesh position={[0, -0.16, 0]} castShadow>
-            <capsuleGeometry args={[0.08, 0.22, 4, 8]} />
-            <meshStandardMaterial color={hero.color} roughness={0.65} />
-          </mesh>
-          <mesh position={[-0.08, -0.22, 0.12]} rotation={[Math.PI / 2, 0, 0.3]} castShadow>
-            <cylinderGeometry args={[0.2, 0.2, 0.06, 12]} />
-            <meshStandardMaterial color="#b0b8c4" metalness={0.35} roughness={0.4} />
-          </mesh>
-        </group>
-
-        {/* Right Arm + Sword */}
-        <group ref={rightArm} position={[0.36, 0.78, 0]}>
-          <mesh position={[0, -0.16, 0]} castShadow>
-            <capsuleGeometry args={[0.08, 0.22, 4, 8]} />
-            <meshStandardMaterial color={hero.color} roughness={0.65} />
-          </mesh>
-          <mesh position={[0.02, -0.28, 0.22]} rotation={[Math.PI / 3, 0, 0]} castShadow>
-            <boxGeometry args={[0.05, 0.48, 0.05]} />
-            <meshStandardMaterial color="#e2e8f0" metalness={0.5} roughness={0.25} />
-          </mesh>
-        </group>
-
-        {/* Head */}
-        <mesh position={[0, 1.18, 0]} castShadow>
-          <sphereGeometry args={[0.27, 16, 16]} />
-          <meshStandardMaterial color="#ffe0c7" roughness={0.6} />
-        </mesh>
-        {/* Hair / Hood */}
-        <mesh position={[0, 1.28, -0.03]} castShadow>
-          <sphereGeometry args={[0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-          <meshStandardMaterial color="#5c4033" roughness={0.75} />
-        </mesh>
-        {/* Eyes */}
-        {[-0.09, 0.09].map((ex) => (
-          <group key={ex} position={[ex, 1.2, 0.23]}>
-            <mesh>
-              <sphereGeometry args={[0.045, 8, 8]} />
-              <meshBasicMaterial color="#ffffff" />
-            </mesh>
-            <mesh position={[0, 0, 0.025]}>
-              <sphereGeometry args={[0.026, 8, 8]} />
-              <meshBasicMaterial color="#23324a" />
-            </mesh>
-          </group>
-        ))}
-      </group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <circleGeometry args={[0.45, 24]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.16} />
-      </mesh>
-      <Html position={[0, 2.05, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
-        {hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
-      </Html>
-      {gains.map((g) => (
-        <Html key={g.id} position={[0, 2.6, 0]} center className={`gain ${g.kind}`}>{g.text}</Html>
-      ))}
-    </group>
-  );
 }
 
 function Tree({ position, scale = 1 }) {
@@ -205,6 +53,68 @@ function CameraFollow({ target }) {
     camera.lookAt(target.x, 0.8, target.z);
   });
   return null;
+}
+
+// The Sage's meditation circle (server/town.js SAGE). Heroes walk here and glow while their player meditates.
+function Sage() {
+  return (
+    <group position={[7, 0, 1]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]} receiveShadow>
+        <circleGeometry args={[2.4, 48]} />
+        <meshStandardMaterial color="#e5e1ff" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.55, 0]} castShadow>
+        <coneGeometry args={[0.45, 1.1, 16]} />
+        <meshStandardMaterial color="#6f66e8" roughness={0.7} />
+      </mesh>
+      <mesh position={[0, 1.25, 0]} castShadow>
+        <sphereGeometry args={[0.26, 16, 16]} />
+        <meshStandardMaterial color="#f1c27d" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 1.02, 0.18]}>
+        <coneGeometry args={[0.16, 0.4, 12]} />
+        <meshStandardMaterial color="#f2f2f2" roughness={0.8} />
+      </mesh>
+      <Html position={[0, 1.9, 0]} center className="label calm">Sage: meditate together in the Companion</Html>
+    </group>
+  );
+}
+
+// The live town quiz, the same round as on the phones. A right answer grows Intelligence.
+function TownQuiz({ code }) {
+  const [open, setOpen] = useState(false);
+  const [round, setRound] = useState(null);
+  const [picked, setPicked] = useState(null);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const tick = () => fetch(`/api/quiz?code=${code}`).then((r) => r.json()).then((r) => alive && setRound(r)).catch(() => {});
+    tick();
+    const id = setInterval(tick, 1500);
+    return () => { alive = false; clearInterval(id); };
+  }, [open, code]);
+  const answer = (choice) => {
+    setPicked({ id: round.id, choice });
+    fetch('/api/quiz/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, id: round.id, choice }) });
+  };
+  if (!open) return <button className="quiz-btn" onClick={() => setOpen(true)}>Town quiz</button>;
+  const mine = picked?.id === round?.id ? picked.choice : null;
+  return (
+    <div className="panel quiz">
+      <div className="row"><strong>Town quiz</strong><button type="button" onClick={() => setOpen(false)}>Close</button></div>
+      {!round ? <p>Loading…</p> : (
+        <>
+          <p className="quiz-meta">{round.open ? `${round.secondsLeft}s left` : 'Answer revealed'} · {round.players} answering</p>
+          <p className="quiz-q">{round.question}</p>
+          {round.options.map((o, i) => (
+            <button key={i} type="button" disabled={!round.open || mine !== null}
+              className={`quiz-opt${mine === i ? ' picked' : ''}${!round.open && round.answer === i ? ' right' : ''}`} onClick={() => answer(i)}>{o}</button>
+          ))}
+          {!round.open && round.fact && <p className="quiz-fact">{round.fact}</p>}
+        </>
+      )}
+    </div>
+  );
 }
 
 function Town({ heroes, myId, onTap }) {
@@ -277,6 +187,7 @@ function Town({ heroes, myId, onTap }) {
         [-10, -4, 1.1], [9, -8, 1.2], [-7, 9, 0.95], [11, 6, 1.05],
         [3, 12, 1.0], [-13, 3, 1.15], [13, -2, 0.9], [-4, -12, 1.1],
       ].map(([x, z, s]) => <Tree key={`${x},${z}`} position={[x, 0, z]} scale={s} />)}
+      <Sage />
       {Object.entries(heroes).map(([id, h]) => <Hero key={id} hero={h} me={id === myId} />)}
       <CameraFollow target={myId ? heroes[myId] : null} />
     </>
@@ -466,6 +377,27 @@ function Npc() {
   );
 }
 
+// Celebrates what the phone just did: a level-up or a freshly unlocked piece of gear.
+function useProgressToast(me) {
+  const [text, setText] = useState('');
+  const prev = useRef(null);
+  useEffect(() => {
+    if (!me) return;
+    const sheet = { level: me.level, attributes: Object.fromEntries(ATTRIBUTES.map((a) => [a, me[a]])) };
+    const owned = new Set(GEAR.filter((g) => isUnlocked(g, sheet)).map((g) => g.id));
+    const old = prev.current;
+    prev.current = { level: me.level, owned };
+    if (!old) return;
+    const fresh = GEAR.filter((g) => owned.has(g.id) && !old.owned.has(g.id));
+    const msg = me.level > old.level ? `Level up! Lv ${me.level}` : fresh.length ? `Unlocked: ${fresh.map((g) => `${g.icon} ${g.name}`).join(', ')}` : '';
+    if (!msg) return;
+    setText(msg);
+    const id = setTimeout(() => setText(''), 4000);
+    return () => clearTimeout(id);
+  }, [me?.level, ...ATTRIBUTES.map((a) => me?.[a])]);
+  return text;
+}
+
 function App() {
   const saved = (() => {
     try { return JSON.parse(localStorage.getItem('health_hack_hero') || 'null'); } catch { return null; }
@@ -496,6 +428,8 @@ function App() {
     || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''));
   const joining = useRef(false);
   const mine = room && heroes[room.sessionId];
+  const [menu, setMenu] = useState(false);
+  const toast = useProgressToast(mine);
   const mineRef = useRef(mine);
   mineRef.current = mine;
 
@@ -656,7 +590,7 @@ function App() {
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
-          next[id] = { name: h.name, color: h.color, x: h.x, z: h.z, synthetic: h.synthetic, steps: h.steps, mana: h.mana, linked: h.linked };
+          next[id] = h.toJSON();
         });
         setHeroes(next);
       });
@@ -673,6 +607,16 @@ function App() {
     if (saved?.name && !room) join();
   }, []);
   useEffect(() => () => room?.leave(), [room]);
+  useEffect(() => {
+    if (!room) return;
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.key === 'c' || e.key === 'C') setMenu((m) => !m);
+      if (e.key === 'Escape') setMenu(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [room]);
 
   return (
     <>
@@ -736,6 +680,9 @@ function App() {
         </>
       ) : (
         <>
+          <button className="hero-btn" onClick={() => setMenu(true)}>Hero (C)</button>
+          {menu && mine && <HeroMenu hero={mine} code={code} onClose={() => setMenu(false)} />}
+          {toast && <div className="toast">{toast}</div>}
           <div className="hud">
             Tap the ground to walk · {Object.keys(heroes).length} heroes in town
             {starterHero ? ` · ${starterHero.heroClass} (${starterHero.ability})` : ''}
@@ -755,6 +702,7 @@ function App() {
           <QuestHud heroName={name || 'Hero'} />
           <button className="dungeon-btn" onClick={enterDungeon}>⚔️ Enter Co-op Dungeon</button>
           <Npc />
+          <TownQuiz code={code} />
         </>
       )}
     </>
