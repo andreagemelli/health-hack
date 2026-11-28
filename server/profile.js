@@ -139,7 +139,8 @@ export function logActivity(p, { type, withOthers = false }, day = today()) {
   const gains = Object.fromEntries(Object.keys(after).filter((k) => k !== 'level' && after[k] > before[k]).map((k) => [k, after[k] - before[k]]));
   const unlocked = unlockedIds(p.hero).filter((id) => !unlockedBefore.has(id));
   const entry = { at: Date.now(), type, label: a.label + (withOthers && !a.together ? ' with others' : ''), gains, unlocked, together: withOthers };
-  p.log = [entry, ...p.log].slice(0, LOG_SIZE);
+  // Strides (every 250 steps) cheer in town but stay out of the log, so real activities aren't pushed out.
+  if (a.kind !== 'stride') p.log = [entry, ...p.log].slice(0, LOG_SIZE);
   return { counted: true, entry, gains, leveledUp: after.level > before.level, unlocked };
 }
 

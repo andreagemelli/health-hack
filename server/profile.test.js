@@ -83,3 +83,11 @@ test('live activities: strides give small capped XP, a set of push-ups grows Str
   assert.equal(met.entry.label, 'Met someone at the café');
   assert.equal(met.entry.together, true);
 });
+
+test('strides cheer in town but never crowd real activities out of the log', () => {
+  const p = fresh('SSSSS');
+  logActivity(p, { type: 'gym' }, 4);
+  for (let i = 0; i < 30; i++) logActivity(p, { type: 'stride' }, 4);
+  assert.equal(p.log[0].type, 'gym');
+  assert.equal(p.log.filter((e) => e.type === 'stride').length, 0);
+});
