@@ -60,3 +60,15 @@ test('different biomes configure distinct state and scaling', () => {
   const vHp = [...volcano.state.enemies.values()][0].maxHp;
   assert.ok(vHp > mHp);
 });
+
+test('applyUpgrade grants multishot fan arrows and consumes upgrade point', () => {
+  const room = makeRoom();
+  room.onJoin({ sessionId: 'c1', auth: { username: 'Danny' } }, {});
+  const hero = room.state.heroes.get('c1');
+  hero.upgrades = 1;
+  assert.equal(room.applyUpgrade('c1', 'multishot'), true);
+  assert.equal(hero.multishot, 2);
+  assert.equal(hero.upgrades, 0);
+  room.tick(0.1);
+  assert.equal(room.state.projectiles.size, 2);
+});

@@ -70,6 +70,9 @@ const DungeonHero = schema({
   level: t.number(),
   damage: t.number(),
   speed: t.number(),
+  multishot: t.number(),
+  fireDelay: t.number(),
+  upgrades: t.number(),
 });
 
 const Enemy = schema({
@@ -90,6 +93,12 @@ const Projectile = schema({
   damage: t.number(),
 });
 
+const Loot = schema({
+  kind: t.string(), // 'heal' | 'fury'
+  x: t.number(),
+  z: t.number(),
+});
+
 const DungeonState = schema({
   biome: t.string(),
   wave: t.number(),
@@ -98,6 +107,7 @@ const DungeonState = schema({
   heroes: t.map(DungeonHero),
   enemies: t.map(Enemy),
   projectiles: t.map(Projectile),
+  loot: t.map(Loot),
 });
 
 export const ARENA_HALF = 11.5;
@@ -138,6 +148,7 @@ export class DungeonRoom extends Room {
       this.inputs.set(client.sessionId, { dx, dz });
     },
     ability: (client) => this.castAbility(client.sessionId),
+    upgrade: (client, msg) => this.applyUpgrade(client.sessionId, String(msg?.kind || '')),
     restart: () => {
       if (this.state.status === 'gameover') this.resetRun();
     },
@@ -153,6 +164,7 @@ export class DungeonRoom extends Room {
     this.state.heroes = new MapSchema();
     this.state.enemies = new MapSchema();
     this.state.projectiles = new MapSchema();
+    this.state.loot = new MapSchema();
     this.spawnWave(1);
     this.setSimulationInterval((dt) => this.tick(dt / 1000), 50);
   }
@@ -191,6 +203,9 @@ export class DungeonRoom extends Room {
         level,
         damage,
         speed,
+        multishot: 1,
+        fireDelay: 0.42,
+        upgrades: 0,
       }),
     );
     this.inputs.set(client.sessionId, { dx: 0, dz: 0 });
@@ -209,12 +224,16 @@ export class DungeonRoom extends Room {
     this.state.status = 'active';
     this.state.enemies.clear();
     this.state.projectiles.clear();
+    this.state.loot.clear();
     this.enemyFireTimers.clear();
     this.state.heroes.forEach((h) => {
       h.hp = h.maxHp;
       h.shield = 0;
       h.cooldown = 0;
       h.alive = true;
+      h.multishot = 1;
+      h.fireDelay = 0.42;
+      h.upgrades = 0;
       const sp = resolveArenaPos(0, 2.5, this.biomeCfg.pillars);
       h.x = sp.x;
       h.z = sp.z;
@@ -248,6 +267,25 @@ export class DungeonRoom extends Room {
   spawnProjectile(x, z, vx, vz, fromEnemy, color, damage = 18) {
     const id = `p-${this.nextId++}`;
     this.state.projectiles.set(id, new Projectile({ x, z, vx, vz, fromEnemy, color, damage }));
+  }
+
+  applyUpgrade(sessionId, kind) {
+    const hero = this.state.heroes.get(sessionId);
+    if (!hero || hero.upgrades <= 0) return false;
+    if (kind === 'multishot') {
+      hero.multishot = Math.min(5, hero.multishot + 1);
+    } else if (kind === 'rapid') {
+      hero.fireDelay = Math.max(0.16, hero.fireDelay * 0.78);
+    } else if (kind === 'vitality') {
+      hero.maxHp += 30;
+      hero.hp = Math.min(hero.maxHp, hero.hp + 40);
+    } else if (kind === 'power') {
+      hero.damage += 8;
+    } else {
+      return false;
+    }
+    hero.upgrades -= 1;
+    return true;
   }
 
   castAbility(sessionId) {
@@ -304,19 +342,23 @@ export class DungeonRoom extends Room {
             }
           });
           if (nearest && bestDist < 18) {
-            const dx = nearest.x - hero.x;
-            const dz = nearest.z - hero.z;
-            const d = Math.max(0.01, Math.hypot(dx, dz));
-            this.spawnProjectile(
-              hero.x,
-              hero.z,
-              (dx / d) * PROJ_SPEED,
-              (dz / d) * PROJ_SPEED,
-              false,
-              hero.color || '#ffd166',
-              hero.damage,
-            );
-            this.fireTimers.set(id, 0.42);
+            const baseAngle = Math.atan2(nearest.z - hero.z, nearest.x - hero.x);
+            const shots = Math.max(1, hero.multishot || 1);
+            const spread = 0.16;
+            for (let s = 0; s < shots; s++) {
+              const offset = (s - (shots - 1) / 2) * spread;
+              const a = baseAngle + offset;
+              this.spawnProjectile(
+                hero.x,
+                hero.z,
+                Math.cos(a) * PROJ_SPEED,
+                Math.sin(a) * PROJ_SPEED,
+                false,
+                hero.color || '#ffd166',
+                hero.damage,
+              );
+            }
+            this.fireTimers.set(id, hero.fireDelay || 0.42);
           } else {
             this.fireTimers.set(id, 0.1);
           }
@@ -414,6 +456,10 @@ export class DungeonRoom extends Room {
             hit = true;
             toRemove.push(pid);
             if (e.hp <= 0) {
+              if (Math.random() < 0.38 || e.kind === 'boss') {
+                const lid = `l-${this.nextId++}`;
+                this.state.loot.set(lid, new Loot({ kind: Math.random() < 0.6 ? 'heal' : 'fury', x: e.x, z: e.z }));
+              }
               this.state.enemies.delete(eid);
               this.enemyFireTimers.delete(eid);
               this.state.score += e.kind === 'boss' ? 10 : 1;
@@ -424,11 +470,25 @@ export class DungeonRoom extends Room {
     });
     for (const pid of toRemove) this.state.projectiles.delete(pid);
 
+    // Pick up loot orbs
+    const pickedLoot = [];
+    this.state.loot.forEach((item, lid) => {
+      this.state.heroes.forEach((h) => {
+        if (h.alive && Math.hypot(item.x - h.x, item.z - h.z) < 0.95) {
+          if (item.kind === 'heal') h.hp = Math.min(h.maxHp, h.hp + 25);
+          else h.damage += 4;
+          pickedLoot.push(lid);
+        }
+      });
+    });
+    for (const lid of pickedLoot) this.state.loot.delete(lid);
+
     if (this.state.enemies.size === 0) {
       this.state.wave += 1;
       this.state.heroes.forEach((h) => {
         h.alive = true;
         h.hp = Math.min(h.maxHp, Math.max(h.hp, 40) + 25);
+        h.upgrades += 1;
       });
       this.spawnWave(this.state.wave);
     }

@@ -223,6 +223,28 @@ function ArenaProjectile({ proj }) {
   );
 }
 
+function ArenaLoot({ item }) {
+  const ref = useRef();
+  const isHeal = item.kind === 'heal';
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    ref.current.rotation.y = clock.getElapsedTime() * 2.5;
+    ref.current.position.y = 0.45 + Math.sin(clock.getElapsedTime() * 5) * 0.12;
+  });
+  return (
+    <group ref={ref} position={[item.x, 0.45, item.z]}>
+      <mesh>
+        <octahedronGeometry args={[0.26, 0]} />
+        <meshBasicMaterial color={isHeal ? '#4ade80' : '#f59e0b'} />
+      </mesh>
+      <mesh>
+        <sphereGeometry args={[0.38, 8, 8]} />
+        <meshBasicMaterial color={isHeal ? '#4ade80' : '#f59e0b'} transparent opacity={0.22} />
+      </mesh>
+    </group>
+  );
+}
+
 function TorchPillar({ x, z, r, idx, theme }) {
   const lightRef = useRef();
   useFrame(({ clock }) => {
@@ -318,6 +340,7 @@ export function DungeonArena({ state, myId }) {
       {Object.entries(state.heroes).map(([id, h]) => <ArenaHero key={id} hero={h} me={id === myId} myPosRef={myPosRef} />)}
       {Object.entries(state.enemies).map(([id, e]) => <ArenaEnemy key={id} enemy={e} />)}
       {Object.entries(state.projectiles).map(([id, p]) => <ArenaProjectile key={id} proj={p} />)}
+      {Object.entries(state.loot || {}).map(([id, item]) => <ArenaLoot key={id} item={item} />)}
       <DungeonOrbitCamera posRef={myPosRef} active={Boolean(me)} />
     </>
   );
