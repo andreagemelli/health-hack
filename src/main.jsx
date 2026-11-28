@@ -4,7 +4,8 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { Client } from '@colyseus/sdk';
 import { resolveCollision } from '../server/collision.js';
-import { DungeonArena } from './DungeonArena.jsx';
+import { DungeonArena, BIOME_THEMES } from './DungeonArena.jsx';
+import { StatsModal, DungeonPickerModal } from './StatsModal.jsx';
 import { GEAR, TUNICS, isUnlocked } from '../server/gear.js';
 import { ATTRIBUTES } from '../server/hero.js';
 import { Hero } from './Hero.jsx';
@@ -578,6 +579,7 @@ function App() {
   const [heroes, setHeroes] = useState({});
   const [dungeonRoom, setDungeonRoom] = useState(null);
   const [dungeonState, setDungeonState] = useState(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [authMode, setAuthMode] = useState('register');
   const [name, setName] = useState(saved?.name || '');
   const [password, setPassword] = useState('');
@@ -685,14 +687,15 @@ function App() {
     };
   }, [dungeonRoom]);
 
-  const enterDungeon = async () => {
+  const enterDungeon = async (biome = 'crypt', partyCode = '') => {
+    setPickerOpen(false);
     const token = localStorage.getItem('health_hack_token') || '';
     try {
-      const dr = await new Client(wsUrl).joinOrCreate('dungeon', { token, color });
+      const dr = await new Client(wsUrl).joinOrCreate('dungeon', { token, color, code, biome, partyCode });
       dr.onStateChange((s) => {
         const nextHeroes = {};
         s.heroes.forEach((h, id) => {
-          nextHeroes[id] = { name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, cooldown: h.cooldown, alive: h.alive };
+          nextHeroes[id] = { name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, cooldown: h.cooldown, alive: h.alive, level: h.level, damage: h.damage };
         });
         const nextEnemies = {};
         s.enemies.forEach((e, id) => {
@@ -702,7 +705,7 @@ function App() {
         s.projectiles.forEach((p, id) => {
           nextProjectiles[id] = { x: p.x, z: p.z, fromEnemy: p.fromEnemy, color: p.color };
         });
-        setDungeonState({ wave: s.wave, score: s.score, status: s.status, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles });
+        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles });
       });
       setDungeonRoom(dr);
     } catch (err) {
@@ -811,7 +814,7 @@ function App() {
             heroes={heroes}
             myId={room?.sessionId}
             onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))}
-            onEnterDungeon={room ? enterDungeon : undefined}
+            onEnterDungeon={room ? () => setPickerOpen(true) : undefined}
             yawRef={yawRef}
           />
         )}
@@ -849,7 +852,7 @@ function App() {
       ) : dungeonRoom && dungeonState ? (
         <>
           <div className="hud">
-            ⚔️ Wave {dungeonState.wave} · Score {dungeonState.score} · {Object.keys(dungeonState.heroes).length} in party · WASD dodge, STOP to shoot
+            ⚔️ {(BIOME_THEMES[dungeonState.biome]?.name || 'Dungeon')} · Wave {dungeonState.wave} · Score {dungeonState.score} · {Object.keys(dungeonState.heroes).length} in party · DMG {dungeonState.heroes[dungeonRoom.sessionId]?.damage ?? 18} · WASD dodge, STOP to shoot
           </div>
           <div className="panel" style={{ bottom: 16, top: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 'auto' }}>
             <button
@@ -889,7 +892,9 @@ function App() {
             </form>
           </div>
           <QuestHud heroName={name || 'Hero'} />
-          <button className="dungeon-btn" onClick={enterDungeon}>⚔️ Enter Co-op Dungeon</button>
+          <button className="dungeon-btn" onClick={() => setPickerOpen(true)}>⚔️ Dungeons</button>
+          <DungeonPickerModal open={pickerOpen} onClose={() => setPickerOpen(false)} onJoin={enterDungeon} />
+          <StatsModal profile={profile} heroes={heroes} />
           <DemoModal />
           <Npc />
           <TownQuiz code={code} />

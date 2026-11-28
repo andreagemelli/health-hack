@@ -1,6 +1,61 @@
 import { Room } from 'colyseus';
 import { schema, t, MapSchema } from '@colyseus/schema';
 import { verifyToken } from './auth.js';
+import { profiles } from './profile.js';
+
+export const BIOMES = {
+  meadow: {
+    id: 'meadow',
+    name: 'Whispering Meadow',
+    minLevel: 1,
+    hpScale: 0.85,
+    speedScale: 0.9,
+    pillars: [
+      { x: -4.5, z: 0, r: 1.1 },
+      { x: 4.5, z: 0, r: 1.1 },
+      { x: 0, z: -5.5, r: 1.1 },
+    ],
+  },
+  crypt: {
+    id: 'crypt',
+    name: 'Shadow Crypt',
+    minLevel: 3,
+    hpScale: 1.1,
+    speedScale: 1.0,
+    pillars: [
+      { x: -5, z: -5, r: 1.15 },
+      { x: 5, z: -5, r: 1.15 },
+      { x: -5, z: 5, r: 1.15 },
+      { x: 5, z: 5, r: 1.15 },
+    ],
+  },
+  volcano: {
+    id: 'volcano',
+    name: 'Ember Caldera',
+    minLevel: 6,
+    hpScale: 1.45,
+    speedScale: 1.15,
+    pillars: [
+      { x: 0, z: 0, r: 1.6 },
+      { x: -6, z: -4, r: 1.1 },
+      { x: 6, z: 4, r: 1.1 },
+    ],
+  },
+  citadel: {
+    id: 'citadel',
+    name: 'Astral Citadel',
+    minLevel: 10,
+    hpScale: 1.85,
+    speedScale: 1.25,
+    pillars: [
+      { x: -5.5, z: -5.5, r: 1.1 },
+      { x: 5.5, z: -5.5, r: 1.1 },
+      { x: -5.5, z: 5.5, r: 1.1 },
+      { x: 5.5, z: 5.5, r: 1.1 },
+      { x: 0, z: 0, r: 1.25 },
+    ],
+  },
+};
 
 const DungeonHero = schema({
   name: t.string(),
@@ -12,6 +67,9 @@ const DungeonHero = schema({
   shield: t.number(),
   cooldown: t.number(),
   alive: t.boolean(),
+  level: t.number(),
+  damage: t.number(),
+  speed: t.number(),
 });
 
 const Enemy = schema({
@@ -29,9 +87,11 @@ const Projectile = schema({
   vz: t.number(),
   fromEnemy: t.boolean(),
   color: t.string(),
+  damage: t.number(),
 });
 
 const DungeonState = schema({
+  biome: t.string(),
   wave: t.number(),
   score: t.number(),
   status: t.string(), // 'active' | 'gameover'
@@ -41,17 +101,12 @@ const DungeonState = schema({
 });
 
 export const ARENA_HALF = 11.5;
-export const PILLARS = [
-  { x: -5, z: -5, r: 1.15 },
-  { x: 5, z: -5, r: 1.15 },
-  { x: -5, z: 5, r: 1.15 },
-  { x: 5, z: 5, r: 1.15 },
-];
+export const PILLARS = BIOMES.crypt.pillars;
 
-export function resolveArenaPos(x, z) {
+export function resolveArenaPos(x, z, pillars = PILLARS) {
   let nx = Math.max(-ARENA_HALF, Math.min(ARENA_HALF, Number(x) || 0));
   let nz = Math.max(-ARENA_HALF, Math.min(ARENA_HALF, Number(z) || 0));
-  for (const p of PILLARS) {
+  for (const p of pillars) {
     const dx = nx - p.x;
     const dz = nz - p.z;
     const d = Math.hypot(dx, dz);
@@ -64,17 +119,17 @@ export function resolveArenaPos(x, z) {
   return { x: nx, z: nz };
 }
 
-const HERO_SPEED = 6.5;
 const PROJ_SPEED = 14;
 const ENEMY_PROJ_SPEED = 7.5;
 
 export class DungeonRoom extends Room {
   maxClients = 8;
   state = new DungeonState();
-  inputs = new Map(); // sessionId -> { dx, dz }
-  fireTimers = new Map(); // sessionId -> seconds until next auto-shot
-  enemyFireTimers = new Map(); // enemyId -> seconds
+  inputs = new Map();
+  fireTimers = new Map();
+  enemyFireTimers = new Map();
   nextId = 1;
+  biomeCfg = BIOMES.crypt;
 
   messages = {
     input: (client, msg) => {
@@ -88,7 +143,10 @@ export class DungeonRoom extends Room {
     },
   };
 
-  onCreate() {
+  onCreate(options = {}) {
+    const biomeId = BIOMES[options.biome] ? options.biome : 'crypt';
+    this.biomeCfg = BIOMES[biomeId];
+    this.state.biome = biomeId;
     this.state.wave = 1;
     this.state.score = 0;
     this.state.status = 'active';
@@ -108,19 +166,31 @@ export class DungeonRoom extends Room {
   onJoin(client, options = {}) {
     const name = String(client.auth.username).slice(0, 20);
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
+    const code = String(options.code || '').toUpperCase();
+    const prof = code ? profiles.get(code) : null;
+    const attrs = prof?.hero?.attributes || {};
+    const level = prof?.hero?.level ?? 1;
+    const maxHp = 100 + (attrs.constitution || 0) * 15;
+    const damage = 18 + (attrs.strength || 0) * 3 + (attrs.dexterity || 0) * 2;
+    const speed = 6.5 + Math.min(3, (attrs.dexterity || 0) * 0.25);
+
     const angle = Math.random() * Math.PI * 2;
+    const spawn = resolveArenaPos(Math.cos(angle) * 2.4, Math.sin(angle) * 2.4, this.biomeCfg.pillars);
     this.state.heroes.set(
       client.sessionId,
       new DungeonHero({
         name,
         color,
-        x: Math.cos(angle) * 2,
-        z: Math.sin(angle) * 2,
-        hp: 100,
-        maxHp: 100,
+        x: spawn.x,
+        z: spawn.z,
+        hp: maxHp,
+        maxHp,
         shield: 0,
         cooldown: 0,
         alive: true,
+        level,
+        damage,
+        speed,
       }),
     );
     this.inputs.set(client.sessionId, { dx: 0, dz: 0 });
@@ -145,37 +215,39 @@ export class DungeonRoom extends Room {
       h.shield = 0;
       h.cooldown = 0;
       h.alive = true;
-      h.x = 0;
-      h.z = 0;
+      const sp = resolveArenaPos(0, 2.5, this.biomeCfg.pillars);
+      h.x = sp.x;
+      h.z = sp.z;
     });
     this.spawnWave(1);
   }
 
   spawnWave(wave) {
-    const isBoss = wave % 3 === 0;
+    const isBoss = this.biomeCfg.id === 'citadel' ? wave % 2 === 0 : wave % 3 === 0;
     const count = isBoss ? 2 + Math.floor(wave / 2) : 3 + wave;
     for (let i = 0; i < count; i++) {
       const side = i % 4;
       const spread = (Math.random() * 2 - 1) * (ARENA_HALF - 1.5);
       const x = side === 0 ? -ARENA_HALF + 1 : side === 1 ? ARENA_HALF - 1 : spread;
       const z = side === 2 ? -ARENA_HALF + 1 : side === 3 ? ARENA_HALF - 1 : spread;
-      const kind = i % 3 === 0 ? 'goblin' : 'slime';
-      const maxHp = (kind === 'goblin' ? 35 : 45) + wave * 12;
+      const goblinRatio = this.biomeCfg.id === 'volcano' || this.biomeCfg.id === 'citadel' ? 2 : 3;
+      const kind = i % goblinRatio === 0 ? 'goblin' : 'slime';
+      const maxHp = Math.round(((kind === 'goblin' ? 35 : 45) + wave * 12) * this.biomeCfg.hpScale);
       const id = `e-${this.nextId++}`;
       this.state.enemies.set(id, new Enemy({ kind, x, z, hp: maxHp, maxHp }));
       this.enemyFireTimers.set(id, 1.2 + Math.random());
     }
     if (isBoss) {
       const id = `e-${this.nextId++}`;
-      const maxHp = 180 + wave * 40;
+      const maxHp = Math.round((180 + wave * 40) * this.biomeCfg.hpScale);
       this.state.enemies.set(id, new Enemy({ kind: 'boss', x: 0, z: -ARENA_HALF + 2, hp: maxHp, maxHp }));
       this.enemyFireTimers.set(id, 1.5);
     }
   }
 
-  spawnProjectile(x, z, vx, vz, fromEnemy, color) {
+  spawnProjectile(x, z, vx, vz, fromEnemy, color, damage = 18) {
     const id = `p-${this.nextId++}`;
-    this.state.projectiles.set(id, new Projectile({ x, z, vx, vz, fromEnemy, color }));
+    this.state.projectiles.set(id, new Projectile({ x, z, vx, vz, fromEnemy, color, damage }));
   }
 
   castAbility(sessionId) {
@@ -183,14 +255,12 @@ export class DungeonRoom extends Room {
     if (!hero || !hero.alive || hero.cooldown > 0 || this.state.status !== 'active') return false;
     hero.cooldown = 5;
     hero.shield = Math.min(60, hero.shield + 25);
-    // Heal nearby party members
     this.state.heroes.forEach((h) => {
       if (h.alive) h.hp = Math.min(h.maxHp, h.hp + 15);
     });
-    // 8-way arrow nova
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      this.spawnProjectile(hero.x, hero.z, Math.cos(a) * PROJ_SPEED, Math.sin(a) * PROJ_SPEED, false, '#ffd166');
+      this.spawnProjectile(hero.x, hero.z, Math.cos(a) * PROJ_SPEED, Math.sin(a) * PROJ_SPEED, false, '#ffd166', hero.damage);
     }
     return true;
   }
@@ -205,8 +275,8 @@ export class DungeonRoom extends Room {
 
   tick(dt) {
     if (this.state.status !== 'active') return;
+    const pillars = this.biomeCfg.pillars;
 
-    // 1. Move heroes & Archero stop-to-shoot
     let anyAlive = false;
     this.state.heroes.forEach((hero, id) => {
       if (!hero.alive) return;
@@ -216,13 +286,12 @@ export class DungeonRoom extends Room {
       const inp = this.inputs.get(id) || { dx: 0, dz: 0 };
       const mag = Math.hypot(inp.dx, inp.dz);
       if (mag > 0.05) {
-        const nx = hero.x + (inp.dx / mag) * HERO_SPEED * dt;
-        const nz = hero.z + (inp.dz / mag) * HERO_SPEED * dt;
-        const pos = resolveArenaPos(nx, nz);
+        const nx = hero.x + (inp.dx / mag) * hero.speed * dt;
+        const nz = hero.z + (inp.dz / mag) * hero.speed * dt;
+        const pos = resolveArenaPos(nx, nz, pillars);
         hero.x = pos.x;
         hero.z = pos.z;
       } else {
-        // Archero mechanic: standing still auto-fires at nearest enemy!
         const nextFire = (this.fireTimers.get(id) ?? 0) - dt;
         if (nextFire <= 0) {
           let nearest = null;
@@ -245,6 +314,7 @@ export class DungeonRoom extends Room {
               (dz / d) * PROJ_SPEED,
               false,
               hero.color || '#ffd166',
+              hero.damage,
             );
             this.fireTimers.set(id, 0.42);
           } else {
@@ -261,7 +331,6 @@ export class DungeonRoom extends Room {
       return;
     }
 
-    // 2. Move enemies & enemy attacks
     this.state.enemies.forEach((enemy, eid) => {
       let target = null;
       let bestDist = Infinity;
@@ -278,33 +347,32 @@ export class DungeonRoom extends Room {
       const dx = target.x - enemy.x;
       const dz = target.z - enemy.z;
       const d = Math.max(0.01, Math.hypot(dx, dz));
-      const speed = enemy.kind === 'slime' ? 2.6 : enemy.kind === 'boss' ? 1.8 : 2.1;
+      const baseSpeed = enemy.kind === 'slime' ? 2.6 : enemy.kind === 'boss' ? 1.8 : 2.1;
+      const speed = baseSpeed * this.biomeCfg.speedScale;
 
       if (enemy.kind === 'goblin' && d < 6) {
         // Ranged goblin keeps distance
       } else {
-        const pos = resolveArenaPos(enemy.x + (dx / d) * speed * dt, enemy.z + (dz / d) * speed * dt);
+        const pos = resolveArenaPos(enemy.x + (dx / d) * speed * dt, enemy.z + (dz / d) * speed * dt, pillars);
         enemy.x = pos.x;
         enemy.z = pos.z;
       }
 
-      // Melee contact damage
       if (d < (enemy.kind === 'boss' ? 1.4 : 0.85)) {
         this.damageHero(target, (enemy.kind === 'boss' ? 24 : 14) * dt);
       }
 
-      // Ranged fire for goblins and boss
       if (enemy.kind === 'goblin' || enemy.kind === 'boss') {
         const tNext = (this.enemyFireTimers.get(eid) ?? 1.5) - dt;
         if (tNext <= 0) {
           if (enemy.kind === 'boss') {
             for (let i = 0; i < 6; i++) {
               const a = (i / 6) * Math.PI * 2 + this.state.wave * 0.3;
-              this.spawnProjectile(enemy.x, enemy.z, Math.cos(a) * ENEMY_PROJ_SPEED, Math.sin(a) * ENEMY_PROJ_SPEED, true, '#ff4d6d');
+              this.spawnProjectile(enemy.x, enemy.z, Math.cos(a) * ENEMY_PROJ_SPEED, Math.sin(a) * ENEMY_PROJ_SPEED, true, '#ff4d6d', 14);
             }
             this.enemyFireTimers.set(eid, 2.2);
           } else {
-            this.spawnProjectile(enemy.x, enemy.z, (dx / d) * ENEMY_PROJ_SPEED, (dz / d) * ENEMY_PROJ_SPEED, true, '#c77dff');
+            this.spawnProjectile(enemy.x, enemy.z, (dx / d) * ENEMY_PROJ_SPEED, (dz / d) * ENEMY_PROJ_SPEED, true, '#c77dff', 12);
             this.enemyFireTimers.set(eid, 2.0);
           }
         } else {
@@ -313,18 +381,16 @@ export class DungeonRoom extends Room {
       }
     });
 
-    // 3. Advance projectiles & hit detection
     const toRemove = [];
     this.state.projectiles.forEach((p, pid) => {
       p.x += p.vx * dt;
       p.z += p.vz * dt;
 
-      // Out of bounds or hit pillar
       if (Math.abs(p.x) > ARENA_HALF || Math.abs(p.z) > ARENA_HALF) {
         toRemove.push(pid);
         return;
       }
-      for (const pil of PILLARS) {
+      for (const pil of pillars) {
         if (Math.hypot(p.x - pil.x, p.z - pil.z) < pil.r - 0.15) {
           toRemove.push(pid);
           return;
@@ -334,7 +400,7 @@ export class DungeonRoom extends Room {
       if (p.fromEnemy) {
         this.state.heroes.forEach((h) => {
           if (h.alive && Math.hypot(p.x - h.x, p.z - h.z) < 0.65) {
-            this.damageHero(h, 12);
+            this.damageHero(h, p.damage || 12);
             toRemove.push(pid);
           }
         });
@@ -344,7 +410,7 @@ export class DungeonRoom extends Room {
           if (hit) return;
           const hitR = e.kind === 'boss' ? 1.25 : 0.75;
           if (Math.hypot(p.x - e.x, p.z - e.z) < hitR) {
-            e.hp -= 18;
+            e.hp -= p.damage || 18;
             hit = true;
             toRemove.push(pid);
             if (e.hp <= 0) {
@@ -358,10 +424,8 @@ export class DungeonRoom extends Room {
     });
     for (const pid of toRemove) this.state.projectiles.delete(pid);
 
-    // 4. Next wave when all enemies cleared!
     if (this.state.enemies.size === 0) {
       this.state.wave += 1;
-      // Revive / heal party between waves
       this.state.heroes.forEach((h) => {
         h.alive = true;
         h.hp = Math.min(h.maxHp, Math.max(h.hp, 40) + 25);

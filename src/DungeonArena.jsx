@@ -1,13 +1,69 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html, OrbitControls } from '@react-three/drei';
 
-const PILLARS = [
-  { x: -5, z: -5, r: 1.15 },
-  { x: 5, z: -5, r: 1.15 },
-  { x: -5, z: 5, r: 1.15 },
-  { x: 5, z: 5, r: 1.15 },
-];
+export const BIOME_THEMES = {
+  meadow: {
+    name: 'Whispering Meadow',
+    bg: '#b7e4f9',
+    fog: '#b7e4f9',
+    floor: '#7ec868',
+    grid1: '#68b354',
+    grid2: '#73be5e',
+    wall: '#8b6343',
+    pillar: '#7a5230',
+    torch: '#fde047',
+    ambientTop: '#ffffff',
+    ambientBot: '#86efac',
+    pillars: [{ x: -4.5, z: 0, r: 1.1 }, { x: 4.5, z: 0, r: 1.1 }, { x: 0, z: -5.5, r: 1.1 }],
+  },
+  crypt: {
+    name: 'Shadow Crypt',
+    bg: '#141522',
+    fog: '#141522',
+    floor: '#2b2d3c',
+    grid1: '#3f4259',
+    grid2: '#35374a',
+    wall: '#474a66',
+    pillar: '#525675',
+    torch: '#fb923c',
+    ambientTop: '#a5b4fc',
+    ambientBot: '#1e1b4b',
+    pillars: [{ x: -5, z: -5, r: 1.15 }, { x: 5, z: -5, r: 1.15 }, { x: -5, z: 5, r: 1.15 }, { x: 5, z: 5, r: 1.15 }],
+  },
+  volcano: {
+    name: 'Ember Caldera',
+    bg: '#240b0b',
+    fog: '#240b0b',
+    floor: '#3f1d1d',
+    grid1: '#f97316',
+    grid2: '#7c2d12',
+    wall: '#292524',
+    pillar: '#44403c',
+    torch: '#ef4444',
+    ambientTop: '#fdba74',
+    ambientBot: '#7f1d1d',
+    pillars: [{ x: 0, z: 0, r: 1.6 }, { x: -6, z: -4, r: 1.1 }, { x: 6, z: 4, r: 1.1 }],
+  },
+  citadel: {
+    name: 'Astral Citadel',
+    bg: '#13092b',
+    fog: '#13092b',
+    floor: '#25174a',
+    grid1: '#a855f7',
+    grid2: '#4c1d95',
+    wall: '#3b1f6e',
+    pillar: '#6d28d9',
+    torch: '#e879f9',
+    ambientTop: '#e9d5ff',
+    ambientBot: '#2e1065',
+    pillars: [
+      { x: -5.5, z: -5.5, r: 1.1 }, { x: 5.5, z: -5.5, r: 1.1 },
+      { x: -5.5, z: 5.5, r: 1.1 }, { x: 5.5, z: 5.5, r: 1.1 },
+      { x: 0, z: 0, r: 1.25 },
+    ],
+  },
+};
 
 function HpBar({ hp, maxHp, color = '#4ade80' }) {
   const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
@@ -18,7 +74,7 @@ function HpBar({ hp, maxHp, color = '#4ade80' }) {
   );
 }
 
-function ArenaHero({ hero, me }) {
+function ArenaHero({ hero, me, myPosRef }) {
   const ref = useRef();
   const body = useRef();
   const leftLeg = useRef();
@@ -26,12 +82,17 @@ function ArenaHero({ hero, me }) {
   const leftArm = useRef();
   const rightArm = useRef();
 
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     if (!ref.current) return;
     const dx = hero.x - ref.current.position.x;
     const dz = hero.z - ref.current.position.z;
-    ref.current.position.x += dx * 0.35;
-    ref.current.position.z += dz * 0.35;
+    const alpha = 1 - Math.exp(-14 * dt);
+    ref.current.position.x += dx * alpha;
+    ref.current.position.z += dz * alpha;
+    if (me && myPosRef) {
+      myPosRef.current.x = ref.current.position.x;
+      myPosRef.current.z = ref.current.position.z;
+    }
     const moving = Math.hypot(dx, dz) > 0.02;
     const t = clock.getElapsedTime();
     if (moving) ref.current.rotation.y = Math.atan2(dx, dz);
@@ -86,7 +147,7 @@ function ArenaHero({ hero, me }) {
       </group>
       <Html position={[0, 1.95, 0]} center>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, pointerEvents: 'none' }}>
-          <span className={`label${me ? ' me' : ''}`}>{hero.name}{!hero.alive ? ' (Down)' : ''}</span>
+          <span className={`label${me ? ' me' : ''}`}>Lv{hero.level ?? 1} {hero.name}{!hero.alive ? ' (Down)' : ''}</span>
           <HpBar hp={hero.hp} maxHp={hero.maxHp} color={me ? '#4ade80' : '#60a5fa'} />
         </div>
       </Html>
@@ -106,8 +167,9 @@ function ArenaEnemy({ enemy }) {
     if (enemy.hp < prevHp.current) flash.current = 0.14;
     prevHp.current = enemy.hp;
     flash.current = Math.max(0, flash.current - dt);
-    ref.current.position.x += (enemy.x - ref.current.position.x) * 0.35;
-    ref.current.position.z += (enemy.z - ref.current.position.z) * 0.35;
+    const alpha = 1 - Math.exp(-14 * dt);
+    ref.current.position.x += (enemy.x - ref.current.position.x) * alpha;
+    ref.current.position.z += (enemy.z - ref.current.position.z) * alpha;
     ref.current.position.y = Math.abs(Math.sin(clock.getElapsedTime() * (isBoss ? 3 : 6))) * (isBoss ? 0.14 : 0.24);
   });
 
@@ -161,7 +223,7 @@ function ArenaProjectile({ proj }) {
   );
 }
 
-function TorchPillar({ x, z, idx }) {
+function TorchPillar({ x, z, r, idx, theme }) {
   const lightRef = useRef();
   useFrame(({ clock }) => {
     if (lightRef.current) {
@@ -171,62 +233,74 @@ function TorchPillar({ x, z, idx }) {
   return (
     <group position={[x, 0, z]}>
       <mesh position={[0, 1.3, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.85, 0.95, 2.6, 8]} />
-        <meshStandardMaterial color="#525675" roughness={0.85} />
+        <cylinderGeometry args={[r * 0.75, r * 0.85, 2.6, 8]} />
+        <meshStandardMaterial color={theme.pillar} roughness={0.85} />
       </mesh>
-      <mesh position={[0, 2.75, 0]}><sphereGeometry args={[0.25, 10, 10]} /><meshBasicMaterial color="#fb923c" /></mesh>
-      <pointLight ref={lightRef} position={[0, 3.1, 0]} color="#fb923c" intensity={8} distance={10} />
+      <mesh position={[0, 2.75, 0]}><sphereGeometry args={[0.25, 10, 10]} /><meshBasicMaterial color={theme.torch} /></mesh>
+      <pointLight ref={lightRef} position={[0, 3.1, 0]} color={theme.torch} intensity={8} distance={10} />
     </group>
   );
 }
 
-function DungeonCamera({ target }) {
+function DungeonOrbitCamera({ posRef, active }) {
+  const ctrlRef = useRef();
+  const prev = useRef(null);
   useFrame(({ camera }) => {
-    const tx = target ? target.x * 0.5 : 0;
-    const tz = target ? target.z * 0.5 : 0;
-    camera.position.x += (tx - camera.position.x) * 0.12;
-    camera.position.y += (16 - camera.position.y) * 0.12;
-    camera.position.z += (tz + 14 - camera.position.z) * 0.12;
-    camera.lookAt(tx, 0.5, tz);
+    const ctrl = ctrlRef.current;
+    if (!ctrl || !active || !posRef?.current) return;
+    const { x, z } = posRef.current;
+    if (!prev.current) {
+      prev.current = { x, z };
+      ctrl.target.set(x, 0.6, z);
+      camera.position.set(x, 15, z + 13);
+      ctrl.update();
+      return;
+    }
+    const dx = x - prev.current.x;
+    const dz = z - prev.current.z;
+    if (dx !== 0 || dz !== 0) {
+      ctrl.target.x += dx;
+      ctrl.target.z += dz;
+      camera.position.x += dx;
+      camera.position.z += dz;
+      prev.current.x = x;
+      prev.current.z = z;
+    }
+    ctrl.update();
   });
-  return null;
+  return (
+    <OrbitControls
+      ref={ctrlRef}
+      makeDefault
+      enablePan={false}
+      enableDamping
+      dampingFactor={0.08}
+      minPolarAngle={0.3}
+      maxPolarAngle={Math.PI / 2.3}
+      minDistance={9}
+      maxDistance={26}
+    />
+  );
 }
 
-export function DungeonArena({ state, myId, onPointerMoveDir }) {
+export function DungeonArena({ state, myId }) {
+  const theme = BIOME_THEMES[state.biome] || BIOME_THEMES.crypt;
+  const myPosRef = useRef({ x: 0, z: 0 });
   const me = myId ? state.heroes[myId] : null;
-  const dragging = useRef(false);
-
-  const steerTo = (pt) => {
-    if (!me || !onPointerMoveDir) return;
-    const dx = pt.x - me.x;
-    const dz = pt.z - me.z;
-    const d = Math.hypot(dx, dz);
-    if (d < 0.3) onPointerMoveDir(0, 0);
-    else onPointerMoveDir(dx / d, dz / d);
-  };
 
   return (
     <>
-      <color attach="background" args={['#141522']} />
-      <fog attach="fog" args={['#141522', 26, 52]} />
-      <hemisphereLight args={['#a5b4fc', '#1e1b4b', 0.85]} />
-      <directionalLight position={[8, 16, 8]} intensity={1.1} castShadow shadow-mapSize={[1024, 1024]} />
+      <color attach="background" args={[theme.bg]} />
+      <fog attach="fog" args={[theme.fog, 26, 54]} />
+      <hemisphereLight args={[theme.ambientTop, theme.ambientBot, 0.95]} />
+      <directionalLight position={[8, 16, 8]} intensity={1.15} castShadow shadow-mapSize={[1024, 1024]} />
 
-      {/* Stone arena floor (drag to dodge, release to auto-shoot!) */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-        onPointerDown={(e) => { dragging.current = true; steerTo(e.point); }}
-        onPointerMove={(e) => { if (dragging.current) steerTo(e.point); }}
-        onPointerUp={() => { dragging.current = false; onPointerMoveDir?.(0, 0); }}
-        onPointerLeave={() => { if (dragging.current) { dragging.current = false; onPointerMoveDir?.(0, 0); } }}
-      >
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[24, 24]} />
-        <meshStandardMaterial color="#2b2d3c" roughness={0.9} />
+        <meshStandardMaterial color={theme.floor} roughness={0.9} />
       </mesh>
-      <gridHelper args={[24, 12, '#3f4259', '#35374a']} position={[0, 0.01, 0]} />
+      <gridHelper args={[24, 12, theme.grid1, theme.grid2]} position={[0, 0.01, 0]} />
 
-      {/* Perimeter walls */}
       {[
         [0, 1, -12.3, 25, 2, 0.6],
         [0, 1, 12.3, 25, 2, 0.6],
@@ -235,17 +309,16 @@ export function DungeonArena({ state, myId, onPointerMoveDir }) {
       ].map(([x, y, z, w, h, d], i) => (
         <mesh key={i} position={[x, y, z]} castShadow receiveShadow>
           <boxGeometry args={[w, h, d]} />
-          <meshStandardMaterial color="#474a66" roughness={0.85} />
+          <meshStandardMaterial color={theme.wall} roughness={0.85} />
         </mesh>
       ))}
 
-      {/* 4 Torch-lit Pillars with flicker */}
-      {PILLARS.map((p, i) => <TorchPillar key={i} x={p.x} z={p.z} idx={i} />)}
+      {theme.pillars.map((p, i) => <TorchPillar key={i} x={p.x} z={p.z} r={p.r} idx={i} theme={theme} />)}
 
-      {Object.entries(state.heroes).map(([id, h]) => <ArenaHero key={id} hero={h} me={id === myId} />)}
+      {Object.entries(state.heroes).map(([id, h]) => <ArenaHero key={id} hero={h} me={id === myId} myPosRef={myPosRef} />)}
       {Object.entries(state.enemies).map(([id, e]) => <ArenaEnemy key={id} enemy={e} />)}
       {Object.entries(state.projectiles).map(([id, p]) => <ArenaProjectile key={id} proj={p} />)}
-      <DungeonCamera target={me} />
+      <DungeonOrbitCamera posRef={myPosRef} active={Boolean(me)} />
     </>
   );
 }

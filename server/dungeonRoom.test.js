@@ -44,3 +44,19 @@ test('castAbility fires 8-way nova, grants shield, and sets cooldown', () => {
   assert.equal(room.state.heroes.get('c1').cooldown, 5);
   assert.equal(room.castAbility('c1'), false);
 });
+
+test('different biomes configure distinct state and scaling', () => {
+  const meadow = new DungeonRoom();
+  meadow.setSimulationInterval = () => {};
+  meadow.onCreate({ biome: 'meadow' });
+
+  const volcano = new DungeonRoom();
+  volcano.setSimulationInterval = () => {};
+  volcano.onCreate({ biome: 'volcano' });
+
+  assert.equal(meadow.state.biome, 'meadow');
+  assert.equal(volcano.state.biome, 'volcano');
+  const mHp = [...meadow.state.enemies.values()][0].maxHp;
+  const vHp = [...volcano.state.enemies.values()][0].maxHp;
+  assert.ok(vHp > mHp);
+});
