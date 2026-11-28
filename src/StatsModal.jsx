@@ -11,16 +11,8 @@ const ATTR_META = [
   { key: 'charisma', label: 'CHA', hint: 'With others' },
 ];
 
-export function StatsModal({ profile, heroes }) {
-  const [open, setOpen] = useState(false);
-
-  if (!open) {
-    return (
-      <button type="button" className="tool-btn" onClick={() => setOpen(true)}>
-        🛡️ Stats &amp; Players
-      </button>
-    );
-  }
+export function StatsModal({ open, onClose, profile, heroes }) {
+  if (!open) return null;
 
   const attrs = profile?.hero?.attributes || {};
   const level = profile?.hero?.level ?? 1;
@@ -30,45 +22,42 @@ export function StatsModal({ profile, heroes }) {
   const heroList = Object.entries(heroes || {});
 
   return (
-    <div className="panel" style={{ top: '50%', transform: 'translate(-50%, -50%)', width: 'min(480px, calc(100vw - 24px))', maxHeight: '82vh', overflowY: 'auto', zIndex: 25 }}>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong>🛡️ Hero Stats &amp; Online Players</strong>
-        <button type="button" onClick={() => setOpen(false)} style={{ flex: 'none', padding: '6px 12px' }}>Close</button>
-      </div>
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="rpg-modal">
+        <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
+        <div className="rpg-modal-head">
+          <strong>🛡️ Hero Stats &amp; Realm Roster</strong>
+          <small>Level {level} · {xp} XP · 🔥 {streak}d streak · 💧 Mana {mana}</small>
+        </div>
 
-      <div style={{ background: 'var(--soft)', borderRadius: 12, padding: 10, fontSize: '0.9rem' }}>
-        <strong>Level {level}</strong> · {xp} XP · 🔥 {streak}d streak · 💧 Mana {mana}
-      </div>
+        <div className="rpg-stat-grid">
+          {ATTR_META.map((a) => {
+            const val = attrs[a.key] ?? 0;
+            return (
+              <div key={a.key} className="rpg-stat-card">
+                <div className="rpg-stat-top">
+                  <span>{a.label}</span>
+                  <b>{val}</b>
+                </div>
+                <div className="bar"><i style={{ width: `${Math.min(100, val * 10)}%` }} /></div>
+                <small>{a.hint}</small>
+              </div>
+            );
+          })}
+        </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        {ATTR_META.map((a) => {
-          const val = attrs[a.key] ?? 0;
-          return (
-            <div key={a.key} style={{ background: '#f8fafc', border: '1px solid var(--soft)', borderRadius: 10, padding: 8 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, fontSize: '0.88rem' }}>
-                <span>{a.label}</span>
-                <span>{val}</span>
-              </div>
-              <div style={{ height: 5, background: '#e2e8f0', borderRadius: 4, margin: '4px 0', overflow: 'hidden' }}>
-                <div style={{ width: `${Math.min(100, val * 10)}%`, height: '100%', background: 'var(--accent)' }} />
-              </div>
-              <div style={{ fontSize: '0.75rem', opacity: 0.7 }}>{a.hint}</div>
+        <h3 className="rpg-subhead">Online in Realm ({heroList.length})</h3>
+        <div className="rpg-roster">
+          {heroList.map(([id, h]) => (
+            <div key={id} className="rpg-roster-row">
+              <span>
+                <i style={{ background: h.color || '#6fa8dc' }} />
+                <b>{h.name}</b>{h.synthetic ? <em className="synth-tag">NPC</em> : null}
+              </span>
+              <small>Lv{h.level ?? 1} · 👣 {(h.steps ?? 0).toLocaleString()} · 💧 {h.mana ?? 0}</small>
             </div>
-          );
-        })}
-      </div>
-
-      <strong style={{ marginTop: 4 }}>Online in Town ({heroList.length})</strong>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: '0.85rem' }}>
-        {heroList.map(([id, h]) => (
-          <div key={id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--soft)', borderRadius: 10, padding: '6px 10px' }}>
-            <span>
-              <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: h.color, marginRight: 6 }} />
-              <b>{h.name}</b>{h.synthetic ? ' (Synth)' : ''}
-            </span>
-            <span>Lv{h.level ?? 1} · 👣 {(h.steps ?? 0).toLocaleString()} · 💧 {h.mana ?? 0}</span>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -90,7 +79,7 @@ export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
         <div className="picker-head">
           <div>
             <strong>⚔️ Choose a Dungeon</strong>
-            <small>Pure play with friends. Your Hero's real-life Attributes set your HP, damage and speed.</small>
+            <small>Pure play with friends. Your Hero&apos;s real-life Attributes set your HP, damage and speed.</small>
           </div>
           <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         </div>
