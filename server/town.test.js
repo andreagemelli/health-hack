@@ -84,3 +84,27 @@ test('chat reaches everyone, is rate limited, kept kind, and Gus answers when na
   assert.equal(sent.at(-1)[1].name, 'Gus');
   assert.equal(room.chat({ sessionId: 'ghost' }, 'hi'), false); // not in town
 });
+
+test('joining with customized model, starter gear, and playstyle applies them to the Hero in town', () => {
+  const room = town();
+  join(room, 'custom', {
+    name: 'Sora',
+    code: 'CCCCC',
+    color: '#8e7cc3',
+    model: 'rogue_hooded',
+    head: 'leather_cap',
+    cape: '',
+    focus: 'mind',
+    sleep: 'steady',
+    activity: 'high',
+  });
+  const hero = room.state.heroes.get('custom');
+  assert.equal(hero.model, 'rogue_hooded');
+  assert.equal(hero.color, '#8e7cc3');
+  assert.equal(hero.head, 'leather_cap');
+  assert.equal(hero.cape, '');
+  assert.equal(hero.heroClass, 'Sage');
+  assert.equal(hero.intelligence, 1);
+  assert.equal(hero.wisdom, 1);
+  assert.equal(hero.constitution, 1);
+});
