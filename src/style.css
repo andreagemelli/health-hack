@@ -510,3 +510,15 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .tile b { font-size: 1.5rem; color: var(--gold); line-height: 1.1; }
 .tile small { letter-spacing: 0.12em; font-weight: 800; opacity: 0.7; font-size: 0.68rem; }
 .tile .bar { width: 100%; margin-top: 5px; height: 6px; }
+
+/* Dungeon HUD in the town layout */
+.dungeon-panel { align-items: stretch; min-width: 132px; gap: 6px; padding: 9px 11px; }
+.dungeon-wave { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: #eef2ff; font-size: 0.78rem; }
+.dungeon-wave b { font-size: 0.95rem; }
+.dungeon-wave span { opacity: 0.75; }
+.dungeon-score { display: flex; justify-content: space-between; align-items: baseline; color: #eef2ff; }
+.dungeon-score span { font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.7; }
+.dungeon-score b { font-size: 1.1rem; font-variant-numeric: tabular-nums; color: var(--gold); }
+.dungeon-tip { background: rgba(255, 209, 102, 0.16); border: 1px solid rgba(255, 209, 102, 0.4); color: #ffe7a8;
+  border-radius: 999px; padding: 3px 12px; font-size: 0.74rem; font-weight: 700; }
+.unit-info .gbar { min-width: 190px; }
