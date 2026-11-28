@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
-import { resolveCollision } from '../server/collision.js';
+import { resolveCollision, getGroundHeight } from '../server/collision.js';
 import { KayKitBody } from './KayKitBody.jsx';
 import { fxBus } from './fx.js';
 
@@ -40,8 +41,10 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
   const capeRef = useRef();
   const motion = useRef({ speed: 0, air: false, hitT: 0, down: false }); // drives the model's animation
   const dustRefs = useRef([]);
+  const shadowRef = useRef();
+  const airRingRef = useRef();
   const vel = useRef({ x: 0, z: 0 });
-  const jump = useRef({ y: 0, vy: 0, count: 0, squash: 0, prevSpace: false, flip: 0, lean: 0 });
+  const jump = useRef({ y: 0, vy: 0, count: 0, squash: 0, prevSpace: false, flip: 0, lean: 0, ringT: 0, ringY: 0, groundY: 0 });
   const dash = useRef({ timer: 0, cd: 0, prevE: false });
   const sendAccum = useRef(0);
   const lastSent = useRef({ x: hero.x, z: hero.z });
@@ -115,32 +118,49 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       vx = vel.current.x;
       vz = vel.current.z;
 
-      const next = resolveCollision(ref.current.position.x + vx * dt, ref.current.position.z + vz * dt);
+      const next = resolveCollision(ref.current.position.x + vx * dt, ref.current.position.z + vz * dt, jump.current.y);
       ref.current.position.x = next.x;
       ref.current.position.z = next.z;
 
-      // Spacebar jump + mid-air double-jump with flip & squash/stretch
+      const groundY = getGroundHeight(next.x, next.z, jump.current.y);
+      jump.current.groundY = groundY;
+
+      // Spacebar jump + higher mid-air double-jump with flip, air-ring FX & platform landing
       const spaceDown = keys.has(' ');
       if (spaceDown && !jump.current.prevSpace && jump.current.count < 2) {
-        jump.current.vy = jump.current.count === 0 ? 6.4 : 5.8;
+        if (jump.current.count === 0) {
+          jump.current.vy = 7.2; // single jump (~1.44u)
+        } else {
+          jump.current.vy = 9.2; // double jump boosts HIGHER than single jump!
+          jump.current.flip = Math.PI * 2;
+          jump.current.ringT = 0.42;
+          jump.current.ringY = jump.current.y;
+        }
         jump.current.count += 1;
-        jump.current.squash = -0.18;
-        if (jump.current.count === 2) jump.current.flip = Math.PI * 2;
+        jump.current.squash = -0.2;
       }
       jump.current.prevSpace = spaceDown;
-      if (jump.current.y > 0 || jump.current.vy > 0) {
+
+      if (jump.current.y > groundY || jump.current.vy > 0) {
         jump.current.vy -= 18 * dt;
         jump.current.y += jump.current.vy * dt;
-        if (jump.current.y <= 0) {
-          jump.current.y = 0;
+        if (jump.current.y <= groundY && jump.current.vy <= 0) {
+          jump.current.y = groundY;
           jump.current.vy = 0;
           jump.current.count = 0;
           jump.current.flip = 0;
           jump.current.squash = 0.22;
         }
+      } else if (jump.current.y < groundY) {
+        // Smooth step-up onto low platforms (bridge, sanctuary dais)
+        jump.current.y += (groundY - jump.current.y) * Math.min(1, dt * 18);
       }
+
       if (jump.current.flip > 0) {
         jump.current.flip = Math.max(0, jump.current.flip - dt * 14);
+      }
+      if (jump.current.ringT > 0) {
+        jump.current.ringT = Math.max(0, jump.current.ringT - dt);
       }
       jump.current.squash *= Math.exp(-14 * dt);
 
@@ -190,7 +210,28 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
 
     if (me && myPosRef) {
       myPosRef.current.x = ref.current.position.x;
+      myPosRef.current.y = jump.current.y;
       myPosRef.current.z = ref.current.position.z;
+    }
+
+    // Keep shadow grounded on current platform & animate double-jump shockwave ring
+    if (shadowRef.current) {
+      shadowRef.current.position.y = jump.current.groundY + 0.02;
+      const hAbove = Math.max(0, jump.current.y - jump.current.groundY);
+      const s = Math.max(0.45, 1 - hAbove * 0.14);
+      shadowRef.current.scale.set(s, s, 1);
+    }
+    if (airRingRef.current) {
+      if (jump.current.ringT > 0) {
+        const p = 1 - jump.current.ringT / 0.42;
+        airRingRef.current.visible = true;
+        airRingRef.current.position.y = jump.current.ringY + 0.08;
+        const sc = 0.6 + p * 2.0;
+        airRingRef.current.scale.set(sc, sc, 1);
+        airRingRef.current.material.opacity = (1 - p) * 0.85;
+      } else {
+        airRingRef.current.visible = false;
+      }
     }
 
     hop.current = Math.max(0, hop.current - dt * 2);
@@ -290,9 +331,14 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
           <meshBasicMaterial color="#f8fafc" transparent opacity={0.4} />
         </mesh>
       ))}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
+      {/* Double-jump shockwave ring */}
+      <mesh ref={airRingRef} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <ringGeometry args={[0.35, 0.58, 24]} />
+        <meshBasicMaterial color="#7dd3fc" transparent opacity={0.85} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh ref={shadowRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <circleGeometry args={[0.5, 24]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.16} />
+        <meshBasicMaterial color="#000" transparent opacity={0.22} />
       </mesh>
       {!preview && hero.meditating && <Html zIndexRange={[5, 0]} position={[0, 2.75, 0]} center className="label calm">Meditating</Html>}
       {!preview && <Html zIndexRange={[5, 0]} position={[0, 2.3, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>

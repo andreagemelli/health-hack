@@ -132,22 +132,26 @@ export function CameraRig({ posRef, active, yawRef }) {
       prev.current = null;
       return;
     }
-    const { x, z } = posRef.current;
+    const { x, y = 0, z } = posRef.current;
     if (!prev.current) {
-      prev.current = { x, z };
-      ctrl.target.set(x, 1.1, z);
-      camera.position.set(x, 10.5, z + 14.5);
+      prev.current = { x, y, z };
+      ctrl.target.set(x, y + 1.1, z);
+      camera.position.set(x, y + 10.5, z + 14.5);
       ctrl.update();
       return;
     }
     const dx = x - prev.current.x;
+    const dy = (y - prev.current.y) * 0.2;
     const dz = z - prev.current.z;
-    if (dx !== 0 || dz !== 0) {
+    if (dx !== 0 || dy !== 0 || dz !== 0) {
       ctrl.target.x += dx;
+      ctrl.target.y += dy;
       ctrl.target.z += dz;
       camera.position.x += dx;
+      camera.position.y += dy;
       camera.position.z += dz;
       prev.current.x = x;
+      prev.current.y += dy;
       prev.current.z = z;
     }
     ctrl.update();
@@ -747,6 +751,28 @@ function WatchtowerAndMarket() {
           <boxGeometry args={[0.55, 0.85, 0.1]} />
           <meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.2} />
         </mesh>
+        {/* Climbable Spiral Stone Parkour Ledges & Lookout Balcony */}
+        <mesh position={[0, 1.1, 2.8]} castShadow receiveShadow>
+          <boxGeometry args={[2.2, 0.3, 1.7]} />
+          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
+        </mesh>
+        <mesh position={[2.9, 2.6, 0]} castShadow receiveShadow>
+          <boxGeometry args={[1.7, 0.3, 2.2]} />
+          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 4.2, -2.8]} castShadow receiveShadow>
+          <boxGeometry args={[2.2, 0.3, 1.7]} />
+          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
+        </mesh>
+        <mesh position={[0, 5.75, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[2.55, 2.4, 0.25, 10]} />
+          <meshStandardMaterial color="#92400e" roughness={0.85} />
+        </mesh>
+        {/* Golden Vista Chest on Watchtower Balcony */}
+        <mesh position={[0, 6.1, 1.95]} castShadow>
+          <boxGeometry args={[0.65, 0.45, 0.45]} />
+          <meshStandardMaterial color="#f59e0b" emissive="#d97706" emissiveIntensity={0.45} metalness={0.4} roughness={0.35} />
+        </mesh>
       </group>
 
       {/* Market Stall 1 */}
@@ -831,6 +857,11 @@ function EmberForge() {
           <meshStandardMaterial color="#1e293b" metalness={0.65} roughness={0.4} />
         </mesh>
       </group>
+      {/* Climbable Crate Step beside the Forge */}
+      <mesh position={[18.2, 0.52, 6.2]} castShadow receiveShadow>
+        <boxGeometry args={[1.5, 1.04, 1.5]} />
+        <meshStandardMaterial color="#92400e" roughness={0.88} />
+      </mesh>
       {/* Training dummies */}
       {[[16.5, 10.5], [18.5, 11.5]].map(([dx, dz], i) => (
         <group key={i} position={[dx, 0, dz]}>
@@ -890,6 +921,19 @@ function AzureRiverAndBridge() {
           </group>
         ))}
       </group>
+      {/* River Stepping-Stone Pillars (parkour crossing!) */}
+      {[[6.2, 0.85, 19.4], [9.2, 1.65, 19.9], [12.2, 0.95, 20.3]].map(([px, py, pz], i) => (
+        <group key={i} position={[px, 0, pz]}>
+          <mesh position={[0, py / 2, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.95, 1.1, py, 8]} />
+            <meshStandardMaterial color="#64748b" roughness={0.9} flatShading />
+          </mesh>
+          <mesh position={[0, py, 0]} receiveShadow>
+            <cylinderGeometry args={[0.92, 0.95, 0.08, 8]} />
+            <meshStandardMaterial color="#86efac" roughness={0.85} />
+          </mesh>
+        </group>
+      ))}
       {/* Rocky Waterfall Cliff feeding the pond */}
       <group position={[-23, 0, 29]}>
         <mesh position={[0, 2.8, 0]} castShadow><dodecahedronGeometry args={[4.4, 0]} /><meshStandardMaterial color="#64748b" roughness={0.92} flatShading /></mesh>
@@ -939,6 +983,19 @@ function MoonstoneRuins() {
           </mesh>
         );
       })}
+      {/* Levitating Ancient Parkour Slabs ascending around the Obelisk */}
+      {[[-3.6, 1.25, 0], [0, 2.65, -3.6], [3.6, 4.05, 0], [0, 5.4, 3.6]].map(([sx, sy, sz], i) => (
+        <group key={i} position={[sx, sy - 0.14, sz]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[i === 3 ? 2.4 : 2.1, 0.28, i === 3 ? 2.4 : 2.1]} />
+            <meshStandardMaterial color="#475569" roughness={0.82} />
+          </mesh>
+          <mesh position={[0, 0.15, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <ringGeometry args={[0.6, 0.78, 4]} />
+            <meshBasicMaterial color="#22d3ee" transparent opacity={0.85} />
+          </mesh>
+        </group>
+      ))}
       <pointLight position={[0, 3.0, 0]} color="#22d3ee" intensity={5.5} distance={12} />
     </group>
   );

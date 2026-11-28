@@ -726,7 +726,10 @@ function App() {
               onClick={() => setActiveModal('hero')}
               title="Open Hero Sheet (C)"
             >
-              <span>🧙</span>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z" fill="rgba(255,255,255,0.22)" stroke="#ffd166" strokeWidth="1.8" />
+                <path d="M12 6.8l1.4 2.9 3.2.5-2.3 2.2.5 3.2L12 14.1l-2.8 1.5.5-3.2-2.3-2.2 3.2-.5L12 6.8z" fill="#ffd166" />
+              </svg>
               <b>{mine?.level ?? 1}</b>
             </button>
             <div className="unit-info">
