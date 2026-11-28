@@ -89,7 +89,7 @@ function HeroSection() {
 
 const PILLARS = [
   { Icon: UsersThree, title: 'Share the town', text: 'Every real gain makes your Hero cheer for everyone nearby. Chat, shop and meet new neighbours at the cafe.' },
-  { Icon: Sword, title: 'Play together', text: 'Invite friends with one link and take on a dungeon, up to eight Heroes with a Party bonus.' },
+  { Icon: Sword, title: 'Play together', text: 'Add friends, send them cheers and invite them to a dungeon, up to eight Heroes with a Party bonus.' },
   { Icon: Scales, title: 'Fair for everyone', text: 'Parties are matched by level, never by raw step counts, so nobody gets left behind.' },
 ];
 
