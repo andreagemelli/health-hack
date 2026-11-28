@@ -307,7 +307,8 @@ function App() {
   const mine = room && heroes[room.sessionId];
   const toast = useProgressToast(mine);
   const [entering, setEntering] = useState(null);
-  const [connecting, setConnecting] = useState(hasStoredToken);
+  const [autoConnecting, setAutoConnecting] = useState(hasStoredToken);
+  const [submitting, setSubmitting] = useState(false);
   const [flashMsg, setFlashMsg] = useState('');
   const [friendReqCount, setFriendReqCount] = useState(0);
   const [liveInvite, setLiveInvite] = useState(null); // { from, biome, partyCode }
@@ -560,7 +561,8 @@ function App() {
     if (joining.current) return;
     joining.current = true;
     setError('');
-    setConnecting(true);
+    if (e) setSubmitting(true);
+    else setAutoConnecting(true);
     try {
       let heroName = name || 'Hero';
       let heroColor = color;
@@ -589,9 +591,13 @@ function App() {
             activity,
           }),
         });
-        const adata = await ar.json();
+        const adata = await ar.json().catch(() => ({}));
         if (!ar.ok) {
-          setError(adata.error || 'Authentication failed.');
+          if (ar.status === 409 && authMode === 'register') {
+            setError(`"${heroName.trim()}" is already taken. Choose another Hero name or sign in instead.`);
+          } else {
+            setError(adata.error || 'Authentication failed.');
+          }
           return;
         }
         token = adata.token;
@@ -668,7 +674,8 @@ function App() {
       console.error(err);
     } finally {
       joining.current = false;
-      setConnecting(false);
+      setSubmitting(false);
+      setAutoConnecting(false);
     }
   };
 
@@ -783,7 +790,7 @@ function App() {
       </Canvas>
       {room && !inDungeon && <ChatBox room={room} />}
       {!room ? (
-        connecting ? (
+        autoConnecting ? (
           <div className="login-overlay">
             <div className="rpg-login loading-card">
               <div className="spinner" />
@@ -814,6 +821,7 @@ function App() {
             setActivity={setActivity}
             error={error}
             setError={setError}
+            submitting={submitting}
             onSubmit={join}
           />
         )

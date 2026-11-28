@@ -204,7 +204,24 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .forge-pass-wrap input { width: 100%; padding-right: 44px; box-sizing: border-box; }
 .forge-pass-toggle { position: absolute; right: 6px; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: transparent; color: var(--ink-dim); }
 .forge-pass-toggle:hover { color: var(--accent); background: var(--soft); }
-.forge-error { margin: 0; padding: 10px 14px; border-radius: 14px; background: #fde8e0; color: var(--warn); font-size: 0.82rem; font-weight: 700; }
+.forge-error {
+  margin: 0; padding: 10px 14px; border-radius: 14px;
+  background: #fde8e0; color: var(--warn);
+  font-size: 0.82rem; font-weight: 700;
+  border: 1px solid rgba(209, 67, 46, 0.25);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.forge-error-action {
+  padding: 5px 10px; border-radius: 10px; flex: none;
+  background: #fff; color: var(--accent);
+  font-size: 0.78rem; font-weight: 800;
+  border: 1px solid rgba(76, 68, 224, 0.22);
+}
+.forge-error-action:hover { background: var(--soft); }
+.forge-field input.is-error {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 3px rgba(209, 67, 46, 0.14);
+}
 
 /* Footer & Buttons */
 .forge-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
