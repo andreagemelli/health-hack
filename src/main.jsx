@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState } from 'react';
+import { Component, StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
@@ -11,6 +11,8 @@ import { ATTRIBUTES } from '../server/hero.js';
 import { Hero } from './Hero.jsx';
 import { HeroMenu } from './HeroMenu.jsx';
 import { DemoModal } from './DemoModal.jsx';
+import { DungeonHud } from './DungeonHud.jsx';
+import { fxBus, isMuted, playFxSounds, setMuted, sfx } from './fx.js';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = TUNICS;
@@ -111,7 +113,7 @@ function Sage() {
         <coneGeometry args={[0.16, 0.4, 12]} />
         <meshStandardMaterial color="#f2f2f2" roughness={0.8} />
       </mesh>
-      <Html position={[0, 1.9, 0]} center className="label calm">Sage: meditate together in the Companion</Html>
+      <Html zIndexRange={[5, 0]} position={[0, 1.9, 0]} center className="label calm">Sage: meditate together in the Companion</Html>
     </group>
   );
 }
@@ -148,7 +150,7 @@ function TownQuiz({ code }) {
     setPicked({ id: round.id, choice });
     fetch('/api/quiz/answer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, id: round.id, choice }) });
   };
-  if (!open) return <button className="quiz-btn" onClick={() => setOpen(true)}>Town quiz</button>;
+  if (!open) return <button className="tool-btn" onClick={() => setOpen(true)}>🧠 Town quiz</button>;
   const mine = picked?.id === round?.id ? picked.choice : null;
   return (
     <div className="panel quiz">
@@ -215,7 +217,7 @@ function DungeonPortal({ onEnter }) {
         <meshBasicMaterial color="#6366f1" transparent opacity={0.65} side={2} />
       </mesh>
       <pointLight position={[0, 1.5, 0.6]} color="#a855f7" intensity={5} distance={7} />
-      <Html position={[0, 3.35, 0]} center>
+      <Html zIndexRange={[5, 0]} position={[0, 3.35, 0]} center>
         <div className="label" style={{ background: '#4c1d95', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>⚔️ Co-op Dungeon</div>
       </Html>
     </group>
@@ -234,7 +236,7 @@ function GusNpc() {
       <mesh position={[0, 0.5, 0.25]} castShadow><boxGeometry args={[0.36, 0.48, 0.08]} /><meshStandardMaterial color="#fef3c7" roughness={0.8} /></mesh>
       <mesh position={[0, 1.12, 0]} castShadow><sphereGeometry args={[0.25, 16, 16]} /><meshStandardMaterial color="#ffe0c7" roughness={0.6} /></mesh>
       <mesh position={[0, 1.32, 0]} castShadow><cylinderGeometry args={[0.22, 0.26, 0.24, 12]} /><meshStandardMaterial color="#ffffff" roughness={0.8} /></mesh>
-      <Html position={[0, 1.75, 0]} center className="label">Gus (Innkeeper)</Html>
+      <Html zIndexRange={[5, 0]} position={[0, 1.75, 0]} center className="label">Gus (Innkeeper)</Html>
     </group>
   );
 }
@@ -436,8 +438,8 @@ function QuestHud({ heroName }) {
 
   if (!open) {
     return (
-      <button className="quest-btn" onClick={() => { setOpen(true); loadQuest(); }}>
-        Today&apos;s Quest &amp; Check-ins
+      <button className="tool-btn" onClick={() => { setOpen(true); loadQuest(); }}>
+        📜 Today&apos;s Quest
       </button>
     );
   }
@@ -465,106 +467,23 @@ function QuestHud({ heroName }) {
   );
 }
 
-function DungeonHud() {
-  const [open, setOpen] = useState(false);
-  const [dungeonId, setDungeonId] = useState(null);
-  const [state, setState] = useState(null);
-  const [msg, setMsg] = useState('');
-
-  const start = async () => {
-    setMsg('');
-    try {
-      const r = await fetch('/api/dungeon/start', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetLevel: 1 }),
-      });
-      if (!r.ok) return setMsg('Dungeon not ready yet.');
-      const data = await r.json();
-      setDungeonId(data.id);
-      setState(data.state);
-    } catch {
-      setMsg('Could not reach server.');
-    }
-  };
-
-  const step = async () => {
-    if (!dungeonId) return;
-    const r = await fetch(`/api/dungeon/${dungeonId}/step`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dt: 1 }),
-    });
-    if (r.ok) setState((await r.json()).state);
-  };
-
-  const ability = async () => {
-    if (!dungeonId || !state?.heroes?.[0]) return;
-    const r = await fetch(`/api/dungeon/${dungeonId}/ability`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ heroId: state.heroes[0].id }),
-    });
-    if (r.ok) {
-      const data = await r.json();
-      setState(data.state);
-      if (!data.triggered) setMsg('Ability on cooldown.');
-      else setMsg('');
-    }
-  };
-
-  if (!open) {
-    return (
-      <button className="dungeon-btn" onClick={() => { setOpen(true); if (!state) start(); }}>
-        Enter Dungeon
-      </button>
-    );
-  }
-
-  const hero = state?.heroes?.[0];
-  return (
-    <div className="panel dungeon-panel">
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong>{state ? `${state.tier} · Wave ${state.wave}` : 'Dungeon'}</strong>
-        <button type="button" onClick={() => setOpen(false)} style={{ flex: 'none', padding: '6px 12px' }}>Close</button>
-      </div>
-      {state ? (
-        <>
-          <p style={{ margin: 0 }}>
-            Enemies: <strong>{state.enemies}</strong> (HP {state.enemyHp})
-          </p>
-          {hero && (
-            <p style={{ margin: 0, fontSize: '0.9rem' }}>
-              Hero HP: <strong>{hero.hp}</strong>/{hero.maxHp} · Shield: <strong>{hero.shield}</strong>
-            </p>
-          )}
-          <div className="row">
-            <button type="button" onClick={step}>Attack Wave</button>
-            <button type="button" onClick={ability} disabled={hero?.cooldown > 0}>
-              {hero?.cooldown > 0 ? `Cooldown (${hero.cooldown}s)` : hero?.ability || 'Ability'}
-            </button>
-          </div>
-        </>
-      ) : (
-        <p style={{ margin: 0 }}>{msg || 'Entering…'}</p>
-      )}
-      {msg && state && <p style={{ margin: 0, fontSize: '0.85rem', opacity: 0.8 }}>{msg}</p>}
-    </div>
-  );
-}
-
 function Npc() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [reply, setReply] = useState('');
   const ask = async (e) => {
     e.preventDefault();
+    if (!text.trim()) return;
     setReply('…');
-    const r = await fetch('/api/npc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
-    setReply((await r.json()).reply);
+    try {
+      const r = await fetch('/api/npc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
+      setReply((await r.json()).reply || 'Gus smiles and polishes a mug.');
+    } catch {
+      setReply('Gus is busy with another guest, try again in a moment.');
+    }
     setText('');
   };
-  if (!open) return <button className="npc-btn" onClick={() => setOpen(true)}>Talk to Gus the innkeeper</button>;
+  if (!open) return <button className="tool-btn" onClick={() => setOpen(true)}>🍺 Talk to Gus</button>;
   return (
     <form className="panel npc" onSubmit={ask}>
       <strong>Gus, innkeeper</strong>
@@ -637,6 +556,25 @@ function App() {
   const [menu, setMenu] = useState(false);
   const toast = useProgressToast(mine);
   const yawRef = useRef(0);
+  const [entering, setEntering] = useState(null);
+  const [connecting, setConnecting] = useState(Boolean(saved?.name));
+  const [flashMsg, setFlashMsg] = useState('');
+  const [muted, setMutedState] = useState(isMuted);
+  const toggleMute = () => { setMuted(!muted); setMutedState(!muted); };
+  useEffect(() => {
+    if (!flashMsg) return;
+    const id = setTimeout(() => setFlashMsg(''), 3500);
+    return () => clearTimeout(id);
+  }, [flashMsg]);
+  // The Stats modal reads the same Hero sheet the town broadcasts.
+  const profile = mine ? {
+    hero: {
+      level: mine.level || 1,
+      xp: mine.xp || 0,
+      mana: mine.mana || 0,
+      attributes: Object.fromEntries(ATTRIBUTES.map((a) => [a, mine[a] || 0])),
+    },
+  } : null;
   const keysRef = useRef(new Set());
   const clickTargetRef = useRef(null);
 
@@ -707,9 +645,9 @@ function App() {
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         if (!keys.has(k)) { keys.add(k); sendInput(); }
-      } else if (k === ' ' || k === '1') {
+      } else if (k === ' ') {
         e.preventDefault();
-        dungeonRoom.send('ability');
+        if (!e.repeat) dungeonRoom.send('ability');
       } else if (k === 'shift' || k === 'e') {
         dungeonRoom.send('dash');
       }
@@ -718,45 +656,69 @@ function App() {
       const k = e.key.toLowerCase();
       if (keys.delete(k)) sendInput();
     };
+    // Losing focus mid-dodge must not leave the Hero running into a wall.
+    const onBlur = () => {
+      if (keys.size) { keys.clear(); sendInput(); }
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [dungeonRoom]);
 
   const enterDungeon = async (biome = 'crypt', partyCode = '') => {
     setPickerOpen(false);
+    setEntering(biome);
+    sfx('ui');
     const token = localStorage.getItem('health_hack_token') || '';
     try {
-      const dr = await new Client(wsUrl).joinOrCreate('dungeon', { token, color, code, biome, partyCode });
+      const dr = await new Client(wsUrl).joinOrCreate('dungeon', { token, color: mineRef.current?.color || color, code, biome, partyCode });
+      dr.onMessage('fx', (events) => {
+        playFxSounds(events, dr.sessionId);
+        fxBus.emit(events);
+      });
       dr.onStateChange((s) => {
         const nextHeroes = {};
         s.heroes.forEach((h, id) => {
-          nextHeroes[id] = { name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, cooldown: h.cooldown, alive: h.alive, level: h.level, damage: h.damage, upgrades: h.upgrades, multishot: h.multishot };
+          nextHeroes[id] = {
+            name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield,
+            cooldown: h.cooldown, abilityCd: h.abilityCd, alive: h.alive, revive: h.revive, level: h.level, damage: h.damage,
+            kills: h.kills, dealt: h.dealt, upgrades: h.upgrades, choices: h.choices,
+          };
         });
         const nextEnemies = {};
         s.enemies.forEach((e, id) => {
-          nextEnemies[id] = { kind: e.kind, x: e.x, z: e.z, hp: e.hp, maxHp: e.maxHp };
+          nextEnemies[id] = { kind: e.kind, x: e.x, z: e.z, hp: e.hp, maxHp: e.maxHp, spawn: e.spawn };
         });
         const nextProjectiles = {};
         s.projectiles.forEach((p, id) => {
-          nextProjectiles[id] = { x: p.x, z: p.z, fromEnemy: p.fromEnemy, color: p.color };
+          nextProjectiles[id] = { x: p.x, z: p.z, vx: p.vx, vz: p.vz, fromEnemy: p.fromEnemy, color: p.color };
         });
         const nextLoot = {};
-        s.loot?.forEach((item, id) => {
-          nextLoot[id] = { kind: item.kind, x: item.x, z: item.z };
+        s.loot?.forEach((l, id) => {
+          nextLoot[id] = { kind: l.kind, x: l.x, z: l.z };
         });
-        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
+        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, countdown: s.countdown, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
+      });
+      dr.onLeave(() => {
+        setDungeonRoom((cur) => (cur === dr ? null : cur));
+        setDungeonState(null);
       });
       setDungeonRoom(dr);
     } catch (err) {
       console.error('dungeon join failed', err);
+      setFlashMsg('The dungeon gate is closed right now, try again in a moment.');
+    } finally {
+      setEntering(null);
     }
   };
 
   const leaveDungeon = () => {
+    sfx('ui');
     dungeonRoom?.leave();
     setDungeonRoom(null);
     setDungeonState(null);
@@ -767,6 +729,7 @@ function App() {
     if (joining.current) return; // StrictMode runs the mount effect twice; one join only
     joining.current = true;
     setError('');
+    setConnecting(true);
     try {
       let heroName = name || 'Hero';
       let heroColor = color;
@@ -826,10 +789,11 @@ function App() {
       console.error(err);
     } finally {
       joining.current = false;
+      setConnecting(false);
     }
   };
   useEffect(() => {
-    if (saved?.name && !room) join();
+    if (saved?.name && localStorage.getItem('health_hack_token') && !room) join();
   }, []);
   useEffect(() => () => room?.leave(), [room]);
   useEffect(() => {
@@ -843,15 +807,12 @@ function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [room]);
 
+  const inDungeon = Boolean(dungeonRoom && dungeonState);
   return (
     <>
       <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 18, 18], fov: 45 }}>
-        {dungeonRoom && dungeonState ? (
-          <DungeonArena
-            state={dungeonState}
-            myId={dungeonRoom.sessionId}
-            yawRef={dungeonYawRef}
-          />
+        {inDungeon ? (
+          <DungeonArena state={dungeonState} myId={dungeonRoom.sessionId} />
         ) : (
           <Town
             heroes={heroes}
@@ -868,70 +829,63 @@ function App() {
         )}
       </Canvas>
       {!room ? (
-        <form className="panel join" onSubmit={join}>
-          <h1>Health Hack Town</h1>
-          <p>Your habits power your Hero. Pick a name and a colour.</p>
-          <div className="row">
-            <button type="button" onClick={() => setAuthMode('register')} style={{ opacity: authMode === 'register' ? 1 : 0.6 }}>Register</button>
-            <button type="button" onClick={() => setAuthMode('login')} style={{ opacity: authMode === 'login' ? 1 : 0.6 }}>Login</button>
+        <div className="modal-backdrop">
+        {connecting ? (
+          <div className="panel join loading-card">
+            <div className="spinner" />
+            <p>Walking back into town…</p>
           </div>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Username" maxLength={20} required />
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 4 chars)" minLength={4} required />
-          <div className="swatches">
-            {COLORS.map((c) => (
-              <button type="button" key={c} className={c === color ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={`colour ${c}`} />
-            ))}
-          </div>
-          <div className="row" style={{ fontSize: '0.85rem' }}>
-            <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Starter focus" style={{ flex: 1, padding: '8px', borderRadius: '10px', border: '2px solid var(--soft)' }}>
-              <option value="cardio">Focus: Cardio (Ranger)</option>
-              <option value="strength">Focus: Gym (Guardian)</option>
-              <option value="mind">Focus: Mind (Sage)</option>
-              <option value="social">Focus: Social (Bard)</option>
-            </select>
-            <select value={sleep} onChange={(e) => setSleep(e.target.value)} aria-label="Sleep habit" style={{ flex: 1, padding: '8px', borderRadius: '10px', border: '2px solid var(--soft)' }}>
-              <option value="steady">Sleep: Steady</option>
-              <option value="short">Sleep: Short</option>
-            </select>
-          </div>
-          <button type="submit">Enter the town</button>
-          {error && <p className="error">{error}</p>}
-        </form>
-      ) : dungeonRoom && dungeonState ? (
-        <>
-          <div className="hud">
-            ⚔️ {(BIOME_THEMES[dungeonState.biome]?.name || 'Dungeon')} · Wave {dungeonState.wave} · Score {dungeonState.score} · {Object.keys(dungeonState.heroes).length} in party · DMG {dungeonState.heroes[dungeonRoom.sessionId]?.damage ?? 18} · Arrows x{dungeonState.heroes[dungeonRoom.sessionId]?.multishot ?? 1}
-          </div>
-          {(dungeonState.heroes[dungeonRoom.sessionId]?.upgrades ?? 0) > 0 && (
-            <div className="panel" style={{ bottom: 84, top: 'auto', width: 'min(480px, calc(100vw - 24px))', padding: 12 }}>
-              <strong style={{ textAlign: 'center' }}>⬆️ Level Up! Choose a Dungeon Upgrade ({dungeonState.heroes[dungeonRoom.sessionId].upgrades} left)</strong>
-              <div className="row">
-                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'multishot' })}>🏹 +1 Arrow</button>
-                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'rapid' })}>⚡ Rapid Fire</button>
-                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'power' })}>⚔️ +8 DMG</button>
-                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'vitality' })}>❤️ +30 HP</button>
-              </div>
+        ) : (
+          <form className="panel join" onSubmit={join}>
+            <div className="brand">
+              <span className="brand-icon">🛡️</span>
+              <h1>Health Hack Town</h1>
+              <p>Real-life habits grow your Hero. Dungeons are where you spend it, with friends.</p>
             </div>
-          )}
-          <div className="panel" style={{ bottom: 16, top: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 'auto' }}>
-            <button
-              type="button"
-              onClick={() => dungeonRoom.send('ability')}
-              disabled={(dungeonState.heroes[dungeonRoom.sessionId]?.cooldown ?? 0) > 0}
-            >
-              {(dungeonState.heroes[dungeonRoom.sessionId]?.cooldown ?? 0) > 0
-                ? `Nova (${Math.ceil(dungeonState.heroes[dungeonRoom.sessionId].cooldown)}s)`
-                : '✨ Nova [Space]'}
-            </button>
-            {dungeonState.status === 'gameover' && (
-              <button type="button" onClick={() => dungeonRoom.send('restart')}>Restart Run</button>
+            <div className="seg" role="tablist">
+              <button type="button" role="tab" aria-selected={authMode === 'register'} className={authMode === 'register' ? 'on' : ''} onClick={() => setAuthMode('register')}>New Hero</button>
+              <button type="button" role="tab" aria-selected={authMode === 'login'} className={authMode === 'login' ? 'on' : ''} onClick={() => setAuthMode('login')}>Log in</button>
+            </div>
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Hero name" maxLength={20} required autoComplete="username" />
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 4 chars)" minLength={4} required autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} />
+            {authMode === 'register' && (
+              <>
+                <div className="swatches">
+                  {COLORS.map((c) => (
+                    <button type="button" key={c} className={c === color ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={`colour ${c}`} />
+                  ))}
+                </div>
+                <div className="row selects">
+                  <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Starter focus">
+                    <option value="cardio">Focus: Cardio (Ranger)</option>
+                    <option value="strength">Focus: Gym (Guardian)</option>
+                    <option value="mind">Focus: Mind (Sage)</option>
+                    <option value="social">Focus: Social (Bard)</option>
+                  </select>
+                  <select value={sleep} onChange={(e) => setSleep(e.target.value)} aria-label="Sleep habit">
+                    <option value="steady">Sleep: Steady</option>
+                    <option value="short">Sleep: Short</option>
+                  </select>
+                </div>
+              </>
             )}
-            <button type="button" onClick={leaveDungeon} style={{ background: 'var(--soft)', color: 'var(--ink)' }}>Back to Town</button>
-          </div>
-        </>
+            <button type="submit">{authMode === 'login' ? 'Enter the town' : 'Create my Hero'}</button>
+            {error && <p className="error">{error}</p>}
+          </form>
+        )}
+        </div>
+      ) : inDungeon ? (
+        <DungeonHud
+          state={dungeonState}
+          myId={dungeonRoom.sessionId}
+          room={dungeonRoom}
+          onLeave={leaveDungeon}
+          muted={muted}
+          onToggleMute={toggleMute}
+        />
       ) : (
         <>
-          <button className="hero-btn" onClick={() => setMenu(true)}>Hero (C)</button>
+          <button className="hero-btn" onClick={() => setMenu(true)}>🧙 Hero <kbd>C</kbd></button>
           {menu && mine && <HeroMenu hero={mine} code={code} onClose={() => setMenu(false)} />}
           {toast && <div className="toast">{toast}</div>}
           <div className="hud">
@@ -955,6 +909,7 @@ function App() {
               {emote}
             </div>
           )}
+          <button type="button" className="icon-btn mute-btn" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'}>{muted ? '🔇' : '🔊'}</button>
           <div className="panel sheet">
             <div><strong>{mine?.name}</strong> <span className={`pill${mine?.linked ? ' on' : ''}`}>Companion code <b>{code}</b>{mine?.linked ? ' · linked' : ''}</span></div>
             <div className="row stats">
@@ -967,17 +922,43 @@ function App() {
               <button type="submit">Bind</button>
             </form>
           </div>
-          <QuestHud heroName={name || 'Hero'} />
-          <button className="dungeon-btn" onClick={() => setPickerOpen(true)}>⚔️ Dungeons</button>
-          <DungeonPickerModal open={pickerOpen} onClose={() => setPickerOpen(false)} onJoin={enterDungeon} />
-          <StatsModal profile={profile} heroes={heroes} />
-          <DemoModal />
-          <Npc />
-          <TownQuiz code={code} />
+          <nav className="toolbar">
+            <button type="button" className="tool-btn primary" onClick={() => { sfx('ui'); setPickerOpen(true); }}>⚔️ Dungeons</button>
+            <QuestHud heroName={mine?.name || name || 'Hero'} />
+            <StatsModal profile={profile} heroes={heroes} />
+            <DemoModal />
+            <Npc />
+            <TownQuiz code={code} />
+          </nav>
+          <DungeonPickerModal open={pickerOpen} level={mine?.level || 1} onClose={() => setPickerOpen(false)} onJoin={enterDungeon} />
+          {entering && (
+            <div className="scrim">
+              <div className="panel join loading-card">
+                <div className="spinner" />
+                <p>Opening the {BIOME_THEMES[entering]?.name || 'dungeon'} gate…</p>
+              </div>
+            </div>
+          )}
         </>
       )}
+      {flashMsg && <div className="toast">{flashMsg}</div>}
     </>
   );
 }
 
-createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
+class ErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="panel join">
+        <h2>Something went wrong</h2>
+        <p style={{ fontSize: '0.85rem' }}>{String(this.state.error?.message || this.state.error)}</p>
+        <button type="button" onClick={() => { localStorage.removeItem('health_hack_token'); location.reload(); }}>Reload &amp; Reset Session</button>
+      </div>
+    );
+  }
+}
+
+createRoot(document.getElementById('root')).render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>);

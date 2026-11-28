@@ -1,13 +1,23 @@
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || 'test-secret';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-const { DungeonRoom, resolveArenaPos, ARENA_HALF } = await import('./dungeonRoom.js');
+const { DungeonRoom, resolveArenaPos, ARENA_HALF, UPGRADES } = await import('./dungeonRoom.js');
 
-function makeRoom() {
+function makeRoom(options) {
   const room = new DungeonRoom();
   room.setSimulationInterval = () => {};
-  room.onCreate();
+  room.onCreate(options);
   return room;
+}
+
+// Skip the spawn telegraph so enemies are targetable straight away.
+function wakeEnemies(room) {
+  room.state.enemies.forEach((e) => { e.spawn = 0; });
+}
+
+function join(room, id = 'c1', options = {}) {
+  room.onJoin({ sessionId: id, auth: { username: id } }, options);
+  return room.state.heroes.get(id);
 }
 
 test('resolveArenaPos clamps to arena walls and pushes out of pillars', () => {
@@ -21,23 +31,29 @@ test('resolveArenaPos clamps to arena walls and pushes out of pillars', () => {
 
 test('Archero stop-to-shoot fires projectiles when hero stands still and moves when input is non-zero', () => {
   const room = makeRoom();
-  room.onJoin({ sessionId: 'c1', auth: { username: 'Danny' } }, { color: '#6fa8dc' });
+  const hero = join(room, 'c1', { color: '#6fa8dc' });
+  wakeEnemies(room);
 
-  // Standing still fires a projectile at nearest enemy
   room.tick(0.1);
   assert.ok(room.state.projectiles.size >= 1);
 
-  // Moving updates hero position
-  const hero = room.state.heroes.get('c1');
   const startX = hero.x;
   room.inputs.set('c1', { dx: 1, dz: 0 });
   room.tick(0.2);
   assert.ok(hero.x > startX);
 });
 
+test('enemies still spawning are harmless and cannot be targeted', () => {
+  const room = makeRoom();
+  join(room);
+  room.tick(0.05);
+  assert.equal(room.state.projectiles.size, 0);
+  room.state.enemies.forEach((e) => assert.ok(e.spawn > 0));
+});
+
 test('castAbility fires 8-way nova, grants shield, and sets cooldown', () => {
   const room = makeRoom();
-  room.onJoin({ sessionId: 'c1', auth: { username: 'Danny' } }, {});
+  join(room);
   assert.equal(room.castAbility('c1'), true);
   assert.equal(room.state.projectiles.size, 8);
   assert.equal(room.state.heroes.get('c1').shield, 25);
@@ -46,14 +62,8 @@ test('castAbility fires 8-way nova, grants shield, and sets cooldown', () => {
 });
 
 test('different biomes configure distinct state and scaling', () => {
-  const meadow = new DungeonRoom();
-  meadow.setSimulationInterval = () => {};
-  meadow.onCreate({ biome: 'meadow' });
-
-  const volcano = new DungeonRoom();
-  volcano.setSimulationInterval = () => {};
-  volcano.onCreate({ biome: 'volcano' });
-
+  const meadow = makeRoom({ biome: 'meadow' });
+  const volcano = makeRoom({ biome: 'volcano' });
   assert.equal(meadow.state.biome, 'meadow');
   assert.equal(volcano.state.biome, 'volcano');
   const mHp = [...meadow.state.enemies.values()][0].maxHp;
@@ -61,14 +71,182 @@ test('different biomes configure distinct state and scaling', () => {
   assert.ok(vHp > mHp);
 });
 
-test('applyUpgrade grants multishot fan arrows and consumes upgrade point', () => {
+test('clearing a wave opens an intermission with three upgrade choices', () => {
   const room = makeRoom();
-  room.onJoin({ sessionId: 'c1', auth: { username: 'Danny' } }, {});
-  const hero = room.state.heroes.get('c1');
-  hero.upgrades = 1;
-  assert.equal(room.applyUpgrade('c1', 'multishot'), true);
-  assert.equal(hero.multishot, 2);
-  assert.equal(hero.upgrades, 0);
-  room.tick(0.1);
-  assert.equal(room.state.projectiles.size, 2);
+  const hero = join(room);
+  room.state.enemies.clear();
+  room.tick(0.05);
+  assert.equal(room.state.status, 'intermission');
+  const choices = hero.choices.split(',');
+  assert.equal(choices.length, 3);
+  assert.equal(new Set(choices).size, 3);
+  choices.forEach((c) => assert.ok(UPGRADES[c]));
+});
+
+test('the next wave waits for upgrade picks, then starts after the countdown', () => {
+  const room = makeRoom();
+  const hero = join(room);
+  room.state.enemies.clear();
+  room.tick(0.05);
+  for (let i = 0; i < 10; i++) room.tick(1);
+  assert.equal(room.state.status, 'intermission', 'still waiting on the pick');
+  assert.equal(room.applyUpgrade('c1', hero.choices.split(',')[0]), true);
+  for (let i = 0; i < 5; i++) room.tick(1);
+  assert.equal(room.state.status, 'active');
+  assert.equal(room.state.wave, 2);
+  assert.ok(room.state.enemies.size > 0);
+});
+
+test('applyUpgrade only accepts an offered choice and changes the hero', () => {
+  const room = makeRoom();
+  const hero = join(room);
+  hero.choices = 'multishot,power,vitality';
+  assert.equal(room.applyUpgrade('c1', 'pierce'), false);
+  const dmg = hero.damage;
+  assert.equal(room.applyUpgrade('c1', 'power'), true);
+  assert.ok(hero.damage > dmg);
+  assert.equal(hero.choices, '');
+  assert.equal(hero.upgrades, 'power');
+  assert.equal(room.applyUpgrade('c1', 'multishot'), false, 'one pick per offer');
+});
+
+test('multishot fires a spread of arrows', () => {
+  const room = makeRoom();
+  const hero = join(room);
+  wakeEnemies(room);
+  hero.multishot = 3;
+  room.tick(0.01);
+  assert.equal(room.state.projectiles.size, 3);
+});
+
+test('heal loot is picked up by a nearby hero', () => {
+  const room = makeRoom();
+  const hero = join(room);
+  hero.hp = 40;
+  room.killEnemy('fake', { kind: 'boss', x: hero.x, z: hero.z }, 'c1');
+  assert.equal(room.state.loot.size, 3);
+  for (let i = 0; i < 10; i++) room.tickLoot(0.1);
+  assert.equal(room.state.loot.size, 0);
+  assert.ok(hero.hp > 40);
+  assert.equal(hero.kills, 1);
+});
+
+test('an ally standing next to a downed hero revives them', () => {
+  const room = makeRoom();
+  const a = join(room, 'a');
+  const b = join(room, 'b');
+  b.alive = false;
+  b.hp = 0;
+  a.x = b.x + 0.5;
+  a.z = b.z;
+  for (let i = 0; i < 30; i++) room.tickRevives(0.1);
+  assert.equal(b.alive, true);
+  assert.ok(b.hp > 0);
+});
+
+test('the run ends when every hero is down, and restart resets upgrades', () => {
+  const room = makeRoom();
+  const hero = join(room);
+  hero.upgrades = 'power';
+  hero.damage = 99;
+  hero.alive = false;
+  room.tick(0.05);
+  assert.equal(room.state.status, 'gameover');
+  room.resetRun();
+  assert.equal(room.state.status, 'active');
+  assert.equal(hero.alive, true);
+  assert.equal(hero.upgrades, '');
+  assert.notEqual(hero.damage, 99);
+});
+
+test('a Hero joining during intermission is offered an upgrade too', () => {
+  const room = makeRoom();
+  join(room, 'c1');
+  room.state.enemies.clear();
+  room.tick(0.05);
+  assert.equal(room.state.status, 'intermission');
+  const late = join(room, 'c2');
+  assert.equal(late.choices.split(',').length, 3);
+});
+
+test('PICK_TIMEOUT starts the next wave and drops unpicked offers', () => {
+  const room = makeRoom();
+  const a = join(room, 'c1');
+  const b = join(room, 'c2');
+  room.state.enemies.clear();
+  room.tick(0.05);
+  room.applyUpgrade('c1', a.choices.split(',')[0]);
+  assert.ok(b.choices);
+  for (let i = 0; i < 12; i++) room.tick(1);
+  assert.equal(room.state.status, 'intermission', 'still inside the pick window');
+  for (let i = 0; i < 10; i++) room.tick(1);
+  assert.equal(room.state.status, 'active');
+  assert.equal(room.state.wave, 2);
+  assert.equal(b.choices, '');
+});
+
+// One 100-hp enemy with a stationary projectile sitting on it; the Hero is parked so it cannot shoot.
+function hitSetup(heroCrit, pierce) {
+  const room = makeRoom();
+  const hero = join(room);
+  hero.crit = heroCrit;
+  room.fireTimers.set('c1', 999);
+  wakeEnemies(room);
+  const [id, enemy] = [...room.state.enemies.entries()][0];
+  [...room.state.enemies.keys()].filter((k) => k !== id).forEach((k) => room.state.enemies.delete(k));
+  enemy.hp = enemy.maxHp = 1000;
+  room.spawnProjectile(enemy.x, enemy.z, 0, 0, false, '#fff', 20, pierce, 'c1');
+  return { room, enemy };
+}
+
+test('a piercing projectile hits the same enemy only once', () => {
+  const { room, enemy } = hitSetup(0, 2);
+  room.tick(0.01);
+  room.tick(0.01);
+  room.tick(0.01);
+  assert.equal(enemy.hp, 980);
+  assert.equal(room.state.projectiles.size, 1, 'pierce charge left, projectile flies on');
+});
+
+test('a non-piercing projectile is consumed by its hit', () => {
+  const { room, enemy } = hitSetup(0, 0);
+  room.tick(0.01);
+  assert.equal(enemy.hp, 980);
+  assert.equal(room.state.projectiles.size, 0);
+});
+
+test('a crit doubles damage', () => {
+  const { room, enemy } = hitSetup(1, 0);
+  room.tick(0.01);
+  assert.equal(enemy.hp, 960);
+});
+
+test('a boss below half HP enrages: bigger volley', () => {
+  const volley = (hpFrac) => {
+    const room = makeRoom();
+    join(room);
+    room.state.enemies.clear();
+    room.state.wave = 3;
+    room.spawnWave(3);
+    const [id, boss] = [...room.state.enemies.entries()].find(([, e]) => e.kind === 'boss');
+    [...room.state.enemies.keys()].filter((k) => k !== id).forEach((k) => room.state.enemies.delete(k));
+    boss.spawn = 0;
+    boss.hp = Math.round(boss.maxHp * hpFrac);
+    room.enemyFireTimers.set(id, 0.01);
+    room.tick(0.05);
+    let n = 0;
+    room.state.projectiles.forEach((p) => { if (p.fromEnemy) n++; });
+    return n;
+  };
+  assert.equal(volley(1), 6);
+  assert.equal(volley(0.4), 10);
+});
+
+test('melee contact damage still emits hurt feedback once it accumulates', () => {
+  const room = makeRoom();
+  const hero = join(room);
+  const events = [];
+  room.emit = (e) => events.push(e);
+  for (let i = 0; i < 10; i++) room.damageHero(hero, 14 * 0.05, 'c1');
+  assert.ok(events.filter((e) => e.t === 'hurt').length >= 2);
 });

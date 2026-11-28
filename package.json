@@ -6,7 +6,7 @@
     "dev": "node --watch-path=server server/index.js",
     "build": "vite build",
     "start": "node server/index.js",
-    "test": "node --test server/"
+    "test": "node --test 'server/**/*.test.js'"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.14.0",

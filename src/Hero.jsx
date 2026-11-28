@@ -439,8 +439,8 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
         <circleGeometry args={[0.5, 24]} />
         <meshBasicMaterial color="#000" transparent opacity={0.16} />
       </mesh>
-      {!preview && hero.meditating && <Html position={[0, 2.75, 0]} center className="label calm">Meditating</Html>}
-      {!preview && <Html position={[0, 2.3, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
+      {!preview && hero.meditating && <Html zIndexRange={[5, 0]} position={[0, 2.75, 0]} center className="label calm">Meditating</Html>}
+      {!preview && <Html zIndexRange={[5, 0]} position={[0, 2.3, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
         {hero.level > 1 ? `Lv ${hero.level} · ` : ''}{hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
       </Html>}
       {gains.map((g) => (

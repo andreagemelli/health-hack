@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BIOME_THEMES } from './DungeonArena.jsx';
+import { bestWave } from './progress.js';
 
 const ATTR_META = [
   { key: 'strength', label: 'STR', hint: 'Gym & strength' },
@@ -15,18 +16,7 @@ export function StatsModal({ profile, heroes }) {
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        style={{
-          position: 'fixed',
-          top: 140,
-          right: 16,
-          background: 'var(--paper)',
-          color: 'var(--ink)',
-          boxShadow: '0 4px 14px rgba(35, 50, 74, 0.14)',
-        }}
-      >
+      <button type="button" className="tool-btn" onClick={() => setOpen(true)}>
         🛡️ Stats &amp; Players
       </button>
     );
@@ -85,38 +75,56 @@ export function StatsModal({ profile, heroes }) {
 }
 
 const BIOME_LIST = [
-  { id: 'meadow', tag: 'Lv 1+ · Easy', desc: 'Sunlit clearing with bouncy Slimes and wooden cover.' },
-  { id: 'crypt', tag: 'Lv 3+ · Normal', desc: 'Torch-lit stone crypt with Slimes, Goblins & Bosses.' },
-  { id: 'volcano', tag: 'Lv 6+ · Hard', desc: 'Ember Caldera with faster enemies and central lava crag.' },
-  { id: 'citadel', tag: 'Lv 10+ · Epic', desc: 'Astral Sanctum with frequent Boss waves and heavy loot.' },
+  { id: 'meadow', level: 1, tag: 'Easy', desc: 'Sunlit clearing with bouncy Slimes and wooden cover.' },
+  { id: 'crypt', level: 3, tag: 'Normal', desc: 'Torch-lit stone crypt with Slimes, Goblins & a Warlord every 3rd wave.' },
+  { id: 'volcano', level: 6, tag: 'Hard', desc: 'Ember Caldera: faster enemies around a central lava crag.' },
+  { id: 'citadel', level: 10, tag: 'Epic', desc: 'Astral Citadel: a Warlord every other wave.' },
 ];
 
-export function DungeonPickerModal({ open, onClose, onJoin }) {
+export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
   const [partyCode, setPartyCode] = useState('');
   if (!open) return null;
   return (
-    <div className="panel" style={{ top: '50%', transform: 'translate(-50%, -50%)', width: 'min(460px, calc(100vw - 24px))', zIndex: 25 }}>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong>⚔️ Choose a Dungeon Instance</strong>
-        <button type="button" onClick={onClose} style={{ flex: 'none', padding: '6px 12px' }}>Close</button>
-      </div>
-      <input
-        value={partyCode}
-        onChange={(e) => setPartyCode(e.target.value.toUpperCase().slice(0, 12))}
-        placeholder="Optional Party Code (leave blank for public)"
-      />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {BIOME_LIST.map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            onClick={() => onJoin(b.id, partyCode.trim())}
-            style={{ textAlign: 'left', borderRadius: 14, padding: '10px 14px', display: 'flex', flexDirection: 'column', gap: 2 }}
-          >
-            <span><strong>{BIOME_THEMES[b.id].name}</strong> · <span style={{ opacity: 0.85, fontSize: '0.85rem' }}>{b.tag}</span></span>
-            <span style={{ fontSize: '0.8rem', fontWeight: 400, opacity: 0.9 }}>{b.desc}</span>
-          </button>
-        ))}
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="picker">
+        <div className="picker-head">
+          <div>
+            <strong>⚔️ Choose a Dungeon</strong>
+            <small>Pure play with friends. Your Hero's real-life Attributes set your HP, damage and speed.</small>
+          </div>
+          <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
+        </div>
+        <input
+          value={partyCode}
+          onChange={(e) => setPartyCode(e.target.value.toUpperCase().slice(0, 12))}
+          placeholder="Party code (optional: share it to play together)"
+        />
+        <div className="biomes">
+          {BIOME_LIST.map((b) => {
+            const theme = BIOME_THEMES[b.id];
+            const best = bestWave(b.id);
+            const stretch = level < b.level;
+            return (
+              <button
+                key={b.id}
+                type="button"
+                className="biome"
+                style={{ '--bg': theme.floor, '--glow': theme.torch, '--wall': theme.bg }}
+                onClick={() => onJoin(b.id, partyCode.trim())}
+              >
+                <span className="biome-top">
+                  <strong>{theme.name}</strong>
+                  <span className="biome-tag">{b.tag} · Lv {b.level}+</span>
+                </span>
+                <span className="biome-desc">{b.desc}</span>
+                <span className="biome-foot">
+                  {best > 0 ? <span>🏆 Best: wave {best}</span> : <span>Not cleared yet</span>}
+                  {stretch && <span className="biome-warn">A stretch at Lv {level}: bring friends</span>}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -43,18 +43,7 @@ export function DemoModal() {
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        style={{
-          position: 'fixed',
-          top: 96,
-          right: 16,
-          background: 'var(--paper)',
-          color: 'var(--ink)',
-          boxShadow: '0 4px 14px rgba(35, 50, 74, 0.14)',
-        }}
-      >
+      <button type="button" className="tool-btn" onClick={() => setOpen(true)}>
         📊 Fair Play &amp; Just-Right
       </button>
     );
