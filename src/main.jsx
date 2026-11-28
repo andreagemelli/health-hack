@@ -119,8 +119,8 @@ function Hero({ hero, me }) {
             <capsuleGeometry args={[0.08, 0.22, 4, 8]} />
             <meshStandardMaterial color={hero.color} roughness={0.65} />
           </mesh>
-          <mesh position={[-0.08, -0.22, 0.12]} rotation={[0, -0.3, 0]} castShadow>
-            <cylinderGeometry args={[0.2, 0.2, 0.06, 12]} rotation={[Math.PI / 2, 0, 0]} />
+          <mesh position={[-0.08, -0.22, 0.12]} rotation={[Math.PI / 2, 0, 0.3]} castShadow>
+            <cylinderGeometry args={[0.2, 0.2, 0.06, 12]} />
             <meshStandardMaterial color="#b0b8c4" metalness={0.35} roughness={0.4} />
           </mesh>
         </group>
