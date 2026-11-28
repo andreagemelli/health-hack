@@ -8,6 +8,8 @@ const WORLD_URL = import.meta.env.VITE_WORLD_URL || 'https://http-z54c94066-z1d3
 const APP_URL = import.meta.env.VITE_COMPANION_URL || '#app';
 
 // Real captures of the running app, rendered at 3x and exported as WebP at several widths: name -> [width, height, widths].
+// Bump when the captures change: /img/ is cached for a day under stable file names.
+const IMG_V = '3';
 const IMG = {
   town: [3840, 2400, [1200, 1800, 2400]],
   forge: [2646, 1782, [1000, 1600, 2200]],
@@ -22,8 +24,8 @@ function Pic({ name, sizes, alt, eager = false }) {
   const [w, h, widths] = IMG[name];
   return (
     <img
-      src={`/img/${name}-${widths[Math.floor(widths.length / 2)]}.webp`}
-      srcSet={widths.map((x) => `/img/${name}-${x}.webp ${x}w`).join(', ')}
+      src={`/img/${name}-${widths[Math.floor(widths.length / 2)]}.webp?v=${IMG_V}`}
+      srcSet={widths.map((x) => `/img/${name}-${x}.webp?v=${IMG_V} ${x}w`).join(', ')}
       sizes={sizes} width={w} height={h} alt={alt}
       loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined}
     />
@@ -240,7 +242,7 @@ function DungeonSection() {
         <Cta href={WORLD_URL}>Enter the world</Cta>
       </Reveal>
       <Reveal className="gear-shot" delay={120}>
-        <img src="/img/dungeons.jpg" width="1600" height="1000" loading="lazy" alt="The dungeon picker in town: Whispering Meadow, Shadow Crypt, Ember Caldera and Astral Citadel, with a party code to play with friends." />
+        <img src={`/img/dungeons.jpg?v=${IMG_V}`} width="1600" height="1000" loading="lazy" alt="The dungeon picker in town: Whispering Meadow, Shadow Crypt, Ember Caldera and Astral Citadel, with a party code to play with friends." />
       </Reveal>
     </section>
   );
