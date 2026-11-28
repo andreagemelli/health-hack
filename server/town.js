@@ -1,15 +1,34 @@
 import { Room } from 'colyseus';
 import { schema, t, MapSchema } from '@colyseus/schema';
 import { CODE, latest, merge } from './ingest.js';
+import { verifyToken } from './auth.js';
+import { ATTRIBUTES } from './hero.js';
+import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
+import { createStarterHero } from './party.js';
+import { getProfile, profiles, todaysQuest } from './profile.js';
+import { resolveCollision } from './collision.js';
+import { careSafe } from './care.js';
 
 const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean(),
-  steps: t.number(), mana: t.number(), linked: t.boolean() });
+  steps: t.number(), mana: t.number(), linked: t.boolean(),
+  heroClass: t.string(), level: t.number(), xp: t.number(), hair: t.string(),
+  skin: t.string(), hairStyle: t.string(), boots: t.string(), meditating: t.boolean(),
+  eyes: t.string(), glasses: t.string(), beard: t.string(), model: t.string(),
+  constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
+  cooking: t.number(),
+  weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string(),
+  quest: t.string() }); // today's Just-Right tier (Rest/Light/Normal/Bold), from Watch sleep + resting HR
 const TownState = schema({ heroes: t.map(Hero) });
 
-const SIZE = 18; // the town is a square from -SIZE to SIZE
-const SPEED = 4; // units per second
+const CHAT_MAX = 140;
+const CHAT_GAP_MS = 800; // one message per player per 0.8s
+const GUS = /\bgus\b/i; // mention Gus and the innkeeper answers
+
+export const SAGE = { x: -6, z: 2 }; // the meditation circle in town
+const SIZE = 54; // open-world town bounds
+const SPEED = 7.5; // units per second (supports sprint)
 const clamp = (v) => Math.max(-SIZE, Math.min(SIZE, Number(v) || 0));
-const rand = () => (Math.random() * 2 - 1) * SIZE;
+const rand = () => (Math.random() * 2 - 1) * 26;
 const STROLL = 10; // real steps walk your Hero around this ring
 const RAD_PER_STEP = 0.002; // ~100 real steps = 2 units of stroll
 
@@ -19,15 +38,23 @@ const SYNTHETIC = [
   ['Gym Lover Gus', '#e06666'], ['Couch Hero Camille', '#76a5af'],
 ];
 
+// account (lower-case username) -> the Companion code its Hero last used in town, so the phone can sign in with the game account
+export const codeByUser = new Map();
+
 export class TownRoom extends Room {
   maxClients = 80;
   state = new TownState();
   targets = new Map();
   codes = new Map(); // pairing code -> sessionId
   angles = new Map(); // sessionId -> position on the stroll ring
+  players = new Map(); // sessionId -> per-browser player id (kept server-side, never broadcast)
+
+  lastChat = new Map(); // sessionId -> time of the last accepted message
 
   messages = {
+    chat: (client, msg) => this.chat(client, msg?.text),
     move: (client, msg) => this.targets.set(client.sessionId, { x: clamp(msg?.x), z: clamp(msg?.z) }),
+    bind: (client, msg) => this.bind(client.sessionId, String(msg?.code || '').toUpperCase()),
     checkin: (client, msg) => {
       const code = [...this.codes].find(([, id]) => id === client.sessionId)?.[0];
       if (code && msg?.kind === 'water') this.applySummary(code, merge(code, { checkin: 'water' }).next);
@@ -37,22 +64,54 @@ export class TownRoom extends Room {
   onCreate() {
     this.state.heroes = new MapSchema();
     SYNTHETIC.forEach(([name, color], i) => {
-      this.state.heroes.set(`synthetic-${i}`, new Hero({ name, color, x: rand(), z: rand(), synthetic: true }));
+      this.state.heroes.set(`synthetic-${i}`, new Hero({
+        model: ['barbarian', 'mage', 'rogue', 'rogue_hooded', 'knight'][i % 5],
+        name, color, x: rand(), z: rand(), synthetic: true, level: 2 + i, hair: HAIRS[i % HAIRS.length], ...DEFAULT_LOADOUT }));
     });
-    this.setSimulationInterval((dt) => this.tick(dt / 1000), 100);
+    this.setSimulationInterval((dt) => this.tick(dt / 1000), 50);
+  }
+
+  // Only logged-in players join; the Hero's name comes from the token, not the client.
+  onAuth(_client, options = {}) {
+    const payload = verifyToken(options.token);
+    if (!payload) throw new Error('unauthorized');
+    return payload;
   }
 
   onJoin(client, options = {}) {
-    const name = String(options.name || 'Hero').slice(0, 20);
+    const name = String(client.auth.username).slice(0, 20);
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
-    this.state.heroes.set(client.sessionId, new Hero({
-      name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false }));
-    const code = String(options.code || '').toUpperCase();
-    if (CODE.test(code)) {
-      this.codes.set(code, client.sessionId);
-      if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });
+    const player = String(options.player || '').slice(0, 64);
+    if (player) {
+      // A reload replaces only this browser's own stale Hero, never a live session.
+      for (const [id, p] of this.players) {
+        if (p === player && !this.clients.some((c) => c.sessionId === id)) this.forget(id);
+      }
+      this.players.set(client.sessionId, player);
     }
+    this.state.heroes.set(client.sessionId, new Hero({
+      name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT }));
+    this.bind(client.sessionId, String(options.code || '').toUpperCase());
     this.onHeroJoined?.(name, color);
+  }
+
+  // Everyone in town sees it. Text goes through the same care rules as Claude's lines (no shaming, no medical talk).
+  chat(client, raw) {
+    const hero = this.state.heroes.get(client.sessionId);
+    const text = String(raw ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, CHAT_MAX);
+    const now = Date.now();
+    if (!hero || !text || now - (this.lastChat.get(client.sessionId) ?? 0) < CHAT_GAP_MS) return false;
+    this.lastChat.set(client.sessionId, now);
+    if (!careSafe(text)) {
+      client.send('chat', { name: 'Town', text: 'Let us keep the town kind: no shaming and no medical talk.', system: true });
+      return false;
+    }
+    this.broadcast('chat', { id: client.sessionId, name: hero.name, text });
+    if (GUS.test(text)) {
+      Promise.resolve(this.npcReply?.(text)).then((reply) => reply && this.broadcast('chat', { id: 'gus', name: 'Gus', text: reply, npc: true }))
+        .catch(() => {});
+    }
+    return true;
   }
 
   onDrop(client) {
@@ -60,15 +119,76 @@ export class TownRoom extends Room {
   }
 
   onLeave(client) {
-    this.state.heroes.delete(client.sessionId);
-    this.targets.delete(client.sessionId);
-    this.angles.delete(client.sessionId);
-    for (const [code, id] of this.codes) if (id === client.sessionId) this.codes.delete(code);
+    this.forget(client.sessionId);
+  }
+
+  forget(id) {
+    this.state.heroes.delete(id);
+    this.targets.delete(id);
+    this.angles.delete(id);
+    this.players.delete(id);
+    this.lastChat.delete(id);
+    for (const [code, sid] of this.codes) if (sid === id) this.codes.delete(code);
+  }
+
+  // Point a session's Hero at a Companion code (the phone's data then drives it). Unbinds its previous code.
+  bind(id, code) {
+    if (!CODE.test(code) || !this.state.heroes.has(id)) return false;
+    const prev = this.codes.get(code);
+    if (prev && prev !== id) return false; // held by another live Hero (forget() frees a gone Hero's codes)
+    for (const [old, sid] of this.codes) if (sid === id) this.codes.delete(old);
+    this.codes.set(code, id);
+    const hero = this.state.heroes.get(id);
+    if (!hero.synthetic) codeByUser.set(hero.name.toLowerCase(), code);
+    hero.linked = false;
+    hero.steps = 0;
+    hero.mana = 0;
+    const p = getProfile(code, { hero: createStarterHero(), name: hero.name, color: hero.color });
+    p.name = hero.name;
+    this.refresh(code);
+    if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });
+    return true;
   }
 
   heroByCode(code) {
     const id = this.codes.get(code);
     return id ? this.state.heroes.get(id) : undefined;
+  }
+
+  // The Hero sits in the Sage's circle while its player meditates on the phone.
+  setMeditating(code, on) {
+    const hero = this.heroByCode(code);
+    if (!hero) return;
+    hero.meditating = !!on;
+    if (on) { // walk over and sit in the circle around the Sage
+      const a = Math.random() * Math.PI * 2;
+      this.targets.set(this.codes.get(code), { x: SAGE.x + 1.7 * Math.cos(a), z: SAGE.z + 1.7 * Math.sin(a) });
+    }
+  }
+
+  // The profile (progression, gear, look) changed, e.g. from the phone: the Hero in town mirrors it.
+  refresh(code) {
+    const hero = this.heroByCode(code);
+    const p = profiles.get(code);
+    if (!hero || !p) return false;
+    hero.color = p.color;
+    hero.hair = p.hair;
+    hero.skin = p.skin;
+    hero.hairStyle = p.hairStyle;
+    hero.boots = p.boots;
+    hero.eyes = p.eyes;
+    hero.glasses = p.glasses;
+    hero.beard = p.beard;
+    hero.model = p.model;
+    hero.mana = Math.max(hero.mana, p.hero.mana / 10);
+    hero.heroClass = p.hero.heroClass || 'Adventurer';
+    hero.level = p.hero.level;
+    hero.xp = p.hero.xp;
+    hero.cooking = p.hero.professions?.cooking ?? 0;
+    for (const a of ATTRIBUTES) hero[a] = p.hero.attributes[a];
+    Object.assign(hero, p.loadout);
+    hero.quest = todaysQuest(p, latest.get(code)).difficulty;
+    return true;
   }
 
   // A day summary arrived for this code: the Hero mirrors it. New steps walk the Hero along the ring.
@@ -85,6 +205,8 @@ export class TownRoom extends Room {
     hero.steps = day.steps;
     hero.mana = day.water;
     hero.linked = true;
+    const p = profiles.get(code);
+    if (p) hero.quest = todaysQuest(p, day).difficulty; // a short night shows in town as a Rest day
     return true;
   }
 
@@ -98,8 +220,9 @@ export class TownRoom extends Room {
       const dx = t.x - hero.x, dz = t.z - hero.z, d = Math.hypot(dx, dz);
       if (d < 0.05) return;
       const step = Math.min(d, SPEED * dt);
-      hero.x += (dx / d) * step;
-      hero.z += (dz / d) * step;
+      const next = resolveCollision(hero.x + (dx / d) * step, hero.z + (dz / d) * step);
+      hero.x = next.x;
+      hero.z = next.z;
     });
   }
 }

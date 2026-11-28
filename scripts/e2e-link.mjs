@@ -1,0 +1,96 @@
+// End-to-end check of the dual connection: everything the Companion does must show on the Hero in town.
+// A scripted browser player joins the town, a scripted phone does what the app does, and we read the town's live state.
+// Usage: node scripts/e2e-link.mjs [server]   (default http://localhost:8080; works against a Qovery preview URL too)
+import { Client } from '@colyseus/sdk';
+import { randomUUID } from 'node:crypto';
+
+const base = (process.argv[2] || 'http://localhost:8080').replace(/\/$/, '');
+const ws = base.replace(/^http/, 'ws');
+const post = (path, body) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+const get = (path) => fetch(base + path).then((r) => r.json());
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let failed = 0;
+const results = [];
+async function expect(label, read, ok, wait = 3000) {
+  const end = Date.now() + wait;
+  let v;
+  do { v = read(); if (ok(v)) break; await sleep(100); } while (Date.now() < end);
+  const pass = ok(v);
+  if (!pass) failed++;
+  results.push(`${pass ? 'PASS' : 'FAIL'}  ${label}${pass ? '' : `  (town shows: ${JSON.stringify(v)})`}`);
+}
+
+// 1. A player signs up in the browser; the phone creates a code first (phone-first flow), the world binds to it.
+const user = `e2e${Date.now() % 1e6}`;
+const password = process.env.E2E_PASSWORD || `e2e-${randomUUID()}`;
+const { token, error } = await post('/api/auth/register', { username: user, password, color: '#6fa8dc' });
+if (!token) { console.error('register failed:', error); process.exit(2); }
+const { code } = await post('/api/companion/new', {});
+const room = await new Client(ws).joinOrCreate('town', { token, code, color: '#6fa8dc', player: user });
+const hero = () => room.state.heroes?.get(room.sessionId);
+await expect('world Hero exists after join', () => !!hero(), Boolean);
+const start = { ...hero()?.toJSON?.() ?? hero() };
+
+// The phone signs in with the same game account and finds this Hero's code.
+const signin = await post('/api/companion/signin', { username: user, password });
+results.push(`${signin.code === code ? 'PASS' : 'FAIL'}  the phone signs in with the game account and gets this Hero's code`);
+if (signin.code !== code) failed++;
+const wrong = await post('/api/companion/signin', { username: user, password: 'not-the-password' });
+results.push(`${wrong.code ? 'FAIL' : 'PASS'}  a wrong password gets no code`);
+if (wrong.code) failed++;
+
+// 2. The phone: everything the Companion can do, one by one.
+await post('/api/ingest', { code, steps: 2600 });
+await expect('steps from the phone reach the town Hero', () => hero()?.steps, (v) => v === 2600);
+await expect('the Hero is shown as linked', () => hero()?.linked, (v) => v === true);
+await expect('2,500 steps grow Dexterity in town', () => hero()?.dexterity, (v) => v > start.dexterity);
+
+await post(`/api/companion/${code}/activity`, { type: 'water' });
+await expect('a water Check-in fills Mana in town', () => hero()?.mana, (v) => v >= 1);
+
+const str = hero()?.strength;
+await post(`/api/companion/${code}/activity`, { type: 'gym' });
+await expect('gym on the phone grows Strength in town', () => hero()?.strength, (v) => v > str);
+await expect('XP in town matches the phone', () => hero()?.xp, (v) => v > start.xp);
+
+const cha = hero()?.charisma;
+await post(`/api/companion/${code}/activity`, { type: 'run', withOthers: true });
+await expect('a run with friends grows Charisma in town', () => hero()?.charisma, (v) => v > cha);
+
+await post(`/api/companion/${code}/activity`, { type: 'sleep' });
+await expect('a good night (Check-in) grows Wisdom in town', () => hero()?.wisdom, (v) => v > start.wisdom);
+
+await post(`/api/companion/${code}/look`, { model: 'mage', color: '#e06666' });
+await expect('model chosen on the phone shows in town', () => hero()?.model, (v) => v === 'mage');
+await expect('banner colour chosen on the phone shows in town', () => hero()?.color, (v) => v === '#e06666');
+
+const s = await get(`/api/companion/${code}`);
+const gear = s.gear.find((g) => g.unlocked && g.slot === 'weapon' && g.id !== s.loadout.weapon) || s.gear.find((g) => g.unlocked && g.slot === 'weapon');
+await post(`/api/companion/${code}/equip`, { slot: 'weapon', id: gear.id });
+await expect(`equipping ${gear.name} on the phone shows in town`, () => hero()?.weapon, (v) => v === gear.id);
+
+await post('/api/meditate/start', { code });
+await expect('starting Calm on the phone sits the Hero in the circle', () => hero()?.meditating, (v) => v === true);
+await post('/api/meditate/finish', { code });
+await expect('finishing Calm stands the Hero back up', () => hero()?.meditating, (v) => v === false);
+
+const after = await get(`/api/companion/${code}`);
+await expect('town Level equals the phone Level', () => hero()?.level, (v) => v === after.level);
+for (const a of ['strength', 'dexterity', 'constitution', 'wisdom', 'intelligence', 'charisma']) {
+  await expect(`town ${a} equals the phone`, () => hero()?.[a], (v) => v === after.attributes[a], 500);
+}
+
+// Apple Watch data (sleep, resting HR) changes the Quest on the phone; the town has no field for it yet.
+await post('/api/ingest', { code, sleepMinutes: 290, restingHr: 72 });
+const q = (await get(`/api/companion/${code}`)).quest;
+results.push(`${q?.difficulty === 'Rest' ? 'PASS' : 'FAIL'}  a short night from the Watch makes today a Rest Quest on the phone`);
+if (q?.difficulty !== 'Rest') failed++;
+
+await expect('the same short night shows over the Hero in town as a Rest day', () => hero()?.quest, (v) => v === 'Rest');
+await post('/api/ingest', { code, sleepMinutes: 480, restingHr: 60 });
+await expect('a good night turns the town Hero into a Bold day', () => hero()?.quest, (v) => v === 'Bold');
+
+await room.leave();
+console.log(`\nDual connection: ${base}  (code ${code})\n${results.join('\n')}\n\n${failed ? `${failed} FAILED` : 'all passed'}`);
+process.exit(failed ? 1 : 0);
