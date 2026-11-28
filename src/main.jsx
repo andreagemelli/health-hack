@@ -8,6 +8,7 @@ import { StatsModal, DungeonPickerModal } from './StatsModal.jsx';
 import { GEAR, TUNICS, isUnlocked } from '../server/gear.js';
 import { ATTRIBUTES, XP_PER_LEVEL } from '../server/hero.js';
 import { HeroMenu } from './HeroMenu.jsx';
+import { PostFx } from './PostFx.jsx';
 import { DemoModal } from './DemoModal.jsx';
 import { DungeonHud } from './DungeonHud.jsx';
 import { TownWorld } from './TownWorld.jsx';
@@ -907,6 +908,7 @@ function App() {
             introStep={introStep}
           />
         )}
+        <PostFx />
       </Canvas>
       {room && !inDungeon && <ChatBox room={room} mobile={isMobile} />}
       {!room ? (
