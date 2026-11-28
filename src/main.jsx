@@ -119,20 +119,20 @@ function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
           <strong><Target size={20} weight="fill" /> Today&apos;s Real-Life Quest</strong>
           <small>Stats grow strictly from real-life habits synced via your Companion phone</small>
         </div>
-        <div className="rpg-callout" style={{ borderLeftColor: 'var(--ok)' }}>
-          <div style={{ fontWeight: 800, color: 'var(--ink)' }}>Just-Right Tier: {tier}</div>
-          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-dim)' }}>{tierCopy}</p>
+        <div className="rpg-callout" style={{ borderLeftColor: '#34d399' }}>
+          <div style={{ fontWeight: 700 }}>Just-Right Tier: {tier}</div>
+          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', opacity: 0.85 }}>{tierCopy}</p>
         </div>
-        <div className="rpg-stat-card" style={{ background: '#fff' }}>
-          <div className="rpg-stat-top" style={{ alignItems: 'center' }}>
-            <span>📱 Companion Pairing Code</span>
-            <b className="npc-power-badge" style={{ fontSize: '0.92rem', letterSpacing: '0.14em' }}>{code}</b>
+        <div className="rpg-stat-card">
+          <div className="rpg-stat-top">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><DeviceMobile size={15} weight="fill" /> Companion Pairing Code</span>
+            <b style={{ color: 'var(--accent)', letterSpacing: '0.12em' }}>{code}</b>
           </div>
           <small>Log real workouts (STR/DEX/CON), sleep (WIS), hydration (Mana), and meals (Cooking) on the Companion app — then spend your power in the Catacombs!</small>
         </div>
         <div className="row">
-          <button type="button" onClick={onOpenCompanion}>Link / Switch Phone Code</button>
-          <button type="button" className="ghost" onClick={onClose}>Back to Lutèce</button>
+          <button type="button" onClick={onOpenCompanion}>Companion Code</button>
+          <button type="button" className="coop-btn" onClick={onClose} style={{ justifyContent: 'center' }}>Back to Lutèce</button>
         </div>
       </div>
     </div>
@@ -202,7 +202,7 @@ function ChatBox({ room }) {
       <div className="chat-log">
         {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
       </div>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Chat, or name Gus, Margaux, Colette…" maxLength={140} aria-label="Chat" />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Chat, or name Gus, Anselme…" maxLength={140} aria-label="Chat" />
     </form>
   );
 }

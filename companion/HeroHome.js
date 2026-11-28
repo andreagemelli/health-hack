@@ -60,7 +60,7 @@ export default function HeroHome({ t, scheme, code, server, initial, onUnlink })
   const [motion, setMotion] = useState('pending');
   const [offline, setOffline] = useState(false);
   const [toast, setToast] = useState(null); // { title, chips }
-  const toastY = useRef(new Animated.Value(-120)).current;
+  const toastY = useRef(new Animated.Value(-400)).current;
   const sent = useRef(-1);
 
   const api = useCallback((path, body) =>
@@ -74,11 +74,11 @@ export default function HeroHome({ t, scheme, code, server, initial, onUnlink })
   const celebrate = useCallback((title, gains, extra = []) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     setToast({ title, chips: [...gainLabels(gains), ...extra] });
-    toastY.setValue(-120);
+    toastY.setValue(-400);
     Animated.sequence([
       Animated.spring(toastY, { toValue: 0, useNativeDriver: true, speed: 14, bounciness: 8 }),
       Animated.delay(2600),
-      Animated.timing(toastY, { toValue: -120, duration: 250, useNativeDriver: true }),
+      Animated.timing(toastY, { toValue: -400, duration: 250, useNativeDriver: true }),
     ]).start();
   }, [toastY]);
 
@@ -507,8 +507,8 @@ function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
       <Text style={[styles.h2, { color: t.text }]}>What grew your Hero today</Text>
       {sheet.log.length === 0 ? (
         <Text style={[styles.body, { color: t.muted }]}>Nothing yet today. Pick one thing above. A rest day is a good day too.</Text>
-      ) : sheet.log.slice(0, 8).map((e) => (
-        <View key={e.at + e.type} style={[styles.logRow, { backgroundColor: t.surface, borderColor: t.line }]}>
+      ) : sheet.log.slice(0, 8).map((e, i) => (
+        <View key={`${e.at}-${e.type}-${i}`} style={[styles.logRow, { backgroundColor: t.surface, borderColor: t.line }]}>
           <View style={styles.flex}>
             <Text style={[styles.label, { color: t.text }]}>{e.label}</Text>
             <Text style={[styles.tiny, { color: t.muted }]}>{new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
