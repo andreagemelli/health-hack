@@ -144,8 +144,15 @@ app.get('/api/companion/:code', (req, res) => {
   res.json({ name: hero.name, color: hero.color, steps: hero.steps, mana: hero.mana, online: true });
 });
 
-app.use(express.static(dist));
-app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+// Dev (`npm run dev`): Vite runs inside this server, one port, hot reload. Prod serves the built dist/.
+if (process.env.NODE_ENV === 'production') {
+  app.use(express.static(dist));
+  app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+} else {
+  const { createServer } = await import('vite');
+  const vite = await createServer({ server: { middlewareMode: true, hmr: { port: 24678 } }, appType: 'spa' });
+  app.use(vite.middlewares);
+}
 
 const httpServer = http.createServer(app);
 const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }), greet: false });
