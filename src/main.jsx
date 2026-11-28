@@ -760,6 +760,22 @@ function App() {
     setDungeonState(null);
   };
 
+  // Back to the login screen, with the name kept so logging in again is one password away.
+  const logout = () => {
+    sfx('ui');
+    localStorage.removeItem('health_hack_token');
+    localStorage.removeItem('health_hack_hero');
+    dungeonRoom?.leave();
+    setDungeonRoom(null);
+    setDungeonState(null);
+    room?.leave();
+    setRoom(null);
+    setHeroes({});
+    setMenu(false);
+    setPassword('');
+    setAuthMode('login');
+  };
+
   const join = async (e) => {
     if (e) e.preventDefault();
     if (joining.current) return; // StrictMode runs the mount effect twice; one join only
@@ -930,12 +946,7 @@ function App() {
             {starterHero ? ` · ${starterHero.heroClass}` : ''}
             <button
               type="button"
-              onClick={() => {
-                localStorage.removeItem('health_hack_token');
-                localStorage.removeItem('health_hack_hero');
-                room?.leave();
-                setRoom(null);
-              }}
+              onClick={logout}
               style={{ marginLeft: 10, padding: '2px 10px', fontSize: '0.75rem', background: 'var(--soft)', color: 'var(--ink)' }}
             >
               Logout
