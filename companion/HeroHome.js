@@ -1,8 +1,8 @@
 // The Hero menu on the phone. Everything the player does in real life lands here and visibly grows the Hero:
 // Hero (stats + contributions), Move (steps, sports, check-ins), Quiz, Calm (meditate with others), Look (appearance + gear).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
-import { Pedometer } from 'expo-sensors';
+import { Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Accelerometer, Pedometer } from 'expo-sensors';
 import * as Haptics from 'expo-haptics';
 import {
   Barbell, Bicycle, BookOpen, Brain, Drop, Flower, ForkKnife, House, LinkBreak, Lock, Moon, PaintBrush,
@@ -27,6 +27,21 @@ const MODEL_NAMES = { knight: 'Knight', barbarian: 'Barbarian', mage: 'Mage', ro
 const SLOT_NAMES = { weapon: 'Weapon', shield: 'Shield', head: 'Head', cape: 'Cape' };
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+
+// Step detection from raw acceleration, for when the system pedometer is off limits (Expo Go on Android has no
+// Physical activity permission). Each step is a bump in total acceleration: smooth it, count a step when it rises
+// past HIGH (in g), re-arm once it falls back under LOW. MIN_GAP_MS caps it at ~3 steps/s so shaking can't farm steps.
+const HIGH = 1.12, LOW = 1.03, MIN_GAP_MS = 300;
+function watchAccelSteps(onCount) {
+  let smooth = 1, armed = true, last = 0, count = 0;
+  Accelerometer.setUpdateInterval(40);
+  return Accelerometer.addListener(({ x, y, z }) => {
+    smooth = smooth * 0.75 + Math.sqrt(x * x + y * y + z * z) * 0.25;
+    const now = Date.now();
+    if (armed && smooth > HIGH && now - last > MIN_GAP_MS) { armed = false; last = now; onCount(++count); }
+    else if (!armed && smooth < LOW) armed = true;
+  });
+}
 
 export default function HeroHome({ t, scheme, code, server, initial, onUnlink }) {
   const [sheet, setSheet] = useState(initial);
@@ -69,20 +84,37 @@ export default function HeroHome({ t, scheme, code, server, initial, onUnlink })
 
   const log = (type, withOthers = false) => api(`/api/companion/${code}/activity`, { type, withOthers }).then(handle).catch(() => setOffline(true));
 
-  // Live steps from the iPhone motion sensor. Every 2,500 steps of the day grow the Hero (the server decides).
+  // Live steps from the phone's motion sensor. Every 2,500 steps of the day grow the Hero (the server decides).
+  // iPhone (CoreMotion) knows today's history. Android's step sensor doesn't, so it resumes from the day total the
+  // server already has (it only ever goes up) and adds live steps; in Expo Go it counts them from the accelerometer.
+  // ponytail: Health Connect (needs our own APK) would give Android the real day total.
   useEffect(() => {
     let sub;
+    let cancelled = false;
     (async () => {
-      const { granted } = await Pedometer.requestPermissionsAsync();
-      if (!granted) return setMotion('denied');
-      if (!(await Pedometer.isAvailableAsync())) return setMotion('unavailable');
-      const base = (await Pedometer.getStepCountAsync(startOfToday(), new Date())).steps;
+      if (Platform.OS === 'ios') {
+        const { granted } = await Pedometer.requestPermissionsAsync();
+        if (!granted) return setMotion('denied');
+        if (!(await Pedometer.isAvailableAsync())) return setMotion('unavailable');
+        const base = (await Pedometer.getStepCountAsync(startOfToday(), new Date())).steps;
+        if (cancelled) return;
+        setSteps(base);
+        setMotion('ok');
+        sub = Pedometer.watchStepCount((r) => setSteps(base + r.steps));
+        return;
+      }
+      const { granted } = await Pedometer.requestPermissionsAsync().catch(() => ({ granted: false }));
+      const pedometer = granted && (await Pedometer.isAvailableAsync().catch(() => false));
+      if (cancelled) return;
+      const base = initial?.steps || 0;
       setSteps(base);
       setMotion('ok');
-      sub = Pedometer.watchStepCount((r) => setSteps(base + r.steps));
+      sub = pedometer
+        ? Pedometer.watchStepCount((r) => setSteps(base + r.steps))
+        : watchAccelSteps((n) => setSteps(base + n));
     })().catch(() => setMotion('unavailable'));
-    return () => sub?.remove();
-  }, []);
+    return () => { cancelled = true; sub?.remove(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (steps === null) return;
