@@ -52,7 +52,7 @@ function HeroSection() {
         </div>
       </div>
       <div className="hero-shot">
-        <img src="/img/town.jpg" width="1800" height="1125" alt="A Hero standing in the town square next to other players, with an inn and a plaza behind them." fetchPriority="high" />
+        <img src="/img/town.jpg" width="1800" height="1125" alt="A knight Hero in the town square near the inn, the dungeon gate and other players." fetchPriority="high" />
       </div>
     </section>
   );
@@ -126,7 +126,7 @@ function GearSection() {
     <section className="band soft" id="hero">
       <div className="wrap gear">
         <Reveal className="gear-shot">
-          <img src="/img/hero-menu.jpg" width="1400" height="1112" loading="lazy" alt="The Hero menu: a rotating 3D character, attribute tiles, equipped gear and the next unlocks." />
+          <img src="/img/hero-menu.jpg" width="955" height="1156" loading="lazy" alt="The Hero menu: level and XP, six attributes, equipped gear and the next unlocks with progress." />
         </Reveal>
         <Reveal className="gear-copy" delay={120}>
           <h2>Wear what you earned.</h2>
