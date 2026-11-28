@@ -264,7 +264,7 @@ function TorchPillar({ x, z, r, idx, theme }) {
   );
 }
 
-function DungeonOrbitCamera({ posRef, active }) {
+function DungeonOrbitCamera({ posRef, active, yawRef }) {
   const ctrlRef = useRef();
   const prev = useRef(null);
   useFrame(({ camera }) => {
@@ -289,6 +289,9 @@ function DungeonOrbitCamera({ posRef, active }) {
       prev.current.z = z;
     }
     ctrl.update();
+    if (yawRef) {
+      yawRef.current = Math.atan2(camera.position.x - ctrl.target.x, camera.position.z - ctrl.target.z);
+    }
   });
   return (
     <OrbitControls
@@ -305,7 +308,7 @@ function DungeonOrbitCamera({ posRef, active }) {
   );
 }
 
-export function DungeonArena({ state, myId }) {
+export function DungeonArena({ state, myId, yawRef }) {
   const theme = BIOME_THEMES[state.biome] || BIOME_THEMES.crypt;
   const myPosRef = useRef({ x: 0, z: 0 });
   const me = myId ? state.heroes[myId] : null;
@@ -341,7 +344,7 @@ export function DungeonArena({ state, myId }) {
       {Object.entries(state.enemies).map(([id, e]) => <ArenaEnemy key={id} enemy={e} />)}
       {Object.entries(state.projectiles).map(([id, p]) => <ArenaProjectile key={id} proj={p} />)}
       {Object.entries(state.loot || {}).map(([id, item]) => <ArenaLoot key={id} item={item} />)}
-      <DungeonOrbitCamera posRef={myPosRef} active={Boolean(me)} />
+      <DungeonOrbitCamera posRef={myPosRef} active={Boolean(me)} yawRef={yawRef} />
     </>
   );
 }

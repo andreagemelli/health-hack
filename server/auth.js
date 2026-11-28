@@ -41,8 +41,21 @@ export function verifyToken(token) {
   }
 }
 
-export function createAuthStore() {
+export function createAuthStore({ onSave } = {}) {
   const users = new Map();
+
+  function load(rows = []) {
+    for (const r of rows) {
+      if (!r?.username || !r?.password_hash) continue;
+      users.set(String(r.username).trim().toLowerCase(), {
+        username: r.username,
+        passwordHash: r.password_hash,
+        color: r.color || '#6fa8dc',
+        focus: r.focus || 'cardio',
+        sleep: r.sleep || 'steady',
+      });
+    }
+  }
 
   function register(username, password, profile = {}) {
     const u = String(username || '').trim();
@@ -64,6 +77,7 @@ export function createAuthStore() {
       sleep: profile.sleep || 'steady',
     };
     users.set(key, user);
+    onSave?.(user);
     return {
       ok: true,
       token: signToken(u),
@@ -90,5 +104,5 @@ export function createAuthStore() {
     return { username: user.username, color: user.color, focus: user.focus, sleep: user.sleep };
   }
 
-  return { register, login, getUser };
+  return { register, login, getUser, load };
 }

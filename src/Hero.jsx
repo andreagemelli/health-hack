@@ -165,7 +165,8 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
   const capeRef = useRef();
   const dustRefs = useRef([]);
   const vel = useRef({ x: 0, z: 0 });
-  const jump = useRef({ y: 0, vy: 0, squash: 0, prevSpace: false });
+  const jump = useRef({ y: 0, vy: 0, count: 0, squash: 0, prevSpace: false, flip: 0 });
+  const dash = useRef({ timer: 0, cd: 0, prevE: false });
   const sendAccum = useRef(0);
   const lastSent = useRef({ x: hero.x, z: hero.z });
   const stridePhase = useRef(0);
@@ -219,10 +220,22 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
         }
       }
 
+      // Quick Dash (E key) with 1.5s cooldown
+      const eDown = keys.has('e');
+      dash.current.cd = Math.max(0, dash.current.cd - dt);
+      dash.current.timer = Math.max(0, dash.current.timer - dt);
+      if (eDown && !dash.current.prevE && dash.current.cd <= 0) {
+        dash.current.timer = 0.18;
+        dash.current.cd = 1.5;
+        jump.current.squash = -0.15;
+      }
+      dash.current.prevE = eDown;
+      const dashMult = dash.current.timer > 0 ? 2.1 : 1;
+
       // Smooth acceleration / deceleration inertia
       const accel = 1 - Math.exp(-16 * dt);
-      vel.current.x += (targetVx - vel.current.x) * accel;
-      vel.current.z += (targetVz - vel.current.z) * accel;
+      vel.current.x += (targetVx * dashMult - vel.current.x) * accel;
+      vel.current.z += (targetVz * dashMult - vel.current.z) * accel;
       vx = vel.current.x;
       vz = vel.current.z;
 
@@ -230,11 +243,13 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
       ref.current.position.x = next.x;
       ref.current.position.z = next.z;
 
-      // Spacebar jump with squash & stretch
+      // Spacebar jump + mid-air double-jump with flip & squash/stretch
       const spaceDown = keys.has(' ');
-      if (spaceDown && !jump.current.prevSpace && jump.current.y <= 0.001) {
-        jump.current.vy = 6.2;
+      if (spaceDown && !jump.current.prevSpace && jump.current.count < 2) {
+        jump.current.vy = jump.current.count === 0 ? 6.4 : 5.8;
+        jump.current.count += 1;
         jump.current.squash = -0.18;
+        if (jump.current.count === 2) jump.current.flip = Math.PI * 2;
       }
       jump.current.prevSpace = spaceDown;
       if (jump.current.y > 0 || jump.current.vy > 0) {
@@ -243,8 +258,13 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
         if (jump.current.y <= 0) {
           jump.current.y = 0;
           jump.current.vy = 0;
+          jump.current.count = 0;
+          jump.current.flip = 0;
           jump.current.squash = 0.22;
         }
+      }
+      if (jump.current.flip > 0) {
+        jump.current.flip = Math.max(0, jump.current.flip - dt * 14);
       }
       jump.current.squash *= Math.exp(-14 * dt);
 
@@ -295,7 +315,7 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
         : Math.sin(t * 2.5) * 0.025;
       body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + jump.current.y + walkBob;
       const targetLean = moving ? speedRatio * 0.14 : 0;
-      body.current.rotation.x += (targetLean - body.current.rotation.x) * (1 - Math.exp(-12 * dt));
+      body.current.rotation.x = (body.current.rotation.x - jump.current.flip) + (targetLean - (body.current.rotation.x - jump.current.flip)) * (1 - Math.exp(-12 * dt)) + jump.current.flip;
       const sq = jump.current.squash;
       body.current.scale.set(1 + sq, 1 - sq, 1 + sq);
     }
