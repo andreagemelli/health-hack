@@ -1,0 +1,55 @@
+:root {
+  --ink: #23324a;
+  --paper: #fffdf8;
+  --accent: #5b7cfa;
+  --soft: #e9eefc;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color: var(--ink);
+}
+html, body, #root { margin: 0; height: 100%; overflow: hidden; background: #cfe8f7; }
+canvas { touch-action: none; }
+
+.panel {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  background: var(--paper); border-radius: 20px; padding: 20px;
+  box-shadow: 0 10px 30px rgba(35, 50, 74, 0.18);
+  width: min(360px, calc(100vw - 32px)); box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.join { top: 50%; transform: translate(-50%, -50%); text-align: center; }
+.join h1 { margin: 0; font-size: 1.5rem; }
+.join p { margin: 0; opacity: 0.8; }
+.npc { bottom: 16px; }
+.npc p { margin: 0; background: var(--soft); border-radius: 12px; padding: 10px; }
+
+input {
+  font: inherit; padding: 12px 14px; border-radius: 12px;
+  border: 2px solid var(--soft); outline: none;
+}
+input:focus { border-color: var(--accent); }
+button {
+  font: inherit; font-weight: 600; padding: 12px 16px; border: 0; border-radius: 999px;
+  background: var(--accent); color: white; cursor: pointer;
+}
+.row { display: flex; gap: 8px; }
+.row button { flex: 1; }
+.row button[type='button'] { background: var(--soft); color: var(--ink); }
+
+.swatches { display: flex; justify-content: center; gap: 10px; }
+.swatches button { width: 36px; height: 36px; padding: 0; border: 3px solid transparent; }
+.swatches button.on { border-color: var(--ink); }
+.error { color: #c0392b; }
+
+.hud {
+  position: fixed; top: 12px; left: 50%; transform: translateX(-50%);
+  background: rgba(255, 253, 248, 0.9); border-radius: 999px; padding: 8px 16px;
+  font-size: 0.9rem; white-space: nowrap;
+}
+.npc-btn { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); }
+
+.label {
+  background: rgba(255, 253, 248, 0.92); border-radius: 999px; padding: 2px 8px;
+  font-size: 12px; white-space: nowrap; pointer-events: none;
+}
+.label.me { background: var(--accent); color: white; }
+.label.synthetic { opacity: 0.75; }

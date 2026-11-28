@@ -14,9 +14,10 @@ tracked=$(git ls-files -- 'context/data' ':(icase)*thryve*' 2>/dev/null)
 git grep -nE 'HACKATHON_AI_KEY *[:=] *["'\'']?[A-Za-z0-9_-]{12,}' -- . ':!scripts/check.sh' >/dev/null 2>&1 \
   && fail "a HACKATHON_AI_KEY value is committed; move it to an env var / Qovery secret"
 
-# TODO(stack): lint for the chosen stack
-# TODO(stack): unit tests (scoring curves, care rules)
+# Unit tests (care rules today; scoring curves next).
+[ -d node_modules ] || fail "run 'npm install' first"
+npm test --silent >/dev/null 2>&1 || fail "unit tests failed, run 'npm test'"
 # TODO: test that the app never shames or pushes a run-down player (fixtures we generate ourselves)
 
-echo "check: ok (data and secret guards; no app code yet)"
+echo "check: ok (data and secret guards, unit tests)"
 exit 0

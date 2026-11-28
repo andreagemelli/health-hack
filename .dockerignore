@@ -1,0 +1,8 @@
+node_modules
+dist
+context
+playground
+graphify-out
+.git
+.env
+.env.*
