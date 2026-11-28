@@ -13,8 +13,8 @@ const HEAD_R = 0.42;
 
 // Soft "personal avatar" shading: smooth, slightly glossy skin and hair, no outlines.
 const Toon = ({ color, ...rest }) => <meshStandardMaterial color={color} roughness={0.55} {...rest} />;
-const Skin = ({ color }) => <meshPhysicalMaterial color={color} roughness={0.5} sheen={0.6} sheenColor="#ffb4a8" clearcoat={0.08} />;
-const HairMat = ({ color }) => <meshPhysicalMaterial color={color} roughness={0.38} clearcoat={0.35} clearcoatRoughness={0.4} />;
+const Skin = ({ color }) => <meshStandardMaterial color={color} roughness={0.52} />;
+const HairMat = ({ color }) => <meshStandardMaterial color={color} roughness={0.42} metalness={0.05} />;
 
 // Floating "+N steps" / "+1 water" bubbles and a little hop whenever the Hero's real-life numbers rise.
 function useGains(hero) {
@@ -350,8 +350,9 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
       }
     });
   });
+  const [start] = useState(() => [hero.x, 0, hero.z]);
   return (
-    <group ref={ref} position={[hero.x, 0, hero.z]}>
+    <group ref={ref} position={start}>
       {hero.meditating && (
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.55, 0.85, 32]} />
