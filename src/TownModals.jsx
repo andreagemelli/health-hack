@@ -143,21 +143,11 @@ export function NpcModal({ id, live, hero, code, isIntro = false, onClose, onOpe
 
         {isIntro && (
           <div className="rpg-callout intro-npc-callout">
-            <b>Welcome to Lutèce, Hero!</b> Your stats never come from clicking buttons in town — they grow strictly from your real-life steps, sleep, water, meals &amp; workouts synced from the Companion phone. Bring that power to Les Catacombes!
+            <b>Welcome to Lutèce, Hero!</b> Your stats grow from real-life habits synced from your Companion phone — then bring that power to Les Catacombes!
           </div>
         )}
 
-        {appraisal && (
-          <div className="rpg-stat-card" style={{ borderColor: def.color }}>
-            <div className="rpg-stat-top">
-              <span>{appraisal.stat}</span>
-              <span style={{ color: 'var(--accent)', fontSize: '0.74rem', fontWeight: 700 }}>{appraisal.power}</span>
-            </div>
-            <small>{appraisal.tip}</small>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
           {history.map((m, i) => (
             <p key={i} className="rpg-callout" style={{ borderLeftColor: m.who === 'me' ? '#6366f1' : def.color, opacity: m.who === 'me' ? 0.85 : 1, padding: '8px 11px', fontSize: '0.86rem' }}>
               {m.who === 'me' ? <><b>You:</b> {m.text}</> : m.text}

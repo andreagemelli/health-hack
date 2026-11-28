@@ -72,10 +72,10 @@ export function StatsModal({ open, onClose, profile, heroes }) {
 }
 
 const BIOME_LIST = [
-  { id: 'meadow', level: 1, tag: 'Easy', mechanic: 'Healing Sunwells', desc: 'Sunlit enchanted glade with mossy runestones and emerald Sunwells that restore HP.' },
-  { id: 'crypt', level: 3, tag: 'Normal', mechanic: 'Spike Traps & 2× Nova', desc: 'Gothic catacomb with a central Sanctuary (2× Nova charge) and iron spike grates that hurt foes too.' },
-  { id: 'volcano', level: 6, tag: 'Hard', mechanic: 'Lava Geysers & +35% Forge', desc: 'Obsidian forge over molten lava. Fight near the central crag for +35% ATK while dodging geysers.' },
-  { id: 'citadel', level: 10, tag: 'Epic', mechanic: 'Warp Portals & Starfall', desc: 'Floating starlight observatory with low-gravity haste, linked Warp Portals, and orbital Starfall beams.' },
+  { id: 'meadow', level: 1, tag: 'Easy', mechanic: 'Healing Sunwells', desc: 'Sunlit glade with HP-restoring Sunwells.' },
+  { id: 'crypt', level: 3, tag: 'Normal', mechanic: 'Spike Traps · 2× Nova', desc: 'Gothic catacomb with Sanctuary & spike grates.' },
+  { id: 'volcano', level: 6, tag: 'Hard', mechanic: 'Geysers · +35% Forge', desc: 'Molten obsidian forge with +35% ATK center.' },
+  { id: 'citadel', level: 10, tag: 'Epic', mechanic: 'Warp Portals · Starfall', desc: 'Low-gravity observatory with teleport pads.' },
 ];
 
 const PARTY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
