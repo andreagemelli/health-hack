@@ -709,7 +709,7 @@ function App() {
     sfx('ui');
     const token = localStorage.getItem('health_hack_token') || '';
     try {
-      const dr = await new Client(wsUrl).joinOrCreate('dungeon', { token, color: mineRef.current?.color || color, code, biome, partyCode });
+      const dr = await new Client(wsUrl).joinOrCreate('dungeon', { token, color: mine?.color || color, code, biome, partyCode });
       dr.onMessage('fx', (events) => {
         playFxSounds(events, dr.sessionId);
         fxBus.emit(events);
