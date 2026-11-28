@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { fxBus } from './fx.js';
 import { Hero } from './Hero.jsx';
+import { KayKitBody } from './KayKitBody.jsx';
 import {
   Boulder, CameraRig, Cloud, LanternPost, SkyAndVista, StylizedTree,
   makeCobbleTexture, makeDirtTexture, makeGrassTexture,
@@ -70,7 +71,35 @@ function resolveArenaPos(x, z, pillars) {
   return { x: nx, z: nz };
 }
 
-const ENEMY_COLORS = { slime: '#22c55e', goblin: '#dc2626', boss: '#7c3aed' };
+const ENEMY_COLORS = { slime: '#2e8b57', goblin: '#b91c1c', boss: '#5b21b6' };
+
+// Cohesive rigged KayKit enemy presets matching the Hero art style with distinct sizes & silhouettes.
+const ENEMY_PRESET = {
+  slime: {
+    model: 'rogue',
+    tint: '#2e8b57',
+    scale: [0.66, 0.56, 0.66], // compact, agile green raider
+    weapon: 'sword_1handed',
+    shield: null,
+    hpY: 1.55,
+  },
+  goblin: {
+    model: 'rogue_hooded',
+    tint: '#b91c1c',
+    scale: [0.78, 0.74, 0.78], // hooded crimson crossbow raider
+    weapon: 'crossbow_1handed',
+    shield: null,
+    hpY: 1.85,
+  },
+  boss: {
+    model: 'barbarian',
+    tint: '#5b21b6',
+    scale: [1.34, 1.44, 1.34], // towering Dread Warlord
+    weapon: 'sword_2handed_color',
+    shield: 'shield_spikes_color',
+    hpY: 3.4,
+  },
+};
 
 function HpBar({ hp, maxHp, color = '#4ade80', width = 46 }) {
   const pct = Math.max(0, Math.min(100, (hp / Math.max(1, maxHp)) * 100));
@@ -84,38 +113,58 @@ function HpBar({ hp, maxHp, color = '#4ade80', width = 46 }) {
 function ArenaEnemy({ enemy }) {
   const ref = useRef();
   const inner = useRef();
-  const mat = useRef();
   const prevHp = useRef(enemy.hp);
   const flash = useRef(0);
+  const motion = useRef({ speed: 0, air: false, hitT: 0 });
+  const emissiveRef = useRef({ color: '#000000', intensity: 0 });
   const isBoss = enemy.kind === 'boss';
-  const isGoblin = enemy.kind === 'goblin';
-  const baseScale = isBoss ? 1.85 : isGoblin ? 1.05 : 0.9;
+  const preset = ENEMY_PRESET[enemy.kind] || ENEMY_PRESET.slime;
   const enraged = isBoss && enemy.hp < enemy.maxHp / 2;
+  const enemyHero = useMemo(() => ({
+    name: `${enemy.kind}-${Math.round(enemy.x)}`,
+    model: preset.model,
+    cape: isBoss ? 'shadow_cape' : '',
+    head: isBoss ? 'crown' : '',
+  }), [enemy.kind, preset.model, isBoss]);
 
   useFrame(({ clock }, dt) => {
     if (!ref.current) return;
-    if (enemy.hp < prevHp.current) flash.current = 0.12;
+    if (enemy.hp < prevHp.current) {
+      flash.current = 0.14;
+      motion.current.hitT = 0.2;
+    }
     prevHp.current = enemy.hp;
     flash.current = Math.max(0, flash.current - dt);
+    motion.current.hitT = Math.max(0, motion.current.hitT - dt);
+
+    const dx = enemy.x - ref.current.position.x;
+    const dz = enemy.z - ref.current.position.z;
     const alpha = 1 - Math.exp(-14 * dt);
-    ref.current.position.x += (enemy.x - ref.current.position.x) * alpha;
-    ref.current.position.z += (enemy.z - ref.current.position.z) * alpha;
+    const stepX = dx * alpha;
+    const stepZ = dz * alpha;
+    ref.current.position.x += stepX;
+    ref.current.position.z += stepZ;
+
+    const spd = dt > 0 ? Math.hypot(stepX, stepZ) / dt : 0;
+    motion.current.speed = enemy.spawn > 0 ? 0 : Math.max(spd, 2.2);
+
+    if (Math.hypot(dx, dz) > 0.03) {
+      const targetYaw = Math.atan2(dx, dz);
+      const diff = ((targetYaw - ref.current.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      ref.current.rotation.y += diff * (1 - Math.exp(-12 * dt));
+    }
+
     const t = clock.getElapsedTime();
     const spawning = enemy.spawn > 0;
     const grow = spawning ? Math.max(0.05, 1 - enemy.spawn / 0.9) : 1;
     const s = ref.current.userData.s = ((ref.current.userData.s ?? 0.05) + (grow - (ref.current.userData.s ?? 0.05)) * Math.min(1, dt * 10));
     if (inner.current) {
-      inner.current.position.y = spawning ? 0 : Math.abs(Math.sin(t * (isBoss ? 3 : 6))) * (isBoss ? 0.14 : 0.24);
-      const squash = enemy.kind === 'slime' && !spawning ? 1 + Math.sin(t * 12) * 0.08 : 1;
-      inner.current.scale.set(baseScale * s * squash, baseScale * s / squash, baseScale * s * squash);
+      inner.current.scale.set(s, s, s);
     }
-    if (mat.current) {
-      mat.current.emissive.set(flash.current > 0 ? '#ffffff' : enraged ? '#ff1f1f' : '#000000');
-      mat.current.emissiveIntensity = flash.current > 0 ? 1.2 : enraged ? 0.35 + Math.sin(t * 10) * 0.2 : 0;
-    }
+    emissiveRef.current.color = flash.current > 0 ? '#ffffff' : enraged ? '#dc2626' : '#000000';
+    emissiveRef.current.intensity = flash.current > 0 ? 0.9 : enraged ? 0.35 + Math.sin(t * 10) * 0.2 : 0;
   });
 
-  const bodyColor = ENEMY_COLORS[enemy.kind] || '#22c55e';
   const spawning = enemy.spawn > 0;
   const [start] = useState(() => [enemy.x, 0, enemy.z]);
   return (
@@ -126,38 +175,30 @@ function ArenaEnemy({ enemy }) {
           <meshBasicMaterial color="#ff4d6d" transparent opacity={0.4 + Math.sin(enemy.spawn * 20) * 0.3} />
         </mesh>
       )}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <circleGeometry args={[isBoss ? 0.95 : 0.45, 20]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.22} />
+      {isBoss && !spawning && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
+          <ringGeometry args={[1.05, 1.28, 32]} />
+          <meshBasicMaterial color={enraged ? '#ef4444' : '#a855f7'} transparent opacity={0.75} />
+        </mesh>
+      )}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
+        <circleGeometry args={[isBoss ? 1.05 : 0.52, 20]} />
+        <meshBasicMaterial color="#000" transparent opacity={0.26} />
       </mesh>
       <group ref={inner} scale={0.05}>
-        {enemy.kind === 'slime' ? (
-          <mesh position={[0, 0.38, 0]} castShadow>
-            <sphereGeometry args={[0.48, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.65]} />
-            <meshStandardMaterial ref={mat} color={bodyColor} roughness={0.25} transparent opacity={0.92} />
-          </mesh>
-        ) : (
-          <>
-            <mesh position={[0, 0.55, 0]} castShadow>
-              <coneGeometry args={[0.42, 0.95, 8]} />
-              <meshStandardMaterial ref={mat} color={bodyColor} roughness={0.45} />
-            </mesh>
-            <mesh position={[-0.22, 1.05, 0]} rotation={[0, 0, 0.4]}><coneGeometry args={[0.1, 0.3, 6]} /><meshStandardMaterial color="#fde047" /></mesh>
-            <mesh position={[0.22, 1.05, 0]} rotation={[0, 0, -0.4]}><coneGeometry args={[0.1, 0.3, 6]} /><meshStandardMaterial color="#fde047" /></mesh>
-            {isBoss && (
-              <mesh position={[0, 1.12, 0]}>
-                <cylinderGeometry args={[0.2, 0.26, 0.16, 6, 1, true]} />
-                <meshStandardMaterial color="#fbbf24" metalness={0.7} roughness={0.25} side={2} />
-              </mesh>
-            )}
-          </>
-        )}
-        <mesh position={[-0.14, 0.55, 0.36]}><sphereGeometry args={[0.06, 8, 8]} /><meshBasicMaterial color={enraged ? '#ff4d4d' : '#fef08a'} /></mesh>
-        <mesh position={[0.14, 0.55, 0.36]}><sphereGeometry args={[0.06, 8, 8]} /><meshBasicMaterial color={enraged ? '#ff4d4d' : '#fef08a'} /></mesh>
+        <KayKitBody
+          hero={enemyHero}
+          motion={motion}
+          scaleOverride={preset.scale}
+          tintColor={preset.tint}
+          emissiveRef={emissiveRef}
+          weaponFileOverride={preset.weapon}
+          shieldFileOverride={preset.shield}
+        />
       </group>
       {!spawning && !isBoss && (
-        <Html position={[0, 1.25, 0]} center zIndexRange={[4, 0]}>
-          <HpBar hp={enemy.hp} maxHp={enemy.maxHp} color="#ef4444" width={38} />
+        <Html position={[0, preset.hpY, 0]} center zIndexRange={[4, 0]}>
+          <HpBar hp={enemy.hp} maxHp={enemy.maxHp} color="#ef4444" width={40} />
         </Html>
       )}
     </group>
@@ -189,10 +230,20 @@ function ArenaProjectile({ proj }) {
           <mesh><sphereGeometry args={[0.2, 10, 10]} /><meshBasicMaterial color="#ffffff" /></mesh>
           <mesh><sphereGeometry args={[0.32, 10, 10]} /><meshBasicMaterial color={color} transparent opacity={0.55} /></mesh>
         </>
+      ) : proj.kind === 'orb' ? (
+        <>
+          <mesh><sphereGeometry args={[0.24, 12, 10]} /><meshBasicMaterial color="#ffffff" /></mesh>
+          <mesh><sphereGeometry args={[0.42, 12, 10]} /><meshBasicMaterial color={color} transparent opacity={0.58} /></mesh>
+        </>
+      ) : proj.kind === 'wave' ? (
+        <mesh rotation={[-Math.PI / 2, 0, Math.PI / 2 - 0.8]}>
+          <ringGeometry args={[0.5, 0.85, 16, 1, 0, 1.6]} />
+          <meshBasicMaterial color={color} transparent opacity={0.85} side={2} />
+        </mesh>
       ) : (
         <>
-          <mesh rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.07, 0.42, 4, 8]} /><meshBasicMaterial color="#fffbe6" /></mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.18]}><capsuleGeometry args={[0.13, 0.5, 4, 8]} /><meshBasicMaterial color={color} transparent opacity={0.45} /></mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.06, 0.52, 4, 8]} /><meshBasicMaterial color="#fffbe6" /></mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.22]}><capsuleGeometry args={[0.12, 0.58, 4, 8]} /><meshBasicMaterial color={color} transparent opacity={0.45} /></mesh>
         </>
       )}
     </group>
@@ -471,15 +522,24 @@ function ShakeGroup({ myId, children }) {
   return <group ref={ref}>{children}</group>;
 }
 
+const WEAPON_BY_KIND = { sword: 'iron_sword', bow: 'hunter_bow', staff: 'sage_staff' };
+
 // A dungeon Hero is the town Hero (same model, look, gear and animations), plus run-only overlays.
 function ArenaHero({ id, h, look, me, myPosRef, predict }) {
   const hero = {
     ...look,
+    weapon: WEAPON_BY_KIND[h.weaponKind] || look?.weapon || 'wood_sword',
     name: h.name, color: h.color, level: h.level ?? 1, x: h.x, z: h.z,
     mana: 0, steps: 0, linked: false, meditating: false, synthetic: false,
   };
   return (
     <Hero hero={hero} me={me} myPosRef={me ? myPosRef : undefined} predict={me ? predict : undefined} fxId={id} down={!h.alive}>
+      {h.parryActive > 0 && (
+        <mesh position={[0, 1.0, 0]}>
+          <sphereGeometry args={[1.1, 18, 14]} />
+          <meshBasicMaterial color="#ffd166" transparent opacity={0.34} wireframe />
+        </mesh>
+      )}
       {!h.alive && (
         <>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
@@ -647,6 +707,53 @@ const Shockwave = memo(function Shockwave({ fx, onDone }) {
   );
 });
 
+const SlashArc = memo(function SlashArc({ fx, onDone }) {
+  const ref = useRef();
+  const t = useRef(0);
+  useFrame((_, dt) => {
+    t.current += dt;
+    const k = t.current / 0.28;
+    if (ref.current) {
+      ref.current.rotation.z = -fx.a + (fx.heavy ? k * Math.PI * 2 : (k - 0.5) * 1.4);
+      ref.current.scale.setScalar(0.65 + k * 0.45);
+      ref.current.material.opacity = Math.max(0, 0.9 * (1 - k));
+    }
+    if (k >= 1) onDone(fx.id);
+  });
+  return (
+    <mesh ref={ref} rotation={[-Math.PI / 2, 0, -fx.a]} position={[fx.x, 0.85, fx.z]}>
+      <ringGeometry args={[fx.r * 0.45, fx.r * 0.95, 24, 1, 0, fx.heavy ? Math.PI * 1.85 : Math.PI * 0.85]} />
+      <meshBasicMaterial color={fx.heavy ? '#ffd166' : '#f8fafc'} transparent opacity={0.9} side={2} />
+    </mesh>
+  );
+});
+
+const SlamTelegraph = memo(function SlamTelegraph({ fx, onDone }) {
+  const ref = useRef();
+  const t = useRef(0);
+  useFrame((_, dt) => {
+    t.current += dt;
+    const k = t.current / 1.1;
+    if (ref.current) {
+      ref.current.scale.setScalar(0.2 + k * 0.8);
+      ref.current.material.opacity = 0.28 + Math.sin(k * 18) * 0.14;
+    }
+    if (k >= 1) onDone(fx.id);
+  });
+  return (
+    <group position={[fx.x, 0.04, fx.z]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[fx.r - 0.15, fx.r, 36]} />
+        <meshBasicMaterial color="#ef4444" transparent opacity={0.85} />
+      </mesh>
+      <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[fx.r, 32]} />
+        <meshBasicMaterial color="#ef4444" transparent opacity={0.3} />
+      </mesh>
+    </group>
+  );
+});
+
 function EffectsLayer({ myId }) {
   const [items, setItems] = useState([]);
   useEffect(() => fxBus.on((events) => {
@@ -663,15 +770,25 @@ function EffectsLayer({ myId }) {
       } else if (e.t === 'loot' && e.k !== 'coin') add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: '+25', heal: true });
       else if (e.t === 'ecus' && e.id === myId) add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: `+${e.n} Écus`, crit: true });
       else if (e.t === 'nova') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 5, color: '#ffd166' });
+      else if (e.t === 'slash') add.push({ id, type: 'slash', x: e.x, z: e.z, a: e.a || 0, r: e.r || 3.6, heavy: e.heavy });
+      else if (e.t === 'blast') {
+        add.push({ id, type: 'ring', x: e.x, z: e.z, radius: e.r || 2.5, color: '#c084fc' });
+        add.push({ id: ++fxSeq, type: 'burst', x: e.x, z: e.z, n: 8, speed: 3.5, size: 0.14, life: 0.45, color: '#38bdf8' });
+      } else if (e.t === 'parry') {
+        add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.2, color: '#ffd166' });
+        add.push({ id: ++fxSeq, type: 'num', x: e.x, z: e.z, jx: 0, text: 'PARRY!', crit: 1 });
+      } else if (e.t === 'telegraph') add.push({ id, type: 'telegraph', x: e.x, z: e.z, r: e.r || 3.3 });
       else if (e.t === 'revive') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.5, color: '#4ade80' });
       else if (e.t === 'down') add.push({ id, type: 'burst', x: e.x, z: e.z, n: 12, speed: 2.5, size: 0.12, life: 0.8, color: '#94a3b8' });
     }
-    if (add.length) setItems((cur) => [...cur, ...add].slice(-70));
+    if (add.length) setItems((cur) => [...cur, ...add].slice(-80));
   }), [myId]);
   const done = useCallback((id) => setItems((cur) => cur.filter((i) => i.id !== id)), []);
   return items.map((fx) => {
     if (fx.type === 'num') return <DamageNumber key={fx.id} fx={fx} onDone={done} />;
     if (fx.type === 'burst') return <Burst key={fx.id} fx={fx} onDone={done} />;
+    if (fx.type === 'slash') return <SlashArc key={fx.id} fx={fx} onDone={done} />;
+    if (fx.type === 'telegraph') return <SlamTelegraph key={fx.id} fx={fx} onDone={done} />;
     return <Shockwave key={fx.id} fx={fx} onDone={done} />;
   });
 }

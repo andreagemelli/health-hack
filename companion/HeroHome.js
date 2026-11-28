@@ -10,7 +10,7 @@ import * as Notifications from 'expo-notifications';
 import {
   Barbell, Bell, Bicycle, BookOpen, Brain, CaretDown, CaretUp, CheckCircle, Drop, Flower, ForkKnife, GearSix, House,
   Crosshair, Crown, Diamond, Fire, HardHat, Leaf, MagicWand, PawPrint, Shield, ShieldStar, Sparkle, Sun, Sword, Waves, Wind,
-  Cloud, Flag, Flower, Knife, PaintBrush, ShieldCheckered,
+  Cloud, Flag, Knife, PaintBrush, ShieldCheckered,
   LinkBreak, Lock, Moon, PersonSimpleRun, PersonSimpleWalk, ShieldCheck, Sneaker, SwimmingPool, Target, Users, Watch, WifiSlash, SoccerBall,
 } from 'phosphor-react-native';
 import Quiz from './Quiz';

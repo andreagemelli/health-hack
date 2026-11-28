@@ -416,6 +416,17 @@ function App() {
         if (!e.repeat) dungeonRoom.send('ability');
       } else if (k === 'e' || k === 'shift') {
         dungeonRoom.send('dash');
+      } else if (k === 'q') {
+        if (!e.repeat) dungeonRoom.send('parry');
+      } else if (k === 'j') {
+        dungeonRoom.send('attack');
+      } else if (k === '1' || k === '2' || k === '3') {
+        // Only switch weapons when not in upgrade-picker intermission
+        const picking = Boolean(dungeonRoom.state?.status === 'intermission');
+        if (!picking) {
+          const map = { 1: 'sword', 2: 'bow', 3: 'staff' };
+          dungeonRoom.send('weapon', { kind: map[k] });
+        }
       } else if (k === 'escape') {
         setActiveModal(null);
       }
@@ -456,7 +467,9 @@ function App() {
           nextHeroes[id] = {
             name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, speed: h.speed,
             cooldown: h.cooldown, abilityCd: h.abilityCd, alive: h.alive, revive: h.revive, level: h.level, damage: h.damage,
-            kills: h.kills, dealt: h.dealt, upgrades: h.upgrades, choices: h.choices,
+            kills: h.kills, dealt: h.dealt, weaponKind: h.weaponKind || 'sword', combo: h.combo || 0,
+            parryCd: h.parryCd || 0, parryActive: h.parryActive || 0,
+            upgrades: h.upgrades, choices: h.choices,
           };
         });
         const nextEnemies = {};
@@ -465,7 +478,7 @@ function App() {
         });
         const nextProjectiles = {};
         s.projectiles.forEach((p, id) => {
-          nextProjectiles[id] = { x: p.x, z: p.z, vx: p.vx, vz: p.vz, fromEnemy: p.fromEnemy, color: p.color };
+          nextProjectiles[id] = { x: p.x, z: p.z, vx: p.vx, vz: p.vz, fromEnemy: p.fromEnemy, color: p.color, kind: p.kind || 'arrow' };
         });
         const nextLoot = {};
         s.loot?.forEach((l, id) => {

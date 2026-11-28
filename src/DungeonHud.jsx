@@ -3,7 +3,7 @@ import { BIOME_THEMES } from './DungeonArena.jsx';
 import { fxBus, sfx } from './fx.js';
 import { UPGRADES } from '../server/upgrades.js';
 import { bestWave } from './progress.js';
-import { Coins, Heart, House, Shield, Sparkle, SpeakerHigh, SpeakerSlash, Star } from '@phosphor-icons/react';
+import { Asterisk, Coins, Fire, Heart, House, Lightning, Shield, Sparkle, SpeakerHigh, SpeakerSlash, Star, Wind } from '@phosphor-icons/react';
 import { GearIcon } from './icons.jsx';
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || window.matchMedia?.('(pointer: coarse)').matches);
@@ -268,9 +268,56 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
 
       {state.status !== 'gameover' && (
         <div className="hotbar-wrap">
-          {hint && <div className="dungeon-tip">{isTouch ? 'Let go of the pad to shoot' : 'Stand still to auto-shoot'}</div>}
+          {me?.combo >= 2 && (
+            <div className="dungeon-tip" style={{ fontWeight: 800 }}>
+              {me.combo === 3 ? <><Fire size={14} weight="fill" /> 3× finisher ready</> : <><Lightning size={14} weight="fill" /> {me.combo}× combo</>}
+            </div>
+          )}
+          {hint && !me?.combo && (
+            <div className="dungeon-tip">
+              {me?.weaponKind === 'sword' ? 'Sword: Melee Cleave + 3-Hit Whirlwind · Dash-Strike (E)' : me?.weaponKind === 'bow' ? 'Bow: Fast Volley + Charged Pierce · Caltrop Dash (E)' : 'Staff: AoE Arcane Blast + Chain Lightning · Blink (E)'}
+            </div>
+          )}
+          <nav className="hotbar" aria-label="Combat actions">
+            {[
+              { kind: 'sword', icon: 'Sword', lbl: 'Sword', k: '1' },
+              { kind: 'bow', icon: 'Crosshair', lbl: 'Bow', k: '2' },
+              { kind: 'staff', icon: 'MagicWand', lbl: 'Staff', k: '3' },
+            ].map((w) => (
+              <button
+                key={w.kind}
+                type="button"
+                className={`hb-btn${(me?.weaponKind || 'sword') === w.kind ? ' active' : ''}`}
+                onClick={() => { sfx('ui'); room.send('weapon', { kind: w.kind }); }}
+              >
+                <span className="hb-icon"><GearIcon name={w.icon} size={22} /></span>
+                <span className="hb-lbl">{w.lbl}</span>
+                {!isTouch && <kbd>{w.k}</kbd>}
+              </button>
+            ))}
+            <button type="button" className="hb-btn" onClick={() => room.send('attack')}>
+              <span className="hb-icon"><Asterisk size={22} weight="bold" /></span>
+              <span className="hb-lbl">Strike</span>
+              {!isTouch && <kbd>J</kbd>}
+            </button>
+            <button
+              type="button"
+              className={`hb-btn${me?.parryActive > 0 ? ' active' : ''}`}
+              disabled={(me?.parryCd ?? 0) > 0 || !me?.alive}
+              onClick={() => room.send('parry')}
+            >
+              <span className="hb-icon"><Shield size={22} weight="fill" /></span>
+              <span className="hb-lbl">{(me?.parryCd ?? 0) > 0 ? `${Math.ceil(me.parryCd)}s` : 'Parry'}</span>
+              {!isTouch && <kbd>Q</kbd>}
+            </button>
+            <button type="button" className="hb-btn" onClick={() => room.send('dash')}>
+              <span className="hb-icon"><Wind size={22} weight="bold" /></span>
+              <span className="hb-lbl">Dash</span>
+              {!isTouch && <kbd>E</kbd>}
+            </button>
+          </nav>
           <div className="controls-strip">
-            {isTouch ? 'Pad Move · Nova heals & blasts · Drag Orbit' : 'WASD Move · E Dash · Space Nova spell (Intelligence adds bolts, spell kills drop Écus) · Drag Orbit'}
+            {isTouch ? 'Pad Move · Switch Weapons · Parry reflects bolts' : 'WASD Move · 1/2/3 Weapons · J Strike · Q Parry/Reflect · E Dash · Space Nova (Écus on spell kills)'}
           </div>
         </div>
       )}

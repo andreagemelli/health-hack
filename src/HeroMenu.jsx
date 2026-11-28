@@ -81,7 +81,7 @@ export function HeroMenu({ hero, code, onClose }) {
             <div className="gauge xp lg"><i style={{ width: `${xpInto}%` }} /><em>{xpInto} / {XP_PER_LEVEL} XP</em></div>
           </div>
 
-          <h3>Attributes <small><Coins size={13} weight="fill" /> {hero.ecus ?? 0} Écus</small></h3>
+          <h3>Attributes &amp; Live Powers <small><Coins size={13} weight="fill" /> {hero.ecus ?? 0} Écus</small></h3>
           <div className="tiles">
             {ATTRIBUTES.map((a) => (
               <div key={a} className="tile" title={`${ATTRIBUTE_INFO[a].sport} → ${attrEffect[a]}`}>
