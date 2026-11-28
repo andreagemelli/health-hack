@@ -120,8 +120,16 @@ export function KayKitBody({
   }, [scene, tintColor, Boolean(emissiveRef)]);
 
   const group = useRef();
-  const { actions } = useAnimations(animations, group);
+  const { actions, mixer } = useAnimations(animations, root);
   const playing = useRef(null);
+
+  // Reset tracked clip on StrictMode remounts, model swaps, or re-cloned skeletons so no character can freeze in T-pose.
+  useEffect(() => {
+    playing.current = null;
+    return () => {
+      playing.current = null;
+    };
+  }, [actions, root, model]);
 
   // Per-character height & build variation (archetype + deterministic name variance + slight level stature)
   const scale = useMemo(() => {
@@ -174,13 +182,35 @@ export function KayKitBody({
     const m = motion?.current || { speed: 0, air: false };
     const next = m.down || hero.meditating ? 'Sit_Floor_Idle' : m.hitT > 0 ? 'Hit_A' : m.air ? 'Jump_Full_Short' : m.speed > 5.5 ? 'Running_A' : m.speed > 0.25 ? 'Walking_A' : 'Idle';
     const resolvedName = actions[next] ? next : (actions.Idle ? 'Idle' : Object.keys(actions)[0]);
-    if (resolvedName && playing.current !== resolvedName && actions[resolvedName]) {
-      const first = playing.current === null;
-      actions[playing.current]?.fadeOut(0.2);
-      const a = actions[resolvedName].reset().setEffectiveTimeScale(resolvedName === 'Walking_A' ? Math.max(0.8, m.speed / 3.5) : 1);
-      if (first) a.time = phaseOffset % (a.getClip()?.duration || 1);
-      (first ? a : a.fadeIn(0.2)).play();
+    const curAction = resolvedName ? actions[resolvedName] : null;
+    const needsStart = Boolean(
+      curAction && (
+        playing.current !== resolvedName ||
+        !curAction.isRunning() ||
+        curAction.getEffectiveWeight() < 0.01
+      )
+    );
+    if (needsStart) {
+      const prevName = playing.current;
+      const prevAction = prevName && prevName !== resolvedName ? actions[prevName] : null;
+      const smooth = Boolean(prevAction && prevAction.isRunning());
+      if (smooth) {
+        prevAction.fadeOut(0.18);
+      } else {
+        mixer.stopAllAction();
+      }
+      curAction.enabled = true;
+      curAction.reset();
+      curAction.setEffectiveWeight(1);
+      curAction.setEffectiveTimeScale(resolvedName === 'Walking_A' ? Math.max(0.8, m.speed / 3.5) : 1);
+      if (!smooth && prevName === null) {
+        curAction.time = phaseOffset % (curAction.getClip()?.duration || 1);
+      }
+      if (smooth) curAction.fadeIn(0.18);
+      curAction.play();
       playing.current = resolvedName;
+    } else if (resolvedName === 'Walking_A' && curAction) {
+      curAction.setEffectiveTimeScale(Math.max(0.8, m.speed / 3.5));
     }
     if (emissiveRef?.current && materials.length) {
       const { color, intensity } = emissiveRef.current;
