@@ -326,8 +326,8 @@ export default function App() {
       <Nav />
       <main id="main">
         <HeroSection />
-BOTH
-
+        <Community />
+        <LoopSection />
         <QuestSection />
         <Attributes />
         <GearSection />
