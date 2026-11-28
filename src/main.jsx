@@ -515,6 +515,26 @@ function useProgressToast(me) {
   return text;
 }
 
+// Town chat: talk to other players, and name Gus to get an answer from the innkeeper.
+function ChatBox({ room }) {
+  const [lines, setLines] = useState([]);
+  const [text, setText] = useState('');
+  useEffect(() => room.onMessage('chat', (m) => setLines((l) => [...l.slice(-7), { ...m, k: Math.random() }])), [room]);
+  const send = (e) => {
+    e.preventDefault();
+    if (text.trim()) room.send('chat', { text });
+    setText('');
+  };
+  return (
+    <form className="chat" onSubmit={send}>
+      <div className="chat-log">
+        {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
+      </div>
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Say hi, or ask Gus…" maxLength={140} aria-label="Chat" />
+    </form>
+  );
+}
+
 function App() {
   const saved = (() => {
     try { return JSON.parse(localStorage.getItem('health_hack_hero') || 'null'); } catch { return null; }
@@ -828,6 +848,7 @@ function App() {
           />
         )}
       </Canvas>
+      {room && <ChatBox room={room} />}
       {!room ? (
         <div className="modal-backdrop">
         {connecting ? (
