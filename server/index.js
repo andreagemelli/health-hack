@@ -11,6 +11,7 @@ import { careSafe, FALLBACK_LINES } from './care.js';
 import { parseSummary, merge } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
+import { createAuthStore, verifyToken } from './auth.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -33,9 +34,40 @@ never comment on weight, food quantities or anyone's body, never shame. Resting 
 const app = express();
 app.use(express.json({ limit: '4kb' }));
 
+const authStore = createAuthStore();
+
+app.post('/api/auth/register', (req, res) => {
+  const { username, password, color, focus, sleep } = req.body || {};
+  const result = authStore.register(username, password, { color, focus, sleep });
+  if (!result.ok) return res.status(result.status).json({ error: result.error });
+  res.json({ token: result.token, user: result.user });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body || {};
+  const result = authStore.login(username, password);
+  if (!result.ok) return res.status(result.status).json({ error: result.error });
+  res.json({ token: result.token, user: result.user });
+});
+
+// Bearer token -> registered user, or null.
+const authUser = (req) => {
+  const header = String(req.headers.authorization || '');
+  const payload = verifyToken(header.startsWith('Bearer ') ? header.slice(7) : '');
+  return payload && authStore.getUser(payload.username);
+};
+
+app.get('/api/auth/me', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  res.json({ user });
+});
+
 app.post('/api/hero/:name/starter', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
   const name = String(req.params.name || '').trim().slice(0, 64);
-  if (!name) return res.status(400).json({ error: 'missing hero name' });
+  if (name.toLowerCase() !== user.username.toLowerCase()) return res.status(403).json({ error: 'not your hero' });
   const hero = createStarterHero(req.body || {});
   res.json({ hero });
 });

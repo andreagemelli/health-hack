@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MapSchema } from '@colyseus/schema';
-import { TownRoom } from './town.js';
+
+// town.js loads auth.js, which refuses to load without a secret.
+process.env.AUTH_SECRET ??= 'test-only-secret';
+const { TownRoom } = await import('./town.js');
 
 const town = () => {
   const room = new TownRoom();
@@ -10,7 +13,7 @@ const town = () => {
   return room;
 };
 const join = (room, sessionId, options) => {
-  const client = { sessionId };
+  const client = { sessionId, auth: { username: options.name || 'Hero' } }; // what onAuth sets from the token
   room.clients.push(client);
   room.onJoin(client, options);
   return client;

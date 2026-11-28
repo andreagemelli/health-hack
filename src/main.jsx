@@ -457,7 +457,9 @@ function App() {
   })();
   const [room, setRoom] = useState(null);
   const [heroes, setHeroes] = useState({});
+  const [authMode, setAuthMode] = useState('register');
   const [name, setName] = useState(saved?.name || '');
+  const [password, setPassword] = useState('');
   const [color, setColor] = useState(saved?.color || COLORS[0]);
   const [focus, setFocus] = useState(saved?.focus || 'cardio');
   const [sleep, setSleep] = useState(saved?.sleep || 'steady');
@@ -475,19 +477,50 @@ function App() {
     joining.current = true;
     setError('');
     try {
-      const heroName = name || 'Hero';
+      let heroName = name || 'Hero';
+      let heroColor = color;
+      let heroFocus = focus;
+      let heroSleep = sleep;
+      let token = localStorage.getItem('health_hack_token') || '';
+
+      if (e) {
+        const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+        const ar = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: heroName, password, color, focus, sleep }),
+        });
+        const adata = await ar.json();
+        if (!ar.ok) {
+          setError(adata.error || 'Authentication failed.');
+          return;
+        }
+        token = adata.token;
+        localStorage.setItem('health_hack_token', token);
+        heroName = adata.user.username;
+        heroColor = adata.user.color;
+        heroFocus = adata.user.focus;
+        heroSleep = adata.user.sleep;
+      }
+
       const sr = await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ focus, sleep }),
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ focus: heroFocus, sleep: heroSleep }),
       });
+      if (sr.status === 401 || sr.status === 403) {
+        // Expired or unknown session (accounts reset on server restart): back to the login form.
+        localStorage.removeItem('health_hack_token');
+        if (e) setError('Please log in again.');
+        return;
+      }
       if (!sr.ok) {
         setError('Could not create starter hero, try again.');
         return;
       }
       const { hero } = await sr.json();
       setStarterHero(hero);
-      const r = await new Client(wsUrl).joinOrCreate('town', { name: heroName, color, code, player });
+      const r = await new Client(wsUrl).joinOrCreate('town', { token, color: heroColor, code, player });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
@@ -496,7 +529,7 @@ function App() {
         setHeroes(next);
       });
       setRoom(r);
-      try { localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color, focus, sleep, player })); } catch {}
+      try { localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color: heroColor, focus: heroFocus, sleep: heroSleep, player })); } catch {}
     } catch (err) {
       setError('Could not reach the town, try again in a moment.');
       console.error(err);
@@ -518,7 +551,12 @@ function App() {
         <form className="panel join" onSubmit={join}>
           <h1>Health Hack Town</h1>
           <p>Your habits power your Hero. Pick a name and a colour.</p>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Hero name" maxLength={20} />
+          <div className="row">
+            <button type="button" onClick={() => setAuthMode('register')} style={{ opacity: authMode === 'register' ? 1 : 0.6 }}>Register</button>
+            <button type="button" onClick={() => setAuthMode('login')} style={{ opacity: authMode === 'login' ? 1 : 0.6 }}>Login</button>
+          </div>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Username" maxLength={20} required />
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 4 chars)" minLength={4} required />
           <div className="swatches">
             {COLORS.map((c) => (
               <button type="button" key={c} className={c === color ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={`colour ${c}`} />
