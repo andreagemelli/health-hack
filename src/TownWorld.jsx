@@ -754,117 +754,210 @@ function AzureRiverAndBridge() {
   });
   return (
     <group>
-      {/* Flowing Seine river & pond + warm Paris limestone quai curbs */}
+      {/* Flowing Seine river & pond + wide Parisian Limestone Quais & Bouquiniste Bookstalls */}
       <group position={[0, 0, 18.5]} rotation={[0, 0.15, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} receiveShadow>
-          <planeGeometry args={[52, 6.2]} />
-          <meshStandardMaterial ref={waterRef} map={waterTex} color="#3aa6b8" emissive="#0e7490" emissiveIntensity={0.2} roughness={0.18} metalness={0.15} />
+          <planeGeometry args={[56, 6.2]} />
+          <meshStandardMaterial ref={waterRef} map={waterTex} color="#2f93a8" emissive="#0e7490" emissiveIntensity={0.18} roughness={0.18} metalness={0.15} />
         </mesh>
-        <mesh position={[0, 0.09, -3.2]} receiveShadow><boxGeometry args={[52, 0.18, 0.55]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
-        <mesh position={[0, 0.09, 3.2]} receiveShadow><boxGeometry args={[52, 0.18, 0.55]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
+        {/* Wide Rive Droite & Rive Gauche Limestone Quai Promenades */}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, -4.6]} receiveShadow>
+          <planeGeometry args={[56, 3.2]} />
+          <meshStandardMaterial color="#dfd4be" roughness={0.9} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, 4.6]} receiveShadow>
+          <planeGeometry args={[56, 3.2]} />
+          <meshStandardMaterial color="#dfd4be" roughness={0.9} />
+        </mesh>
+        {/* Low stone quai parapets */}
+        <mesh position={[0, 0.18, -3.15]} castShadow receiveShadow><boxGeometry args={[56, 0.36, 0.45]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
+        <mesh position={[0, 0.18, 3.15]} castShadow receiveShadow><boxGeometry args={[56, 0.36, 0.45]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
+        {/* Classic dark-green Parisian Bouquiniste bookstalls along the North Quai */}
+        {[-16, -9, 10, 17].map((bx) => (
+          <group key={bx} position={[bx, 0.36, -3.15]}>
+            <mesh position={[0, 0.28, 0]} castShadow><boxGeometry args={[2.1, 0.56, 0.52]} /><meshStandardMaterial color="#1f4d3a" roughness={0.75} /></mesh>
+            <mesh position={[0, 0.62, -0.18]} rotation={[0.45, 0, 0]} castShadow><boxGeometry args={[2.12, 0.06, 0.54]} /><meshStandardMaterial color="#183d2e" roughness={0.75} /></mesh>
+          </group>
+        ))}
       </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-15, 0.04, 24]} receiveShadow>
         <circleGeometry args={[8.5, 28]} />
-        <meshStandardMaterial map={waterTex} color="#2f93a6" emissive="#0e7490" emissiveIntensity={0.18} roughness={0.18} metalness={0.18} />
+        <meshStandardMaterial map={waterTex} color="#288499" emissive="#0e7490" emissiveIntensity={0.16} roughness={0.18} metalness={0.18} />
       </mesh>
       {/* Lily pads */}
       {[[-12, 22], [-16, 26], [-18, 21], [-10, 25], [8, 19.5]].map(([lx, lz], i) => (
         <mesh key={i} rotation={[-Math.PI / 2, 0, i]} position={[lx, 0.07, lz]}>
           <circleGeometry args={[0.48, 10, 0, Math.PI * 1.8]} />
-          <meshStandardMaterial color="#22c55e" roughness={0.75} />
+          <meshStandardMaterial color="#3c8a4b" roughness={0.78} />
         </mesh>
       ))}
-      {/* Arched Wooden Bridge crossing the river at x=0, z=18.5 */}
+      {/* Pont de Lutèce — Parisian Limestone Bridge with ornate golden globe lamps (x=0, z=18.5) */}
       <group position={[0, 0, 18.5]}>
-        <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-          <boxGeometry args={[3.4, 0.25, 7.6]} />
-          <meshStandardMaterial color="#92400e" roughness={0.85} />
+        <mesh position={[0, 0.34, 0]} castShadow receiveShadow>
+          <boxGeometry args={[3.7, 0.28, 8.2]} />
+          <meshStandardMaterial color="#ddd2bc" roughness={0.86} />
         </mesh>
-        {[-1.55, 1.55].map((rx) => (
+        {[-1.72, 1.72].map((rx) => (
           <group key={rx}>
-            <mesh position={[rx, 0.95, 0]} castShadow><boxGeometry args={[0.14, 0.14, 7.6]} /><meshStandardMaterial color="#78350f" /></mesh>
-            {[-3.4, -1.7, 0, 1.7, 3.4].map((pz) => (
-              <mesh key={pz} position={[rx, 0.65, pz]} castShadow><boxGeometry args={[0.16, 0.9, 0.16]} /><meshStandardMaterial color="#5c3a21" /></mesh>
+            <mesh position={[rx, 0.72, 0]} castShadow><boxGeometry args={[0.28, 0.65, 8.2]} /><meshStandardMaterial color="#cfc3ab" roughness={0.88} /></mesh>
+            {[-3.7, 3.7].map((pz) => (
+              <group key={pz} position={[rx, 0, pz]}>
+                <mesh position={[0, 0.9, 0]} castShadow><boxGeometry args={[0.42, 0.95, 0.42]} /><meshStandardMaterial color="#d8cdb6" roughness={0.85} /></mesh>
+                <mesh position={[0, 1.8, 0]} castShadow><cylinderGeometry args={[0.05, 0.07, 1.1, 8]} /><meshStandardMaterial color="#1f3b32" metalness={0.4} /></mesh>
+                <mesh position={[0, 2.42, 0]}><sphereGeometry args={[0.19, 10, 10]} /><meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.5} /></mesh>
+              </group>
             ))}
           </group>
         ))}
       </group>
-      {/* River Stepping-Stone Pillars (parkour crossing!) */}
+      {/* Limestone Seine Stepping Pillars (parkour crossing east of the bridge) */}
       {[[6.2, 0.85, 19.4], [9.2, 1.65, 19.9], [12.2, 0.95, 20.3]].map(([px, py, pz], i) => (
         <group key={i} position={[px, 0, pz]}>
           <mesh position={[0, py / 2, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.95, 1.1, py, 8]} />
-            <meshStandardMaterial color="#64748b" roughness={0.9} flatShading />
+            <cylinderGeometry args={[0.96, 1.1, py, 10]} />
+            <meshStandardMaterial color="#cfc3ab" roughness={0.88} />
           </mesh>
           <mesh position={[0, py, 0]} receiveShadow>
-            <cylinderGeometry args={[0.92, 0.95, 0.08, 8]} />
-            <meshStandardMaterial color="#86efac" roughness={0.85} />
+            <cylinderGeometry args={[0.94, 0.96, 0.1, 10]} />
+            <meshStandardMaterial color="#e6dcc6" roughness={0.84} />
           </mesh>
         </group>
       ))}
-      {/* Rocky Waterfall Cliff feeding the pond */}
+      {/* Mossy Rock Cascade feeding the basin */}
       <group position={[-23, 0, 29]}>
-        <mesh position={[0, 2.8, 0]} castShadow><dodecahedronGeometry args={[4.4, 0]} /><meshStandardMaterial color="#64748b" roughness={0.92} flatShading /></mesh>
-        <mesh position={[2.8, 1.8, -1.2]} castShadow><dodecahedronGeometry args={[3.0, 0]} /><meshStandardMaterial color="#475569" roughness={0.92} flatShading /></mesh>
+        <mesh position={[0, 2.6, 0]} scale={[1.1, 0.85, 1.0]} castShadow><sphereGeometry args={[4.1, 14, 10]} /><meshStandardMaterial color="#878d8e" roughness={0.92} /></mesh>
+        <mesh position={[2.8, 1.7, -1.2]} scale={[1.0, 0.85, 1.0]} castShadow><sphereGeometry args={[2.8, 12, 10]} /><meshStandardMaterial color="#737a7c" roughness={0.92} /></mesh>
         <mesh ref={fallRef} position={[2.6, 2.6, -2.5]} rotation={[0.35, -0.5, 0]}>
           <boxGeometry args={[1.6, 5.2, 0.35]} />
-          <meshStandardMaterial color="#bae6fd" emissive="#7dd3fc" emissiveIntensity={0.45} transparent opacity={0.85} />
+          <meshStandardMaterial color="#bae6fd" emissive="#7dd3fc" emissiveIntensity={0.35} transparent opacity={0.82} />
         </mesh>
       </group>
     </group>
   );
 }
 
-// ---------- Ancient Moonstone Ruins & Levitating Obelisk (SE) ----------
+// ---------- Jardin du Luxembourg Rotunda & Classical Parkour Terraces (SE: 24, 24) ----------
 function MoonstoneRuins() {
-  const obeliskRef = useRef();
+  const finialRef = useRef();
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    if (obeliskRef.current) {
-      obeliskRef.current.rotation.y = t * 0.65;
-      obeliskRef.current.position.y = 2.9 + Math.sin(t * 1.8) * 0.25;
+    if (finialRef.current) {
+      finialRef.current.rotation.y = t * 0.6;
+      finialRef.current.position.y = 3.5 + Math.sin(t * 1.8) * 0.12;
     }
   });
   return (
     <group position={[24, 0, 24]}>
+      {/* Classical limestone garden terrace */}
       <mesh position={[0, 0.12, 0]} receiveShadow>
-        <cylinderGeometry args={[4.5, 5.0, 0.24, 8]} />
-        <meshStandardMaterial color="#475569" roughness={0.9} flatShading />
+        <cylinderGeometry args={[4.8, 5.2, 0.24, 16]} />
+        <meshStandardMaterial color="#dfd4be" roughness={0.88} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.26, 0]}>
-        <ringGeometry args={[2.3, 2.7, 24]} />
-        <meshBasicMaterial color="#22d3ee" transparent opacity={0.75} />
+        <ringGeometry args={[2.3, 2.65, 32]} />
+        <meshStandardMaterial color="#d4af37" metalness={0.45} roughness={0.4} />
       </mesh>
-      {/* Levitating crystal obelisk */}
-      <mesh ref={obeliskRef} position={[0, 2.9, 0]} castShadow>
-        <octahedronGeometry args={[1.05, 0]} />
-        <meshStandardMaterial color="#67e8f9" emissive="#06b6d4" emissiveIntensity={1.5} roughness={0.2} metalness={0.3} />
+      {/* Classical central pedestal + Golden Sunburst Finial */}
+      <mesh position={[0, 1.5, 0]} castShadow><cylinderGeometry args={[0.75, 0.95, 2.8, 12]} /><meshStandardMaterial color="#e8dcc4" roughness={0.86} /></mesh>
+      <mesh ref={finialRef} position={[0, 3.5, 0]} castShadow>
+        <octahedronGeometry args={[0.75, 0]} />
+        <meshStandardMaterial color="#ffd166" emissive="#f59e0b" emissiveIntensity={0.85} metalness={0.55} roughness={0.25} />
       </mesh>
-      {/* Standing ancient monoliths */}
+      {/* Classical Parisian garden columns */}
       {[0, 1, 2, 3, 4, 5].map((i) => {
         const a = (i / 6) * Math.PI * 2;
-        const h = i % 2 === 0 ? 3.4 : 2.2;
         return (
-          <mesh key={i} position={[Math.cos(a) * 4.2, h / 2, Math.sin(a) * 4.2]} rotation={[0, -a, (i % 3 - 1) * 0.08]} castShadow>
-            <boxGeometry args={[0.7, h, 0.55]} />
-            <meshStandardMaterial color="#64748b" roughness={0.92} />
+          <mesh key={i} position={[Math.cos(a) * 4.3, 1.5, Math.sin(a) * 4.3]} castShadow>
+            <cylinderGeometry args={[0.26, 0.3, 3.0, 10]} />
+            <meshStandardMaterial color="#e6dcc6" roughness={0.86} />
           </mesh>
         );
       })}
-      {/* Levitating Ancient Parkour Slabs ascending around the Obelisk */}
+      {/* 4 Ascending Classical Limestone Parkour Terraces (exact collision.js coordinates!) */}
       {[[-3.6, 1.25, 0], [0, 2.65, -3.6], [3.6, 4.05, 0], [0, 5.4, 3.6]].map(([sx, sy, sz], i) => (
         <group key={i} position={[sx, sy - 0.14, sz]}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={[i === 3 ? 2.4 : 2.1, 0.28, i === 3 ? 2.4 : 2.1]} />
-            <meshStandardMaterial color="#475569" roughness={0.82} />
+            <meshStandardMaterial color="#e8dcc4" roughness={0.85} />
+          </mesh>
+          <mesh position={[0, -sy / 2, 0]} castShadow>
+            <cylinderGeometry args={[0.42, 0.5, sy - 0.14, 10]} />
+            <meshStandardMaterial color="#cfc3ab" roughness={0.9} />
           </mesh>
           <mesh position={[0, 0.15, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.6, 0.78, 4]} />
-            <meshBasicMaterial color="#22d3ee" transparent opacity={0.85} />
+            <ringGeometry args={[0.55, 0.72, 16]} />
+            <meshBasicMaterial color="#ffd166" transparent opacity={0.8} />
           </mesh>
         </group>
       ))}
-      <pointLight position={[0, 3.0, 0]} color="#22d3ee" intensity={5.5} distance={12} />
+      <pointLight position={[0, 3.6, 0]} color="#fde047" intensity={4.0} distance={11} />
+    </group>
+  );
+}
+
+// ---------- Cohesive Parisian Plazas, Reflecting Pools, Manicured Hedges & Morris Columns ----------
+function ParisianUrbanFabric({ cobbleTex }) {
+  return (
+    <group>
+      {/* Place de l'Étoile — Grand circular limestone plaza under the Arc de Triomphe (22, 7) */}
+      <group position={[22, 0, 7]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]} receiveShadow>
+          <circleGeometry args={[6.8, 36]} />
+          <meshStandardMaterial map={cobbleTex} color="#efe6d5" roughness={0.88} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.019, 0]}>
+          <ringGeometry args={[6.5, 7.05, 36]} />
+          <meshStandardMaterial color="#d4c7b0" roughness={0.9} />
+        </mesh>
+      </group>
+
+      {/* Cour Napoléon — Formal stone courtyard + twin reflecting pools under the Louvre Pyramid (20, -16) */}
+      <group position={[20, 0, -16]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]} receiveShadow>
+          <planeGeometry args={[14.5, 12.5]} />
+          <meshStandardMaterial map={cobbleTex} color="#f0e8d8" roughness={0.86} />
+        </mesh>
+        {[-4.6, 4.6].map((rx) => (
+          <group key={rx} position={[rx, 0, 1.5]}>
+            <mesh position={[0, 0.06, 0]} receiveShadow><boxGeometry args={[2.5, 0.12, 4.4]} /><meshStandardMaterial color="#d6cbb8" roughness={0.88} /></mesh>
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.13, 0]}><planeGeometry args={[2.1, 4.0]} /><meshStandardMaterial color="#58b8c9" roughness={0.12} metalness={0.25} /></mesh>
+          </group>
+        ))}
+      </group>
+
+      {/* Parvis de Notre-Dame — Grand limestone cathedral square (6, 29.5) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[6, 0.015, 29.5]} receiveShadow>
+        <planeGeometry args={[15, 16.5]} />
+        <meshStandardMaterial map={cobbleTex} color="#ece2ce" roughness={0.88} />
+      </mesh>
+
+      {/* Place d'Alan HQ & Marché — Paved guild courtyard (-14.5, -12.5) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-14.5, 0.015, -12.5]} receiveShadow>
+        <planeGeometry args={[13.5, 12.5]} />
+        <meshStandardMaterial map={cobbleTex} color="#ece2ce" roughness={0.88} />
+      </mesh>
+
+      {/* Paved Limestone Esplanade under the Eiffel Tower (-33, 2) + manicured Champ de Mars hedges */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-33, 0.015, 2]} receiveShadow>
+        <circleGeometry args={[6.8, 32]} />
+        <meshStandardMaterial map={cobbleTex} color="#e8dec9" roughness={0.88} />
+      </mesh>
+      {[-2.8, 6.8].map((hz) => (
+        <mesh key={hz} position={[-24, 0.35, hz]} castShadow receiveShadow>
+          <boxGeometry args={[13.5, 0.7, 0.65]} />
+          <meshStandardMaterial color="#3c7338" roughness={0.9} />
+        </mesh>
+      ))}
+
+      {/* Classic Parisian Green Morris Columns (poster kiosks) at key intersections */}
+      {[[-7.5, -2.5], [8.5, 4.5], [-6.5, 11.5], [11.5, -12]].map(([mx, mz], i) => (
+        <group key={i} position={[mx, 0, mz]}>
+          <mesh position={[0, 1.15, 0]} castShadow><cylinderGeometry args={[0.42, 0.46, 2.3, 12]} /><meshStandardMaterial color="#1f4d3a" roughness={0.75} /></mesh>
+          <mesh position={[0, 1.15, 0]}><cylinderGeometry args={[0.435, 0.435, 1.35, 12]} /><meshStandardMaterial color="#f5ebd6" roughness={0.85} /></mesh>
+          <mesh position={[0, 2.45, 0]} castShadow><sphereGeometry args={[0.52, 12, 10, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#2b6b52" roughness={0.65} /></mesh>
+          <mesh position={[0, 3.05, 0]}><coneGeometry args={[0.12, 0.45, 8]} /><meshStandardMaterial color="#d4af37" metalness={0.5} /></mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -1012,50 +1105,51 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
         <meshStandardMaterial map={grassTex} roughness={0.95} />
       </mesh>
 
-      {/* Heartstone Cobblestone Plaza & Branching Adventure Trails */}
+      {/* Grand Parisian Limestone Boulevards connecting every single plaza */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} receiveShadow>
-        <circleGeometry args={[6.8, 32]} />
-        <meshStandardMaterial map={cobbleTex} roughness={0.88} />
+        <circleGeometry args={[7.6, 36]} />
+        <meshStandardMaterial map={cobbleTex} color="#f0e7d5" roughness={0.86} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.018, 0]}>
-        <ringGeometry args={[6.6, 7.05, 32]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.9} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.019, 0]}>
+        <ringGeometry args={[7.35, 7.85, 36]} />
+        <meshStandardMaterial color="#d4c7b0" roughness={0.9} />
       </mesh>
-      {/* North trail to the Café */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -5.0]} receiveShadow>
-        <planeGeometry args={[2.6, 5.2]} />
-        <meshStandardMaterial map={cobbleTex} roughness={0.9} />
+      {/* North boulevard to Café du Chaudron */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.013, -5.0]} receiveShadow>
+        <planeGeometry args={[3.4, 5.8]} />
+        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
       </mesh>
-      {/* East trail to the Catacombs and the Arc */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.35]} position={[9.5, 0.011, 1.5]} receiveShadow>
-        <planeGeometry args={[17, 2.1]} />
-        <meshStandardMaterial map={dirtTex} roughness={0.94} />
+      {/* East Champs-Élysées boulevard to Catacombs & Place de l'Étoile (Arc de Triomphe) */}
+      <mesh rotation={[-Math.PI / 2, 0, -0.31]} position={[10.8, 0.013, 3.4]} receiveShadow>
+        <planeGeometry args={[21, 3.4]} />
+        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
       </mesh>
-      {/* South trail to the Seine bridge */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 11.5]} receiveShadow>
-        <planeGeometry args={[2.4, 14]} />
-        <meshStandardMaterial map={dirtTex} roughness={0.94} />
+      {/* South boulevard to Pont de Lutèce */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.013, 11.2]} receiveShadow>
+        <planeGeometry args={[3.4, 13.5]} />
+        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
       </mesh>
-      {/* NE avenue to the Louvre */}
-      <mesh rotation={[-Math.PI / 2, 0, 0.59]} position={[10, 0.011, -8]} receiveShadow>
-        <planeGeometry args={[14, 2.0]} />
-        <meshStandardMaterial map={cobbleTex} roughness={0.9} />
+      {/* NE boulevard to Cour Napoléon (Louvre Pyramid) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0.67]} position={[10.2, 0.013, -8.2]} receiveShadow>
+        <planeGeometry args={[18, 3.2]} />
+        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
       </mesh>
-      {/* Quai from the bridge to Notre-Dame's parvis */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.49]} position={[3, 0.011, 24.2]} receiveShadow>
-        <planeGeometry args={[7, 2.2]} />
-        <meshStandardMaterial map={cobbleTex} roughness={0.9} />
+      {/* South Quai avenue from Pont de Lutèce to Parvis de Notre-Dame */}
+      <mesh rotation={[-Math.PI / 2, 0, -0.52]} position={[3.2, 0.013, 24.4]} receiveShadow>
+        <planeGeometry args={[9.5, 3.4]} />
+        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
       </mesh>
-      {/* NW trail to the Marché and Alan HQ */}
-      <mesh rotation={[-Math.PI / 2, 0, 0.72]} position={[-8.5, 0.011, -7.2]} receiveShadow>
-        <planeGeometry args={[14, 2.0]} />
-        <meshStandardMaterial map={dirtTex} roughness={0.94} />
+      {/* NW boulevard to Place d'Alan HQ & Marché */}
+      <mesh rotation={[-Math.PI / 2, 0, 0.72]} position={[-8.2, 0.013, -7.2]} receiveShadow>
+        <planeGeometry args={[16, 3.2]} />
+        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
       </mesh>
-      {/* West avenue to the Champ de Mars */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.05]} position={[-11.5, 0.011, 1.8]} receiveShadow>
-        <planeGeometry args={[11, 1.8]} />
-        <meshStandardMaterial map={dirtTex} roughness={0.94} />
+      {/* West Avenue to Champ de Mars & Eiffel Tower */}
+      <mesh rotation={[-Math.PI / 2, 0, -0.08]} position={[-12.5, 0.013, 1.5]} receiveShadow>
+        <planeGeometry args={[16, 3.2]} />
+        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
       </mesh>
+      <ParisianUrbanFabric cobbleTex={cobbleTex} />
 
       {/* Landmarks & Districts */}
       <GrandFountain />
