@@ -464,14 +464,18 @@ function App() {
   const [starterHero, setStarterHero] = useState(null);
   const [error, setError] = useState('');
   const [code] = useState(pairingCode);
+  const [player] = useState(() => saved?.player // randomUUID needs https; LAN phones run on http
+    || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''));
+  const joining = useRef(false);
   const mine = room && heroes[room.sessionId];
 
   const join = async (e) => {
     if (e) e.preventDefault();
+    if (joining.current) return; // StrictMode runs the mount effect twice; one join only
+    joining.current = true;
     setError('');
     try {
       const heroName = name || 'Hero';
-      localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color, focus, sleep }));
       const sr = await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -483,7 +487,7 @@ function App() {
       }
       const { hero } = await sr.json();
       setStarterHero(hero);
-      const r = await new Client(wsUrl).joinOrCreate('town', { name: heroName, color, code });
+      const r = await new Client(wsUrl).joinOrCreate('town', { name: heroName, color, code, player });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
@@ -492,9 +496,12 @@ function App() {
         setHeroes(next);
       });
       setRoom(r);
+      try { localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color, focus, sleep, player })); } catch {}
     } catch (err) {
       setError('Could not reach the town, try again in a moment.');
       console.error(err);
+    } finally {
+      joining.current = false;
     }
   };
   useEffect(() => {

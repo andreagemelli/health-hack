@@ -25,6 +25,7 @@ export class TownRoom extends Room {
   targets = new Map();
   codes = new Map(); // pairing code -> sessionId
   angles = new Map(); // sessionId -> position on the stroll ring
+  players = new Map(); // sessionId -> per-browser player id (kept server-side, never broadcast)
 
   messages = {
     move: (client, msg) => this.targets.set(client.sessionId, { x: clamp(msg?.x), z: clamp(msg?.z) }),
@@ -45,8 +46,13 @@ export class TownRoom extends Room {
   onJoin(client, options = {}) {
     const name = String(options.name || 'Hero').slice(0, 20);
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
-    for (const [id, h] of this.state.heroes.entries()) {
-      if (!h.synthetic && h.name === name) this.state.heroes.delete(id);
+    const player = String(options.player || '').slice(0, 64);
+    if (player) {
+      // A reload replaces only this browser's own stale Hero, never a live session.
+      for (const [id, p] of this.players) {
+        if (p === player && !this.clients.some((c) => c.sessionId === id)) this.forget(id);
+      }
+      this.players.set(client.sessionId, player);
     }
     this.state.heroes.set(client.sessionId, new Hero({
       name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false }));
@@ -63,10 +69,15 @@ export class TownRoom extends Room {
   }
 
   onLeave(client) {
-    this.state.heroes.delete(client.sessionId);
-    this.targets.delete(client.sessionId);
-    this.angles.delete(client.sessionId);
-    for (const [code, id] of this.codes) if (id === client.sessionId) this.codes.delete(code);
+    this.forget(client.sessionId);
+  }
+
+  forget(id) {
+    this.state.heroes.delete(id);
+    this.targets.delete(id);
+    this.angles.delete(id);
+    this.players.delete(id);
+    for (const [code, sid] of this.codes) if (sid === id) this.codes.delete(code);
   }
 
   heroByCode(code) {
