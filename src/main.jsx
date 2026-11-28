@@ -469,7 +469,7 @@ function App() {
             cooldown: h.cooldown, abilityCd: h.abilityCd, alive: h.alive, revive: h.revive, level: h.level, damage: h.damage,
             kills: h.kills, dealt: h.dealt, weaponKind: h.weaponKind || 'sword', combo: h.combo || 0,
             parryCd: h.parryCd || 0, parryActive: h.parryActive || 0,
-            upgrades: h.upgrades, choices: h.choices,
+            earned: h.earned || 0, biomeBuff: h.biomeBuff || '', upgrades: h.upgrades, choices: h.choices,
           };
         });
         const nextEnemies = {};

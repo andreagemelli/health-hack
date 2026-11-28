@@ -308,6 +308,38 @@ test('melee contact damage still emits hurt feedback once it accumulates', () =>
   assert.ok(events.filter((e) => e.t === 'hurt').length >= 2);
 });
 
+test('biome mechanics: Meadow Sunwell heals, Volcano Forge buffs damage, Citadel Warp Portals teleport', () => {
+  // Meadow Sunwell restores HP and grants sunwell buff
+  const meadow = makeRoom({ biome: 'meadow' });
+  const mh = join(meadow, 'm1');
+  mh.hp = 50;
+  mh.x = -6.2;
+  mh.z = 4.5;
+  meadow.tickBiome(1.0);
+  assert.equal(mh.biomeBuff, 'sunwell');
+  assert.ok(mh.hp > 50);
+
+  // Volcano Forge ring grants +35% attack damage
+  const volcano = makeRoom({ biome: 'volcano' });
+  const vh = join(volcano, 'v1');
+  vh.crit = 0;
+  vh.x = 2.5;
+  vh.z = 0;
+  volcano.tickBiome(0.1);
+  assert.equal(vh.biomeBuff, 'forge');
+  const dummy = { kind: 'slime', x: 3, z: 0, hp: 100, maxHp: 100, spawn: 0 };
+  volcano.applyEnemyDamage('d1', dummy, 20, 'v1', 0);
+  assert.equal(dummy.hp, 73); // 20 * 1.35 = 27 damage
+
+  // Citadel Warp Portal teleports hero to opposite portal
+  const citadel = makeRoom({ biome: 'citadel' });
+  const ch = join(citadel, 'c1');
+  ch.x = -8.5;
+  ch.z = 0;
+  citadel.tickBiome(0.1);
+  assert.ok(ch.x > 7, 'hero warped to east portal');
+});
+
 test('a calm mind and a good night shape the spell, spell kills drop Écus, cleared waves pay the party', async () => {
   const { getProfile } = await import('./profile.js');
   const { createStarterHero } = await import('./party.js');

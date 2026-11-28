@@ -213,6 +213,11 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
           <div className="unit-stats">
             <span><Heart size={14} weight="fill" /> {Math.ceil(me?.hp ?? 0)} / {me?.maxHp ?? 0}</span>
             {me?.shield > 0 && <span><Shield size={14} weight="fill" /> {Math.ceil(me.shield)}</span>}
+            {me?.biomeBuff && (
+              <span className="mini-chip linked">
+                {me.biomeBuff === 'sunwell' ? 'Sunwell +HP' : me.biomeBuff === 'sanctuary' ? 'Sanctuary 2× Nova' : me.biomeBuff === 'forge' ? 'Forge +35% ATK' : 'Astral +15% Spd'}
+              </span>
+            )}
             {Object.entries(owned).map(([k, n]) => (
               <span key={k} className="mini-chip" title={UPGRADES[k]?.name}><GearIcon name={UPGRADES[k]?.icon} size={14} />{n > 1 ? ` ×${n}` : ''}</span>
             ))}

@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei';
 import { fxBus } from './fx.js';
 import { Hero } from './Hero.jsx';
 import { KayKitBody } from './KayKitBody.jsx';
+import { BiomeArchitecture, BiomeParticles, BiomePillar } from './DungeonBiomes.jsx';
 import {
   Boulder, CameraRig, Cloud, LanternPost, SkyAndVista, StylizedTree,
   makeCobbleTexture, makeDirtTexture, makeGrassTexture,
@@ -16,34 +17,38 @@ import {
 export const BIOME_THEMES = {
   meadow: {
     name: 'Whispering Meadow',
+    bg: '#1c3b28', cardBg: '#275938',
     sky: '#ffffff', fog: '#cfe6f5', fogNear: 40, fogFar: 130,
     hemi: ['#b8e1ff', '#3a6b35', 1.15], sun: ['#fff6e0', 1.65], fill: ['#93c5fd', 0.45],
     floor: 'grass', floorTint: '#ffffff', outer: 'grass', outerTint: '#ffffff', wall: '#d6cbb5', roof: '#2c4a7c',
-    torch: '#fde047', decor: 'meadow',
+    torch: '#4ade80', decor: 'meadow',
     pillars: [{ x: -4.5, z: 0, r: 1.1 }, { x: 4.5, z: 0, r: 1.1 }, { x: 0, z: -5.5, r: 1.1 }],
   },
   crypt: {
     name: 'Shadow Crypt',
+    bg: '#1e1b4b', cardBg: '#2e2968',
     sky: '#4a5080', fog: '#2a2f4a', fogNear: 26, fogFar: 95,
     hemi: ['#a5b4fc', '#1e1b4b', 0.8], sun: ['#c7d2fe', 0.95], fill: ['#818cf8', 0.45],
     floor: 'cobble', floorTint: '#9aa2c4', outer: 'dirt', outerTint: '#5d6380', wall: '#8890b0', roof: '#3b3f6b',
-    torch: '#fb923c', decor: 'crypt',
+    torch: '#818cf8', decor: 'crypt',
     pillars: [{ x: -5, z: -5, r: 1.15 }, { x: 5, z: -5, r: 1.15 }, { x: -5, z: 5, r: 1.15 }, { x: 5, z: 5, r: 1.15 }],
   },
   volcano: {
     name: 'Ember Caldera',
+    bg: '#45120b', cardBg: '#7a2214',
     sky: '#e0785a', fog: '#4a1d14', fogNear: 26, fogFar: 95,
     hemi: ['#fdba74', '#7f1d1d', 0.85], sun: ['#ffb37a', 1.25], fill: ['#ef4444', 0.45],
-    floor: 'dirt', floorTint: '#b06548', outer: 'dirt', outerTint: '#5e2c22', wall: '#7a6660', roof: '#7f1d1d',
-    torch: '#ef4444', decor: 'volcano',
+    floor: 'dirt', floorTint: '#8b4d38', outer: 'dirt', outerTint: '#5e2c22', wall: '#7a6660', roof: '#7f1d1d',
+    torch: '#fb923c', decor: 'volcano',
     pillars: [{ x: 0, z: 0, r: 1.6 }, { x: -6, z: -4, r: 1.1 }, { x: 6, z: 4, r: 1.1 }],
   },
   citadel: {
     name: 'Astral Citadel',
-    sky: '#8b6fd6', fog: '#2a1a55', fogNear: 26, fogFar: 95,
-    hemi: ['#e9d5ff', '#2e1065', 0.85], sun: ['#f0e6ff', 1.15], fill: ['#c084fc', 0.5],
-    floor: 'cobble', floorTint: '#bfaff0', outer: 'cobble', outerTint: '#54428a', wall: '#a596d6', roof: '#4c1d95',
-    torch: '#e879f9', decor: 'citadel',
+    bg: '#1c1042', cardBg: '#341c78',
+    sky: '#5d42a8', fog: '#1b1140', fogNear: 28, fogFar: 105,
+    hemi: ['#e9d5ff', '#2e1065', 0.95], sun: ['#f0e6ff', 1.2], fill: ['#38bdf8', 0.55],
+    floor: 'cobble', floorTint: '#6c56b8', outer: 'cobble', outerTint: '#1f1448', wall: '#a596d6', roof: '#4c1d95',
+    torch: '#38bdf8', decor: 'citadel',
     pillars: [
       { x: -5.5, z: -5.5, r: 1.1 }, { x: 5.5, z: -5.5, r: 1.1 },
       { x: -5.5, z: 5.5, r: 1.1 }, { x: 5.5, z: 5.5, r: 1.1 },
@@ -683,10 +688,12 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack
       <SkyAndVista tint={theme.sky} />
 
       <ShakeGroup myId={myId}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
-          <circleGeometry args={[120, 64]} />
-          <meshStandardMaterial map={outerTex} color={theme.outerTint} roughness={0.95} />
-        </mesh>
+        {state.biome !== 'volcano' && (
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
+            <circleGeometry args={[120, 64]} />
+            <meshStandardMaterial map={outerTex} color={theme.outerTint} roughness={0.95} />
+          </mesh>
+        )}
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, 0.005, 0]}
@@ -715,8 +722,9 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack
           <AimReticle aimRef={aimRef} myPosRef={myPosRef} color={me.color || '#ffd166'} />
         )}
 
-        <ArenaWalls theme={theme} cobble={wallTex} />
-        {theme.pillars.map((p, i) => <TorchPillar key={i} x={p.x} z={p.z} r={p.r} idx={i} theme={theme} />)}
+        <BiomeArchitecture biome={state.biome} theme={theme} cobble={wallTex} />
+        {theme.pillars.map((p, i) => <BiomePillar key={i} biome={state.biome} x={p.x} z={p.z} r={p.r} idx={i} theme={theme} />)}
+        <BiomeParticles biome={state.biome} />
         <Decor theme={theme} />
 
         {Object.entries(state.heroes).map(([id, h]) => (
@@ -898,6 +906,50 @@ const SlamTelegraph = memo(function SlamTelegraph({ fx, onDone }) {
   );
 });
 
+const HazardPillarFx = memo(function HazardPillarFx({ fx, onDone }) {
+  const ref = useRef();
+  const t = useRef(0);
+  const dur = 0.55;
+  useFrame((_, dt) => {
+    t.current += dt;
+    const k = Math.min(1, t.current / dur);
+    if (ref.current) {
+      const h = fx.kind === 'spikes' ? Math.sin(k * Math.PI) * 1.4 : (1 - k * 0.4);
+      ref.current.scale.set(1 + k * 0.35, Math.max(0.05, h), 1 + k * 0.35);
+      ref.current.children.forEach((m) => {
+        if (m.material) m.material.opacity = Math.max(0, 0.9 * (1 - k));
+      });
+    }
+    if (k >= 1) onDone(fx.id);
+  });
+  if (fx.kind === 'spikes') {
+    return (
+      <group ref={ref} position={[fx.x, 0, fx.z]}>
+        {[[-0.6, -0.5], [0.6, -0.5], [0, 0], [-0.5, 0.6], [0.5, 0.6]].map(([ox, oz], i) => (
+          <mesh key={i} position={[ox, 0.75, oz]}>
+            <coneGeometry args={[0.2, 1.5, 5]} />
+            <meshBasicMaterial color="#e2e8f0" transparent opacity={0.95} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+  const color = fx.kind === 'starfall' ? '#38bdf8' : '#fb923c';
+  const height = fx.kind === 'starfall' ? 14 : 6.5;
+  return (
+    <group ref={ref} position={[fx.x, 0, fx.z]}>
+      <mesh position={[0, height / 2, 0]}>
+        <cylinderGeometry args={[fx.r * 0.38, fx.r * 0.65, height, 16, 1, true]} />
+        <meshBasicMaterial color={color} transparent opacity={0.82} side={2} />
+      </mesh>
+      <mesh position={[0, height / 2, 0]}>
+        <cylinderGeometry args={[fx.r * 0.16, fx.r * 0.28, height, 12]} />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.9} />
+      </mesh>
+    </group>
+  );
+});
+
 function EffectsLayer({ myId }) {
   const [items, setItems] = useState([]);
   useEffect(() => fxBus.on((events) => {
@@ -927,6 +979,13 @@ function EffectsLayer({ myId }) {
         add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.2, color: '#ffd166' });
         add.push({ id: ++fxSeq, type: 'num', x: e.x, z: e.z, jx: 0, y0: 2.35, text: 'PARRY!', crit: 1 });
       } else if (e.t === 'telegraph') add.push({ id, type: 'telegraph', x: e.x, z: e.z, r: e.r || 3.3 });
+      else if (e.t === 'spikes' || e.t === 'geyser' || e.t === 'starfall') {
+        add.push({ id, type: 'hazard', kind: e.t, x: e.x, z: e.z, r: e.r || 2.2 });
+        add.push({ id: ++fxSeq, type: 'ring', x: e.x, z: e.z, radius: (e.r || 2.2) * 1.25, color: e.t === 'starfall' ? '#38bdf8' : e.t === 'geyser' ? '#fb923c' : '#f87171' });
+      } else if (e.t === 'warp') {
+        add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.2, color: '#e879f9' });
+        add.push({ id: ++fxSeq, type: 'ring', x: e.toX, z: e.toZ, radius: 2.6, color: '#38bdf8' });
+      }
       else if (e.t === 'revive') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.5, color: '#4ade80' });
       else if (e.t === 'down') add.push({ id, type: 'burst', x: e.x, z: e.z, n: 12, speed: 2.5, size: 0.12, life: 0.8, color: '#94a3b8' });
     }
@@ -938,6 +997,7 @@ function EffectsLayer({ myId }) {
     if (fx.type === 'burst') return <Burst key={fx.id} fx={fx} onDone={done} />;
     if (fx.type === 'slash') return <SlashArc key={fx.id} fx={fx} onDone={done} />;
     if (fx.type === 'cast') return <CastFlash key={fx.id} fx={fx} onDone={done} />;
+    if (fx.type === 'hazard') return <HazardPillarFx key={fx.id} fx={fx} onDone={done} />;
     if (fx.type === 'telegraph') return <SlamTelegraph key={fx.id} fx={fx} onDone={done} />;
     return <Shockwave key={fx.id} fx={fx} onDone={done} />;
   });

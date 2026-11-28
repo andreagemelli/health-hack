@@ -72,10 +72,10 @@ export function StatsModal({ open, onClose, profile, heroes }) {
 }
 
 const BIOME_LIST = [
-  { id: 'meadow', level: 1, tag: 'Easy', desc: 'Sunlit clearing with bouncy Slimes and wooden cover.' },
-  { id: 'crypt', level: 3, tag: 'Normal', desc: 'Torch-lit stone crypt with Slimes, Goblins & a Warlord every 3rd wave.' },
-  { id: 'volcano', level: 6, tag: 'Hard', desc: 'Ember Caldera: faster enemies around a central lava crag.' },
-  { id: 'citadel', level: 10, tag: 'Epic', desc: 'Astral Citadel: a Warlord every other wave.' },
+  { id: 'meadow', level: 1, tag: 'Easy', mechanic: 'Healing Sunwells', desc: 'Sunlit enchanted glade with mossy runestones and emerald Sunwells that restore HP.' },
+  { id: 'crypt', level: 3, tag: 'Normal', mechanic: 'Spike Traps & 2× Nova', desc: 'Gothic catacomb with a central Sanctuary (2× Nova charge) and iron spike grates that hurt foes too.' },
+  { id: 'volcano', level: 6, tag: 'Hard', mechanic: 'Lava Geysers & +35% Forge', desc: 'Obsidian forge over molten lava. Fight near the central crag for +35% ATK while dodging geysers.' },
+  { id: 'citadel', level: 10, tag: 'Epic', mechanic: 'Warp Portals & Starfall', desc: 'Floating starlight observatory with low-gravity haste, linked Warp Portals, and orbital Starfall beams.' },
 ];
 
 export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
@@ -106,7 +106,7 @@ export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
                 key={b.id}
                 type="button"
                 className="biome"
-                style={{ '--bg': theme.floor, '--glow': theme.torch, '--wall': theme.bg }}
+                style={{ '--bg': theme.cardBg || theme.bg, '--glow': theme.torch, '--wall': theme.bg }}
                 onClick={() => onJoin(b.id, partyCode.trim())}
               >
                 <span className="biome-top">
@@ -115,6 +115,7 @@ export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
                 </span>
                 <span className="biome-desc">{b.desc}</span>
                 <span className="biome-foot">
+                  <span>{b.mechanic}</span>
                   {best > 0 ? <span><Trophy size={13} weight="fill" /> Best: wave {best}</span> : <span>Not cleared yet</span>}
                   {stretch && <span className="biome-warn">A stretch at Lv {level}: bring friends</span>}
                 </span>
