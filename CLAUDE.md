@@ -14,11 +14,17 @@
 In git:
 - `docs/track.md`: the challenge, the 5 Play topics, jury criteria, side challenges, deadlines. Read it first.
 - `docs/design-sync.md`: what must match between the world and the Companion.
-- `docs/adr/`: decisions (0001: why the Play track).
-- `scripts/check.sh`: harness entry point (data and key guards today; lint and tests once the stack exists).
+- `README.md`: what the app is, how to run, test and deploy it, env vars, controls, repo map.
+- `docs/adr/`: decisions. 0001 the Play track, 0002 3D web world + native Companion, 0003 only real life grows a Hero, 0004 Lutèce (fantasy Paris), Écus and townsfolk.
+- `docs/graphics.md`: how a Hero's look flows to the world and the phone, what we tried, open doubts.
+- `GLOSSARY.md`: the domain language (Hero, Attribute, Check-in, Quest, Long Rest, Dungeon, Party, Companion…). Use these terms.
+- `scripts/check.sh`: harness entry point (data and key guards, then all unit tests). `scripts/e2e-link.mjs` checks phone → world; `scripts/seed-wearables.mjs` pushes the wearable dataset to a running server.
+- Code: `server/` (one Node process: Express API, Colyseus rooms, game rules, care filter, tests), `src/` (3D world, React Three Fiber), `companion/` (Expo app, own README), `site/` (landing site, own README and Qovery service), `public/heroes/` (KayKit CC0 models).
+- Run: `AUTH_SECRET=dev-local-only npm run dev` (port 8080). Full instructions in `README.md`.
 - `fixtures/`: synthetic fixtures we generate ourselves, never rows from the Thryve dataset.
 
 Local only (gitignored, never push or copy into tracked paths):
 - `context/`: index in `context/SOURCES.md`. Organizer PDFs; the Thryve dataset in `context/data/thryve/` (layout and data types in `context/docs/thryve.md`); notes in `context/docs/` (Claude gateway, Qovery, what Alan says about AI and member trust); `context/apps/tracky` as a pixel-avatar reference.
 - `playground/`: throwaway brainstorm prototypes.
 - `graphify-out/`: knowledge graph, if built (`graphify query "..."`). Read its report before grepping raw files.
+- `.claude/skills/`: three.js / React Three Fiber skills (`cloudai-x/threejs-skills`) installed for this checkout; use them for 3D work.
