@@ -299,14 +299,30 @@ function App() {
   const [heroes, setHeroes] = useState({});
   const [name, setName] = useState('');
   const [color, setColor] = useState(COLORS[0]);
+  const [focus, setFocus] = useState('cardio');
+  const [sleep, setSleep] = useState('steady');
+  const [starterHero, setStarterHero] = useState(null);
   const [error, setError] = useState('');
   const [code] = useState(pairingCode);
   const mine = room && heroes[room.sessionId];
 
   const join = async (e) => {
     e.preventDefault();
+    setError('');
     try {
-      const r = await new Client(wsUrl).joinOrCreate('town', { name: name || 'Hero', color, code });
+      const heroName = name || 'Hero';
+      const sr = await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ focus, sleep }),
+      });
+      if (!sr.ok) {
+        setError('Could not create starter hero, try again.');
+        return;
+      }
+      const { hero } = await sr.json();
+      setStarterHero(hero);
+      const r = await new Client(wsUrl).joinOrCreate('town', { name: heroName, color, code });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
@@ -337,12 +353,27 @@ function App() {
               <button type="button" key={c} className={c === color ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={`colour ${c}`} />
             ))}
           </div>
+          <div className="row" style={{ fontSize: '0.85rem' }}>
+            <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Starter focus" style={{ flex: 1, padding: '8px', borderRadius: '10px', border: '2px solid var(--soft)' }}>
+              <option value="cardio">Focus: Cardio (Ranger)</option>
+              <option value="strength">Focus: Gym (Guardian)</option>
+              <option value="mind">Focus: Mind (Sage)</option>
+              <option value="social">Focus: Social (Bard)</option>
+            </select>
+            <select value={sleep} onChange={(e) => setSleep(e.target.value)} aria-label="Sleep habit" style={{ flex: 1, padding: '8px', borderRadius: '10px', border: '2px solid var(--soft)' }}>
+              <option value="steady">Sleep: Steady</option>
+              <option value="short">Sleep: Short</option>
+            </select>
+          </div>
           <button type="submit">Enter the town</button>
           {error && <p className="error">{error}</p>}
         </form>
       ) : (
         <>
-          <div className="hud">Tap the ground to walk · {Object.keys(heroes).length} heroes in town</div>
+          <div className="hud">
+            Tap the ground to walk · {Object.keys(heroes).length} heroes in town
+            {starterHero ? ` · ${starterHero.heroClass} (${starterHero.ability})` : ''}
+          </div>
           <div className="panel sheet">
             <div><strong>{mine?.name}</strong> <span className={`pill${mine?.linked ? ' on' : ''}`}>Companion code <b>{code}</b>{mine?.linked ? ' · linked' : ''}</span></div>
             <div className="row stats">
