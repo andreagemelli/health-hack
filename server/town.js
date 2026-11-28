@@ -15,7 +15,7 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string() });
 const TownState = schema({ heroes: t.map(Hero) });
 
-export const SAGE = { x: 7, z: 1 }; // the meditation circle in town
+export const SAGE = { x: -6, z: 2 }; // the meditation circle in town
 const SIZE = 18; // the town is a square from -SIZE to SIZE
 const SPEED = 4; // units per second
 const clamp = (v) => Math.max(-SIZE, Math.min(SIZE, Number(v) || 0));
