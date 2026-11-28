@@ -12,7 +12,7 @@ The phone app that carries your real-life data to your Hero (see `GLOSSARY.md`, 
 3. Scan the QR code with the iPhone camera, and allow Motion & Fitness access.
 4. Open the game in a browser, join, and type the **Companion code** from the HUD into the app.
 
-The server address defaults to the production URL and can be edited on the link screen. Use a PR preview URL to test a branch.
+The server address defaults to the production URL. Change it under "Server address" on the link screen, for example to test a PR preview. The app remembers the code and relinks automatically when you reopen it.
 
 ## Not yet
 - Sleep and resting heart rate (HealthKit) need a native build with Xcode. Until then, Health Auto Export can post them to `/api/ingest`.
