@@ -41,6 +41,10 @@ function useGains(hero) {
 function Hero({ hero, me }) {
   const ref = useRef();
   const body = useRef();
+  const leftLeg = useRef();
+  const rightLeg = useRef();
+  const leftArm = useRef();
+  const rightArm = useRef();
   const { gains, hop } = useGains(hero);
   useFrame(({ clock }, dt) => {
     if (!ref.current) return;
@@ -50,11 +54,16 @@ function Hero({ hero, me }) {
     ref.current.position.z += dz * 0.2;
     hop.current = Math.max(0, hop.current - dt * 2);
     const moving = Math.hypot(dx, dz) > 0.02;
+    const t = clock.getElapsedTime();
     if (body.current) {
-      const t = clock.getElapsedTime();
-      const walkOrIdle = moving ? Math.abs(Math.sin(t * 10)) * 0.12 : Math.sin(t * 2.5) * 0.03;
+      const walkOrIdle = moving ? Math.abs(Math.sin(t * 10)) * 0.1 : Math.sin(t * 2.5) * 0.03;
       body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + walkOrIdle;
     }
+    const swing = moving ? Math.sin(t * 10) * 0.55 : 0;
+    if (leftLeg.current) leftLeg.current.rotation.x = swing;
+    if (rightLeg.current) rightLeg.current.rotation.x = -swing;
+    if (leftArm.current) leftArm.current.rotation.x = -swing * 0.7;
+    if (rightArm.current) rightArm.current.rotation.x = swing * 0.7;
     if (moving) {
       ref.current.rotation.y = Math.atan2(dx, dz);
     }
@@ -68,32 +77,92 @@ function Hero({ hero, me }) {
         </mesh>
       )}
       <group ref={body}>
-        <mesh position={[0, 0.6, 0]} castShadow>
-          <capsuleGeometry args={[0.35, 0.5, 4, 12]} />
-          <meshToonMaterial color={hero.color} />
+        {/* Boots / Legs */}
+        <group ref={leftLeg} position={[-0.14, 0.28, 0]}>
+          <mesh position={[0, -0.14, 0.03]} castShadow>
+            <boxGeometry args={[0.16, 0.26, 0.22]} />
+            <meshStandardMaterial color="#4a3728" roughness={0.8} />
+          </mesh>
+        </group>
+        <group ref={rightLeg} position={[0.14, 0.28, 0]}>
+          <mesh position={[0, -0.14, 0.03]} castShadow>
+            <boxGeometry args={[0.16, 0.26, 0.22]} />
+            <meshStandardMaterial color="#4a3728" roughness={0.8} />
+          </mesh>
+        </group>
+
+        {/* Tunic / Torso */}
+        <mesh position={[0, 0.62, 0]} castShadow>
+          <cylinderGeometry args={[0.26, 0.34, 0.62, 12]} />
+          <meshStandardMaterial color={hero.color} roughness={0.65} />
         </mesh>
-        {/* Backpack / cape accent */}
-        <mesh position={[0, 0.65, -0.32]} castShadow>
-          <boxGeometry args={[0.36, 0.42, 0.18]} />
-          <meshToonMaterial color="#8d6e63" />
+        {/* Belt + Buckle */}
+        <mesh position={[0, 0.46, 0]} castShadow>
+          <cylinderGeometry args={[0.32, 0.33, 0.1, 12]} />
+          <meshStandardMaterial color="#5c4033" roughness={0.7} />
         </mesh>
-        <mesh position={[0, 1.35, 0]} castShadow>
-          <sphereGeometry args={[0.28, 16, 16]} />
-          <meshToonMaterial color="#ffe0c7" />
+        <mesh position={[0, 0.46, 0.32]}>
+          <boxGeometry args={[0.12, 0.1, 0.04]} />
+          <meshStandardMaterial color="#ffd166" metalness={0.4} roughness={0.3} />
+        </mesh>
+
+        {/* Cape */}
+        <mesh position={[0, 0.6, -0.28]} rotation={[0.18, 0, 0]} castShadow>
+          <boxGeometry args={[0.46, 0.58, 0.06]} />
+          <meshStandardMaterial color="#3b4d6b" roughness={0.8} />
+        </mesh>
+
+        {/* Left Arm + Shield */}
+        <group ref={leftArm} position={[-0.36, 0.78, 0]}>
+          <mesh position={[0, -0.16, 0]} castShadow>
+            <capsuleGeometry args={[0.08, 0.22, 4, 8]} />
+            <meshStandardMaterial color={hero.color} roughness={0.65} />
+          </mesh>
+          <mesh position={[-0.08, -0.22, 0.12]} rotation={[0, -0.3, 0]} castShadow>
+            <cylinderGeometry args={[0.2, 0.2, 0.06, 12]} rotation={[Math.PI / 2, 0, 0]} />
+            <meshStandardMaterial color="#b0b8c4" metalness={0.35} roughness={0.4} />
+          </mesh>
+        </group>
+
+        {/* Right Arm + Sword */}
+        <group ref={rightArm} position={[0.36, 0.78, 0]}>
+          <mesh position={[0, -0.16, 0]} castShadow>
+            <capsuleGeometry args={[0.08, 0.22, 4, 8]} />
+            <meshStandardMaterial color={hero.color} roughness={0.65} />
+          </mesh>
+          <mesh position={[0.02, -0.28, 0.22]} rotation={[Math.PI / 3, 0, 0]} castShadow>
+            <boxGeometry args={[0.05, 0.48, 0.05]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.5} roughness={0.25} />
+          </mesh>
+        </group>
+
+        {/* Head */}
+        <mesh position={[0, 1.18, 0]} castShadow>
+          <sphereGeometry args={[0.27, 16, 16]} />
+          <meshStandardMaterial color="#ffe0c7" roughness={0.6} />
+        </mesh>
+        {/* Hair / Hood */}
+        <mesh position={[0, 1.28, -0.03]} castShadow>
+          <sphereGeometry args={[0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
+          <meshStandardMaterial color="#5c4033" roughness={0.75} />
         </mesh>
         {/* Eyes */}
-        <mesh position={[-0.09, 1.38, 0.24]}>
-          <sphereGeometry args={[0.04, 8, 8]} />
-          <meshBasicMaterial color="#23324a" />
-        </mesh>
-        <mesh position={[0.09, 1.38, 0.24]}>
-          <sphereGeometry args={[0.04, 8, 8]} />
-          <meshBasicMaterial color="#23324a" />
-        </mesh>
+        {[-0.09, 0.09].map((ex) => (
+          <group key={ex} position={[ex, 1.2, 0.23]}>
+            <mesh>
+              <sphereGeometry args={[0.045, 8, 8]} />
+              <meshBasicMaterial color="#ffffff" />
+            </mesh>
+            <mesh position={[0, 0, 0.025]}>
+              <sphereGeometry args={[0.026, 8, 8]} />
+              <meshBasicMaterial color="#23324a" />
+            </mesh>
+          </group>
+        ))}
       </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <circleGeometry args={[0.45, 24]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.14} />
+        <meshBasicMaterial color="#000" transparent opacity={0.16} />
       </mesh>
       <Html position={[0, 2.05, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
         {hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
