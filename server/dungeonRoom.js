@@ -148,6 +148,7 @@ export class DungeonRoom extends Room {
       this.inputs.set(client.sessionId, { dx, dz });
     },
     ability: (client) => this.castAbility(client.sessionId),
+    dash: (client) => this.castDash(client.sessionId),
     upgrade: (client, msg) => this.applyUpgrade(client.sessionId, String(msg?.kind || '')),
     restart: () => {
       if (this.state.status === 'gameover') this.resetRun();
@@ -285,6 +286,24 @@ export class DungeonRoom extends Room {
       return false;
     }
     hero.upgrades -= 1;
+    return true;
+  }
+
+  castDash(sessionId) {
+    const hero = this.state.heroes.get(sessionId);
+    if (!hero || !hero.alive || this.state.status !== 'active') return false;
+    const now = Date.now();
+    const last = this.dashTimes?.get(sessionId) ?? 0;
+    if (now - last < 2000) return false;
+    if (!this.dashTimes) this.dashTimes = new Map();
+    this.dashTimes.set(sessionId, now);
+    const inp = this.inputs.get(sessionId) || { dx: 0, dz: 0 };
+    const mag = Math.hypot(inp.dx, inp.dz);
+    const dx = mag > 0.05 ? inp.dx / mag : 0;
+    const dz = mag > 0.05 ? inp.dz / mag : -1;
+    const pos = resolveArenaPos(hero.x + dx * 3.2, hero.z + dz * 3.2, this.biomeCfg.pillars);
+    hero.x = pos.x;
+    hero.z = pos.z;
     return true;
   }
 
