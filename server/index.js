@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom, codeByUser } from './town.js';
+import { setupProfiles, loadProfiles, makeFlusher, FLUSH_MS } from './persist.js';
 import { DungeonRoom, activeDungeons } from './dungeonRoom.js';
 import { careSafe } from './care.js';
 import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
@@ -59,6 +60,16 @@ const authStore = createAuthStore({
 if (db) {
   const { rows } = await db.query('select username, password_hash, color, focus, sleep, model from users');
   authStore.load(rows);
+}
+
+// Hero progress (Level, XP, Attributes, gear, Écus, look) survives redeploys: loaded now, saved every few seconds.
+const flushProfiles = db ? makeFlusher(db, { profiles, codeByUser }) : null;
+if (db) {
+  await setupProfiles(db);
+  const n = await loadProfiles(db, { profiles, codeByUser });
+  flushProfiles.markSaved();
+  console.log(`db: ${n} Heroes restored`);
+  setInterval(() => flushProfiles().catch((e) => console.error('db: flush failed', e.message)), FLUSH_MS).unref();
 }
 
 app.post('/api/auth/register', (req, res) => {
@@ -559,5 +570,7 @@ gameServer.define('town', TownRoom).on('create', (room) => {
 });
 DungeonRoom.prototype.onEarn = (code) => town?.refresh(code); // Écus from the Catacombs show in town at once
 gameServer.define('dungeon', DungeonRoom).filterBy(['biome', 'partyCode']);
+// Qovery stops the old container with SIGTERM on redeploy: save the last few seconds of progress first.
+if (flushProfiles) gameServer.onShutdown(() => flushProfiles());
 await gameServer.listen(PORT);
 console.log(`listening on :${PORT}`);
