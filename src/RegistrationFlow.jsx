@@ -194,7 +194,7 @@ function HeroPreviewStage({ hero, onRandomize, showRandomize }) {
         camera={{ position: [0, 0.9, 6.3], fov: 31 }}
         gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
       >
-        <hemisphereLight args={['#f5f3ff', '#1e293b', 1.15]} />
+        <hemisphereLight args={['#ffffff', '#f6dfcd', 1.25]} />
         <directionalLight position={[3.5, 5.5, 4.5]} intensity={1.9} color="#fff7e6" castShadow shadow-mapSize={[512, 512]} />
         <directionalLight position={[-4, 2.5, -3]} intensity={0.9} color="#93c5fd" />
         <directionalLight position={[0, 2.5, -5]} intensity={0.75} color={accent} />
@@ -203,11 +203,11 @@ function HeroPreviewStage({ hero, onRandomize, showRandomize }) {
           {/* Carved stone & brass pedestal */}
           <mesh position={[0, -0.1, 0]} receiveShadow>
             <cylinderGeometry args={[0.88, 0.98, 0.18, 40]} />
-            <meshStandardMaterial color="#1b243c" metalness={0.35} roughness={0.45} />
+            <meshStandardMaterial color="#ebe6f5" metalness={0.1} roughness={0.6} />
           </mesh>
           <mesh position={[0, -0.005, 0]} receiveShadow>
             <cylinderGeometry args={[0.8, 0.84, 0.03, 40]} />
-            <meshStandardMaterial color="#253152" metalness={0.25} roughness={0.55} />
+            <meshStandardMaterial color="#ffffff" metalness={0.05} roughness={0.7} />
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
             <ringGeometry args={[0.7, 0.78, 48]} />
@@ -215,7 +215,7 @@ function HeroPreviewStage({ hero, onRandomize, showRandomize }) {
           </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
             <circleGeometry args={[0.5, 32]} />
-            <meshBasicMaterial color="#090d1a" transparent opacity={0.35} />
+            <meshBasicMaterial color="#1d1b3a" transparent opacity={0.12} />
           </mesh>
 
           <Suspense fallback={null}>
@@ -338,7 +338,7 @@ export function RegistrationFlow({
             <div className="forge-brand">
               <span className="forge-mark"><Icon name="crest" size={18} /></span>
               <div>
-                <h1>🗼 Lutèce</h1>
+                <h1>Lutèce</h1>
                 <p>Real-life habits forge your Hero.</p>
               </div>
             </div>

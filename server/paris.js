@@ -33,7 +33,7 @@ const loop = (cx, cz, rx, rz, n, doing) =>
 // acts: activities logged with them (withOthers when other Heroes stand close). gathering / shop / quest: their service.
 export const NPCS = {
   gus: {
-    name: 'Gus', title: 'Owner of the Café du Chaudron', icon: '☕', model: 'barbarian', color: '#b45309',
+    name: 'Gus', title: 'Owner of the Café du Chaudron', icon: 'Coffee', model: 'barbarian', color: '#b45309',
     loadout: { weapon: '', shield: '', head: '', cape: '' }, speed: 2,
     routine: [
       { x: 2.6, z: -5, doing: 'Pouring fresh water', wait: 12 },
@@ -44,7 +44,7 @@ export const NPCS = {
     lines: ['Bienvenue! A glass of fresh water is on the house, and it fills your Mana.', 'Cooking with friends tonight? The soup always tastes better shared.'],
   },
   anselme: {
-    name: 'Père Anselme', title: 'Priest of Notre-Dame', icon: '🕯️', model: 'mage', color: '#5b52d6',
+    name: 'Père Anselme', title: 'Priest of Notre-Dame', icon: 'FlowerLotus', model: 'mage', color: '#5b52d6',
     loadout: { weapon: 'sage_staff', shield: '', head: '', cape: 'royal' }, speed: 1.6,
     routine: [
       { x: 6, z: 25.8, doing: 'Leading the breath circle', wait: 16, sit: true },
@@ -56,7 +56,7 @@ export const NPCS = {
     lines: ['Sit with us a minute. Breathe in for four, out for six; the bells will wait.', 'A calm mind casts the brightest spells below the city.'],
   },
   margaux: {
-    name: 'Coach Margaux', title: 'Captain of the Seine Run Club', icon: '👟', model: 'rogue', color: '#e06666',
+    name: 'Coach Margaux', title: 'Captain of the Seine Run Club', icon: 'Sneaker', model: 'rogue', color: '#e06666',
     loadout: { weapon: '', shield: '', head: '', cape: 'azure' }, speed: 4.2,
     routine: [...loop(-24, 2, 6, 3.6, 10, 'Jogging the Champ de Mars loop'), { x: -24, z: 6.8, doing: 'Stretching with the club', wait: 10 }],
     gathering: 'runclub',
@@ -64,7 +64,7 @@ export const NPCS = {
     lines: ['Join the loop! Walk, jog, whatever feels good today. We go together.', 'Rest day? Then come stretch with us, that counts too.'],
   },
   bastien: {
-    name: 'Maître Bastien', title: 'Strength master of the Arc', icon: '🏋️', model: 'knight', color: '#94a3b8',
+    name: 'Maître Bastien', title: 'Strength master of the Arc', icon: 'Barbell', model: 'knight', color: '#94a3b8',
     loadout: { weapon: 'iron_sword', shield: 'iron_shield', head: '', cape: 'traveler' }, speed: 2,
     routine: [
       { x: 17.5, z: 8.8, doing: 'Drilling squats by the dummies', wait: 10 },
@@ -76,7 +76,7 @@ export const NPCS = {
     lines: ['Ten slow squats with a friend beat fifty sloppy ones alone.', 'Strength is built rep by rep, day by day. Train with us today?'],
   },
   colette: {
-    name: 'Madame Colette', title: 'Keeper of the Louvre Boutique', icon: '🛍️', model: 'rogue_hooded', color: '#ec4899',
+    name: 'Madame Colette', title: 'Keeper of the Louvre Boutique', icon: 'Storefront', model: 'rogue_hooded', color: '#ec4899',
     loadout: { weapon: '', shield: '', head: 'beret_rouge', cape: 'tricolore' }, speed: 1.8,
     routine: [
       { x: 17, z: -12, doing: 'Minding the Boutique', wait: 14 },
@@ -87,7 +87,7 @@ export const NPCS = {
     lines: ['A beret, mon ami? Écus from the Catacombs spend nicely here.', 'Friends get better prices. Charisma is the best coupon in Paris.'],
   },
   mo: {
-    name: 'Mo', title: 'Guide at Alan HQ', icon: '💜', model: 'knight', color: '#4c44e0',
+    name: 'Mo', title: 'Guide at Alan HQ', icon: 'Heart', model: 'knight', color: '#4c44e0',
     loadout: { weapon: '', shield: '', head: 'laurel', cape: 'azure' }, speed: 2,
     routine: [
       { x: -13.2, z: -11.8, doing: "Pinning today's Quests", wait: 12 },

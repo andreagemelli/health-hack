@@ -226,6 +226,18 @@ app.post('/api/ingest', (req, res) => {
   res.json({ ok: true, live, day: next, grown });
 });
 
+// "Create my Hero" on the phone makes a real game account, so the same name and password log in on the web.
+app.post('/api/companion/register', (req, res) => {
+  const { username, password, color } = req.body || {};
+  const r = authStore.register(username, password, { color });
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  const code = issueCode(undefined, { isBound: (c) => !!town?.heroByCode(c) });
+  if (!code) return res.status(503).json({ error: 'Too many new Heroes right now, try again in a minute.' });
+  codeByUser.set(r.user.username.toLowerCase(), code);
+  getProfile(code, { hero: createStarterHero(), name: r.user.username, color: r.user.color });
+  res.json({ code, name: r.user.username });
+});
+
 // The phone signs in with the same account as the game and gets its Hero's code (the Hero must have entered town once).
 app.post('/api/companion/signin', (req, res) => {
   const { username, password } = req.body || {};

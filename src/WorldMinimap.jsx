@@ -2,16 +2,16 @@ import { useEffect, useState } from 'react';
 import { TOWN_RADIUS } from '../server/collision.js';
 
 export const WORLD_POIS = [
-  { id: 'plaza', name: 'Place de la Fontaine', x: 0, z: 0, icon: '⛲', color: '#38bdf8' },
-  { id: 'cafe', name: 'Café du Chaudron (Gus)', x: 0, z: -7, icon: '☕', color: '#f59e0b' },
-  { id: 'dungeon', name: 'Les Catacombes', x: 7.5, z: -3.5, icon: '💀', color: '#a855f7' },
-  { id: 'notredame', name: 'Notre-Dame · breath circle', x: 6, z: 31, icon: '🕯️', color: '#818cf8' },
-  { id: 'eiffel', name: 'Eiffel Tower · Run Club', x: -28, z: 2, icon: '🗼', color: '#f97316' },
-  { id: 'arc', name: 'Arc de Triomphe · strength', x: 22, z: 7, icon: '🏋️', color: '#fb923c' },
-  { id: 'louvre', name: 'Louvre Boutique', x: 20, z: -16, icon: '🛍️', color: '#f472b6' },
-  { id: 'alan', name: 'Alan HQ · Quests', x: -16, z: -15, icon: '💜', color: '#7c74ff' },
-  { id: 'bridge', name: 'Pont sur la Seine', x: 0, z: 18, icon: '🌉', color: '#2dd4bf' },
-  { id: 'ruins', name: 'Ruines de Lutèce', x: 24, z: 24, icon: '🏛️', color: '#22d3ee' },
+  { id: 'plaza', name: 'Place de la Fontaine', x: 0, z: 0, color: '#38bdf8' },
+  { id: 'cafe', name: 'Café du Chaudron (Gus)', x: 0, z: -7, color: '#f59e0b' },
+  { id: 'dungeon', name: 'Les Catacombes', x: 7.5, z: -3.5, color: '#a855f7' },
+  { id: 'notredame', name: 'Notre-Dame · breath circle', x: 6, z: 31, color: '#818cf8' },
+  { id: 'eiffel', name: 'Eiffel Tower · Run Club', x: -28, z: 2, color: '#f97316' },
+  { id: 'arc', name: 'Arc de Triomphe · strength', x: 22, z: 7, color: '#fb923c' },
+  { id: 'louvre', name: 'Louvre Boutique', x: 20, z: -16, color: '#f472b6' },
+  { id: 'alan', name: 'Alan HQ · Quests', x: -16, z: -15, color: '#7c74ff' },
+  { id: 'bridge', name: 'Pont sur la Seine', x: 0, z: 18, color: '#2dd4bf' },
+  { id: 'ruins', name: 'Ruines de Lutèce', x: 24, z: 24, color: '#22d3ee' },
 ];
 
 const ZONES = [

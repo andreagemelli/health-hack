@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { KayKitBody } from './KayKitBody.jsx';
+import { Barbell, FlowerLotus, Heart, MapPin, Sneaker, Storefront } from '@phosphor-icons/react';
+import { GearIcon } from './icons.jsx';
 
 const IRON = '#7a5a43'; // Eiffel bronze
 const STONE = '#e8dcc4'; // Paris limestone
@@ -75,7 +77,7 @@ export function EiffelTower({ position = [-33, 0, 2] }) {
         <mesh><sphereGeometry args={[0.25, 10, 10]} /><meshBasicMaterial color="#fff3b0" /></mesh>
       </group>
       <Html zIndexRange={[3, 0]} position={[0, 7.4, 0]} center>
-        <div className="world-tag landmark-tag">🗼 Eiffel Tower · Champ de Mars</div>
+        <div className="world-tag landmark-tag"><MapPin size={13} weight="fill" /> Eiffel Tower · Champ de Mars</div>
       </Html>
     </group>
   );
@@ -94,7 +96,7 @@ export function ChampDeMars() {
         <meshStandardMaterial color="#c9a57a" roughness={0.95} />
       </mesh>
       <Html zIndexRange={[3, 0]} position={[0, 0.6, 4.8]} center>
-        <div className="world-tag gather-tag">👟 Seine Run Club · any pace</div>
+        <div className="world-tag gather-tag"><Sneaker size={13} weight="fill" /> Seine Run Club · any pace</div>
       </Html>
     </group>
   );
@@ -164,7 +166,7 @@ export function NotreDame({ position = [6, 0, 33.5] }) {
         })}
         <pointLight position={[0, 1.2, 0]} color="#ffd9a0" intensity={3} distance={7} />
         <Html zIndexRange={[3, 0]} position={[0, 0.5, 3.2]} center>
-          <div className="world-tag gather-tag">🕯️ Breath circle · Notre-Dame</div>
+          <div className="world-tag gather-tag"><FlowerLotus size={13} weight="fill" /> Breath circle · Notre-Dame</div>
         </Html>
       </group>
     </group>
@@ -219,7 +221,7 @@ export function ArcDeTriomphe({ position = [22, 0, 7] }) {
         {[-0.85, 0.85].map((x) => <mesh key={x} position={[x, 1.2, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.28, 0.28, 0.08, 14]} /><meshStandardMaterial color="#1f2937" /></mesh>)}
       </group>
       <Html zIndexRange={[3, 0]} position={[0, 8.6, 0]} center>
-        <div className="world-tag landmark-tag">🏋️ Arc de Triomphe · Strength yard</div>
+        <div className="world-tag landmark-tag"><Barbell size={13} weight="fill" /> Arc de Triomphe · Strength yard</div>
       </Html>
     </group>
   );
@@ -247,7 +249,7 @@ export function LouvrePyramid({ position = [20, 0, -16] }) {
       </group>
       <pointLight position={[0, 2, 0]} color="#e0f2fe" intensity={3} distance={8} />
       <Html zIndexRange={[3, 0]} position={[0, 4.4, 0]} center>
-        <div className="world-tag landmark-tag">🛍️ Louvre Boutique · spend Écus</div>
+        <div className="world-tag landmark-tag"><Storefront size={13} weight="fill" /> Louvre Boutique · spend Écus</div>
       </Html>
     </group>
   );
@@ -288,7 +290,7 @@ export function AlanHq({ position = [-16, 0, -15] }) {
       ))}
       <mesh position={[1.62, 0.9, 1.62]} rotation={[0, Math.PI / 4, 0]}><boxGeometry args={[1.1, 1.8, 0.1]} /><meshStandardMaterial color="#4c44e0" /></mesh>
       <Html zIndexRange={[3, 0]} position={[0, 9.2, 0]} center>
-        <div className="world-tag alan-tag">💜 Alan HQ · Today's Quests</div>
+        <div className="world-tag alan-tag"><Heart size={13} weight="fill" /> Alan HQ · Today's Quests</div>
       </Html>
     </group>
   );
@@ -417,7 +419,7 @@ function Townsperson({ id, npc, onTalk }) {
       <KayKitBody hero={look} motion={motion} />
       <Html zIndexRange={[3, 0]} position={[0, npc.sitting ? 1.7 : 2.3, 0]} center>
         <div className="world-tag npc-tag" style={{ '--npc': npc.color }} onClick={talk}>
-          <b>{npc.icon} {npc.name}</b>
+          <b><GearIcon name={npc.icon} size={13} /> {npc.name}</b>
           <small>{npc.doing}</small>
         </div>
       </Html>

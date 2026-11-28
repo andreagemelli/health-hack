@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { NPCS, GATHERINGS } from '../server/paris.js';
 import { ACTIVITIES } from '../server/profile.js';
 import { ATTRIBUTE_INFO } from '../server/hero.js';
+import { Coins, FlowerLotus, Gift, Sneaker, Storefront, Target } from '@phosphor-icons/react';
+import { GearIcon } from './icons.jsx';
 
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) }));
@@ -62,8 +64,8 @@ function Gathering({ id, code, onStatus }) {
         </div>
       )}
       <div className="row">
-        {!inIt && <button type="button" disabled={busy} onClick={() => act('start')}>{g.minSteps ? '👟 Join the run' : '🕯️ Join the circle'}</button>}
-        {inIt && <button type="button" disabled={busy || !ready} onClick={() => act('finish')}>{ready ? '✨ Finish' : g.minSteps ? 'Keep moving…' : 'Breathing…'}</button>}
+        {!inIt && <button type="button" disabled={busy} onClick={() => act('start')}>{g.minSteps ? <><Sneaker size={16} weight="fill" /> Join the run</> : <><FlowerLotus size={16} weight="fill" /> Join the circle</>}</button>}
+        {inIt && <button type="button" disabled={busy || !ready} onClick={() => act('finish')}>{ready ? 'Finish' : g.minSteps ? 'Keep moving…' : 'Breathing…'}</button>}
         {inIt && <button type="button" className="ghost" disabled={busy} onClick={() => act('leave')}>Leave</button>}
       </div>
     </div>
@@ -111,7 +113,7 @@ export function NpcModal({ id, live, code, onClose, onOpen }) {
       <form className="rpg-modal npc-modal" onSubmit={ask} style={{ '--npc': def.color }}>
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
-          <strong>{def.icon} {def.name}</strong>
+          <strong><GearIcon name={def.icon} size={20} /> {def.name}</strong>
           <small>{def.title}{live?.doing ? ` · ${live.doing}` : ''}</small>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
@@ -134,8 +136,8 @@ export function NpcModal({ id, live, code, onClose, onOpen }) {
             </button>
           ))}
           {def.gathering && <Gathering id={def.gathering} code={code} onStatus={setStatus} />}
-          {def.shop && <button type="button" onClick={() => onOpen('shop')}>🛍️ Open the Boutique</button>}
-          {def.quest && <button type="button" onClick={() => onOpen('quest')}>📜 Today's Quest</button>}
+          {def.shop && <button type="button" onClick={() => onOpen('shop')}><Storefront size={16} weight="fill" /> Open the Boutique</button>}
+          {def.quest && <button type="button" onClick={() => onOpen('quest')}><Target size={16} weight="fill" /> Today's Quest</button>}
         </div>
         {(def.acts || def.gathering) && (
           <p className="npc-hint">With another Hero here at the same time it counts as together: +1 Charisma and +5 Écus each.</p>
@@ -184,13 +186,13 @@ export function ShopModal({ code, heroes, myId, onClose }) {
       <div className="rpg-modal shop-modal">
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
-          <strong>🛍️ Louvre Boutique</strong>
+          <strong><Storefront size={20} weight="fill" /> Louvre Boutique</strong>
           <small>Madame Colette · Écus come from the Catacombs and from doing things together</small>
         </div>
         {!sheet ? <p className="rpg-status">Opening the shop…</p> : (
           <>
             <div className="shop-purse">
-              <b>🪙 {sheet.ecus} Écus</b>
+              <b><Coins size={18} weight="fill" /> {sheet.ecus} Écus</b>
               {sheet.discount > 0 && <small>Charisma discount: {Math.round(sheet.discount * 100)}%</small>}
             </div>
             <div className="shop-grid">
@@ -198,17 +200,17 @@ export function ShopModal({ code, heroes, myId, onClose }) {
                 const worn = sheet.loadout[x.slot] === x.id;
                 return (
                   <div key={x.id} className={`shop-item ${x.rarity}`}>
-                    <span className="slot-icon">{x.icon}</span>
+                    <span className="slot-icon"><GearIcon name={x.icon} size={24} /></span>
                     <b>{x.name}</b>
                     {x.owned
                       ? <button type="button" disabled={worn} onClick={() => wear(x.slot, x.id)}>{worn ? 'Wearing' : 'Wear'}</button>
-                      : <button type="button" disabled={sheet.ecus < x.price} onClick={() => buy(x.id)}>🪙 {x.price}</button>}
+                      : <button type="button" disabled={sheet.ecus < x.price} onClick={() => buy(x.id)}><Coins size={14} weight="fill" /> {x.price}</button>}
                   </div>
                 );
               })}
             </div>
             <form className="gift" onSubmit={gift}>
-              <b>🎁 Give a gift, in person</b>
+              <b><Gift size={16} weight="fill" /> Give a gift, in person</b>
               {nearby.length === 0 ? <small>Walk over to another Hero (a few steps away) to give them Écus or a Boutique piece.</small> : (
                 <div className="row">
                   <select value={to || nearby[0]} onChange={(e) => setTo(e.target.value)} aria-label="To">
@@ -217,7 +219,7 @@ export function ShopModal({ code, heroes, myId, onClose }) {
                   <input type="number" min={0} max={100} value={ecus} onChange={(e) => setEcus(e.target.value)} aria-label="Écus" style={{ width: 70 }} />
                   <select value={item} onChange={(e) => setItem(e.target.value)} aria-label="Item">
                     <option value="">No item</option>
-                    {owned.map((x) => <option key={x.id} value={x.id}>{x.icon} {x.name}</option>)}
+                    {owned.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   </select>
                   <button type="submit">Give</button>
                 </div>
