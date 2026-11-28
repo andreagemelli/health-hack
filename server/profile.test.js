@@ -39,6 +39,10 @@ test('look only accepts the palette; view marks locked gear', () => {
   assert.equal(p.hair, '#2b2b2b');
   assert.equal(p.hairStyle, 'bun');
   assert.equal(p.skin, '#ffe0c7');
+  setLook(p, { glasses: 'round', beard: 'beard', eyes: '#2e6fb5' });
+  assert.deepEqual([p.glasses, p.beard, p.eyes], ['round', 'beard', '#2e6fb5']);
+  setLook(p, { glasses: 'monocle' });
+  assert.equal(p.glasses, 'round');
   const v = view(p);
   assert.equal(v.gear.find((g) => g.id === 'crown').unlocked, false);
   assert.equal(v.gear.find((g) => g.id === 'wood_sword').unlocked, true);

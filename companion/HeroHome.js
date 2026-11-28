@@ -293,6 +293,19 @@ function LookTab({ t, sheet, api, code, setSheet }) {
     </View>
   );
 
+  const Chips = ({ title, values, current, field }) => (
+    <View style={styles.field}>
+      <Text style={[styles.label, { color: t.text }]}>{title}</Text>
+      <View style={styles.chips}>
+        {values.map((v) => (
+          <Pressable key={v} onPress={() => set({ [field]: v })} style={[styles.choice, { backgroundColor: current === v ? t.accent : t.soft }]}>
+            <Text style={[styles.chipText, { color: current === v ? t.onAccent : t.text }]}>{v[0].toUpperCase() + v.slice(1)}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+
   return (
     <>
       <View style={[styles.stage, styles.stageSmall, { backgroundColor: t.stage }]}>
@@ -312,6 +325,9 @@ function LookTab({ t, sheet, api, code, setSheet }) {
         </View>
       </View>
       <Swatches title="Hair colour" values={sheet.look.hairs} current={sheet.hair} field="hair" />
+      <Swatches title="Eyes" values={sheet.look.eyes} current={sheet.eyes} field="eyes" />
+      <Chips title="Glasses" values={sheet.look.glasses} current={sheet.glasses} field="glasses" />
+      <Chips title="Beard" values={sheet.look.beards} current={sheet.beard} field="beard" />
       <Swatches title="Tunic" values={sheet.look.tunics} current={sheet.color} field="color" />
       <Swatches title="Boots" values={sheet.look.boots} current={sheet.boots} field="boots" />
 
