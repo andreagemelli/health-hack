@@ -690,11 +690,17 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
-.chat { position: fixed; left: 12px; bottom: 12px; z-index: 3; width: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; }
-.chat-log { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+/* Position from the polish branch (lifted clear of the joystick/HUD); colours follow main's light phone tokens (design-sync). */
+.chat {
+  position: fixed; left: 14px; bottom: 112px; z-index: 7;
+  width: min(285px, calc(100vw - 28px));
+  display: flex; flex-direction: column; gap: 6px;
+}
+.chat-log { max-height: 148px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .chat-log p { margin: 0; padding: 4px 12px; font-size: 0.82rem; background: rgba(255, 255, 255, 0.94); color: var(--ink); border-radius: 14px; box-shadow: 0 2px 6px rgba(29, 27, 58, 0.08); width: fit-content; max-width: 100%; word-break: break-word; }
 .chat-log p.me { background: var(--soft); } .chat-log p.npc { background: #fff1dd; } .chat-log p.sys { background: #fde8e0; }
 .chat input { padding: 9px 14px; border-radius: 999px; border: 2px solid var(--line); background: rgba(255, 255, 255, 0.96); font: inherit; }
+.chat input:focus { border-color: var(--accent); }
 
 /* Hero menu gauges and attribute tiles (shared look with the Companion) */
 .gauge { position: relative; display: block; height: 16px; border-radius: 999px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }

@@ -74,24 +74,27 @@ function Gathering({ id, code, onStatus }) {
 
 export function NpcModal({ id, live, code, onClose, onOpen }) {
   const def = NPCS[id];
-  const [reply, setReply] = useState(() => def.lines[0]);
+  const [history, setHistory] = useState(() => [{ who: 'npc', text: def.lines[0] }]);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('');
 
   const ask = async (e) => {
     e.preventDefault();
-    if (!text.trim() || loading) return;
+    const msg = text.trim();
+    if (!msg || loading) return;
     document.activeElement?.blur?.(); // hand the keyboard back to the game
+    setHistory((h) => [...h.slice(-3), { who: 'me', text: msg }]);
+    setText('');
     setLoading(true);
     try {
-      const d = await post('/api/npc', { npc: id, message: text });
-      setReply(d.reply || def.lines[1]);
+      const d = await post('/api/npc', { npc: id, message: msg });
+      const fallback = def.lines[Math.floor(Math.random() * def.lines.length)];
+      setHistory((h) => [...h.slice(-4), { who: 'npc', text: d.reply || fallback }]);
     } catch {
-      setReply(`${def.name} is busy for a moment, try again soon.`);
+      setHistory((h) => [...h.slice(-4), { who: 'npc', text: `${def.name} smiles warmly and waves you over.` }]);
     } finally {
       setLoading(false);
-      setText('');
     }
   };
 
@@ -113,7 +116,14 @@ export function NpcModal({ id, live, code, onClose, onOpen }) {
           <strong><GearIcon name={def.icon} size={20} /> {def.name}</strong>
           <small>{def.title}{live?.doing ? ` · ${live.doing}` : ''}</small>
         </div>
-        <p className="rpg-callout" style={{ borderLeftColor: def.color }}>{loading ? '…' : reply}</p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
+          {history.map((m, i) => (
+            <p key={i} className="rpg-callout" style={{ borderLeftColor: m.who === 'me' ? '#6366f1' : def.color, opacity: m.who === 'me' ? 0.85 : 1, padding: '8px 11px', fontSize: '0.86rem' }}>
+              {m.who === 'me' ? <><b>You:</b> {m.text}</> : m.text}
+            </p>
+          ))}
+          {loading && <p className="rpg-callout" style={{ borderLeftColor: def.color, padding: '8px 11px', opacity: 0.7 }}>…</p>}
+        </div>
         <div className="row">
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Talk to ${def.name}…`} maxLength={300} />
           <button type="submit" style={{ flex: 'none', padding: '10px 20px' }} disabled={loading}>Say</button>

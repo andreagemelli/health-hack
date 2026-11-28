@@ -76,7 +76,10 @@ function AbilityButton({ me, onCast }) {
 
 function UpgradePicker({ choices, onPick }) {
   useEffect(() => {
+    // Brief grace window so 1/2/3 weapon-swap presses at wave-end don't accidentally pick an upgrade.
+    const openedAt = performance.now();
     const onKey = (e) => {
+      if (performance.now() - openedAt < 450) return;
       const i = ['1', '2', '3'].indexOf(e.key);
       if (i >= 0 && choices[i]) onPick(choices[i]);
     };
