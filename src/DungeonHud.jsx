@@ -122,7 +122,7 @@ function GameOver({ state, myId, best, onRestart, onLeave }) {
           <div><b>{state.score}</b><span>Score</span></div>
           <div><b>{me?.kills ?? 0}</b><span>Your defeats</span></div>
           <div><b>{(me?.dealt ?? 0).toLocaleString()}</b><span>Damage dealt</span></div>
-          <div><b><Coins size={20} weight="fill" /> {me?.earned ?? 0}</b><span>Écus for the Boutique</span></div>
+          <div className="over-ecus"><b><Coins size={20} weight="fill" /> {me?.earned ?? 0}</b><span>Écus earned for the Boutique</span></div>
         </div>
         {party.length > 1 && (
           <div className="over-party">

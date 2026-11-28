@@ -97,12 +97,12 @@ export function HeroMenu({ hero, code, onClose }) {
               <li key={a}><b>{ATTRIBUTE_INFO[a].short}</b> {ATTRIBUTE_INFO[a].sport} <span>→ {attrEffect[a]}</span></li>
             ))}
           </ul>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--ink-dim)', marginTop: 2 }}>
-            <span style={{ background: '#e3f2ff', border: '1px solid #b9dcff', borderRadius: 14, padding: '3px 8px' }}>
-              <Drop size={13} weight="fill" /> Mana {derived.mana}: +{derived.startShield} Start Shield · {derived.novaShots}-way Nova
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.76rem', fontWeight: 700, marginTop: 4 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#e3f2ff', border: '1px solid #b9dcff', color: '#1b4f8a', borderRadius: 14, padding: '4px 10px' }}>
+              <Drop size={14} weight="fill" /> Mana {derived.mana}: +{derived.startShield} Start Shield · {derived.novaShots}-way Nova
             </span>
-            <span style={{ background: '#fff1dd', border: '1px solid #ffd7a3', borderRadius: 14, padding: '3px 8px' }}>
-              <CookingPot size={13} weight="fill" /> Cooking {derived.cooking}: +{derived.healOrb} Heal Orbs · +{derived.waveHealBonus} Wave Heal
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#fff1dd', border: '1px solid #ffd7a3', color: '#8a4212', borderRadius: 14, padding: '4px 10px' }}>
+              <CookingPot size={14} weight="fill" /> Cooking {derived.cooking}: +{derived.healOrb} Heal Orbs · +{derived.waveHealBonus} Wave Heal
             </span>
           </div>
 
