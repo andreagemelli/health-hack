@@ -541,7 +541,7 @@ function Row({ t, Icon, title, detail, right, onPress }) {
   );
 }
 
-function SettingsTab({ t, code, server, motion, onUnlink }) {
+function SettingsTab({ t, sheet, code, server, motion, onUnlink }) {
   const [remind, setRemind] = useState(false);
   const [watchOpen, setWatchOpen] = useState(false);
   useEffect(() => { Notifications.getAllScheduledNotificationsAsync().then((n) => setRemind(n.some((x) => x.content.data?.daily))).catch(() => {}); }, []);
@@ -574,7 +574,7 @@ function SettingsTab({ t, code, server, motion, onUnlink }) {
       <View style={[styles.codeCard, { backgroundColor: t.stage }]}>
         <Text style={[styles.small, { color: t.text }]}>Companion code</Text>
         <Text selectable style={[styles.code, { color: t.text }]}>{code}</Text>
-        <Text style={[styles.tiny, { color: t.muted }]}>Type it in the game to bring this Hero into town.</Text>
+        <Text style={[styles.tiny, styles.centerText, { color: t.muted }]}>Play in the browser: log in to the game as <Text style={{ fontFamily: F.semi, color: t.text }}>{sheet.name}</Text> with your password, and this Hero walks into town.</Text>
       </View>
       <Row t={t} Icon={LinkBreak} title="Unlink this phone" detail="Your Hero keeps everything it earned." onPress={onUnlink} />
 

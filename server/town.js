@@ -91,7 +91,12 @@ export class TownRoom extends Room {
     }
     this.state.heroes.set(client.sessionId, new Hero({
       name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT }));
-    this.bind(client.sessionId, String(options.code || '').toUpperCase());
+    // One account, one Hero: an account that already has a Companion code (e.g. made on the phone) always gets it back.
+    // If that Hero is already live in another tab, this browser keeps its own code.
+    const own = codeByUser.get(name.toLowerCase());
+    const code = own && this.bind(client.sessionId, own) ? own : String(options.code || '').toUpperCase();
+    if (code !== own) this.bind(client.sessionId, code);
+    client.send?.('code', code); // the browser shows and remembers the code it is actually bound to
     this.onHeroJoined?.(name, color);
   }
 

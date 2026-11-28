@@ -28,6 +28,7 @@ const { token, error } = await post('/api/auth/register', { username: user, pass
 if (!token) { console.error('register failed:', error); process.exit(2); }
 const { code } = await post('/api/companion/new', {});
 const room = await new Client(ws).joinOrCreate('town', { token, code, color: '#6fa8dc', player: user });
+room.onMessage('code', () => {});
 const hero = () => room.state.heroes?.get(room.sessionId);
 await expect('world Hero exists after join', () => !!hero(), Boolean);
 const start = { ...hero()?.toJSON?.() ?? hero() };
@@ -92,5 +93,19 @@ await post('/api/ingest', { code, sleepMinutes: 480, restingHr: 60 });
 await expect('a good night turns the town Hero into a Bold day', () => hero()?.quest, (v) => v === 'Bold');
 
 await room.leave();
+
+// Phone first: "Create my Hero" on the phone, then log into the game with the same name and password.
+const phoneUser = `ph${Date.now() % 1e6}`;
+const created = await post('/api/companion/register', { username: phoneUser, password });
+await post(`/api/companion/${created.code}/activity`, { type: 'gym' }); // something done on the phone before ever opening the game
+const login = await post('/api/auth/login', { username: phoneUser, password });
+const room2 = await new Client(ws).joinOrCreate('town', { token: login.token, code: 'ZZZZZ', color: '#6fa8dc', player: phoneUser }); // this browser had another code
+let told = null;
+room2.onMessage('code', (c) => { told = c; });
+const hero2 = () => room2.state.heroes?.get(room2.sessionId);
+await expect('a Hero created on the phone has a name and an account', () => created.name, (v) => v === phoneUser);
+await expect('logging into the game with that account brings in the phone Hero', () => told, (v) => v === created.code);
+await expect('…with what was done on the phone already on it', () => hero2()?.strength, (v) => v >= 1);
+await room2.leave();
 console.log(`\nDual connection: ${base}  (code ${code})\n${results.join('\n')}\n\n${failed ? `${failed} FAILED` : 'all passed'}`);
 process.exit(failed ? 1 : 0);

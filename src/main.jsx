@@ -217,10 +217,10 @@ function CompanionModal({ open, onClose, code, linked, onBind }) {
           <strong>📱 Companion Link</strong>
           <small>Connect your phone to stream real-life steps, sleep &amp; gear</small>
         </div>
-        <div className="rpg-callout" style={{ borderLeftColor: linked ? '#4ade80' : '#ffd166' }}>
+        <div className="rpg-callout" style={{ borderLeftColor: linked ? 'var(--ok)' : 'var(--accent)' }}>
           <div style={{ fontSize: '0.82rem', opacity: 0.78 }}>Active Pairing Code</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, letterSpacing: '0.16em', color: '#ffd166' }}>
-            {code} {linked && <span style={{ fontSize: '0.78rem', color: '#4ade80', letterSpacing: 0 }}>● LINKED</span>}
+          <div style={{ fontSize: '1.5rem', fontWeight: 900, letterSpacing: '0.16em', color: 'var(--accent)' }}>
+            {code} {linked && <span style={{ fontSize: '0.78rem', color: 'var(--ok)', letterSpacing: 0 }}>● LINKED</span>}
           </div>
         </div>
         <form className="row" onSubmit={(e) => { onBind(e); onClose(); }}>
@@ -596,6 +596,10 @@ function App() {
       const { hero } = await sr.json();
       setStarterHero(hero);
       const r = await new Client(wsUrl).joinOrCreate('town', { token, color: heroColor, code, player });
+      r.onMessage('code', (c) => { // an account's own Hero code (e.g. created on the phone) wins over this browser's
+        setCode(c);
+        try { localStorage.setItem('pairingCode', c); } catch {}
+      });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
@@ -728,8 +732,8 @@ function App() {
               title="Open Hero Sheet (C)"
             >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z" fill="rgba(255,255,255,0.22)" stroke="#ffd166" strokeWidth="1.8" />
-                <path d="M12 6.8l1.4 2.9 3.2.5-2.3 2.2.5 3.2L12 14.1l-2.8 1.5.5-3.2-2.3-2.2 3.2-.5L12 6.8z" fill="#ffd166" />
+                <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z" fill="rgba(255,255,255,0.7)" stroke="#4c44e0" strokeWidth="1.8" />
+                <path d="M12 6.8l1.4 2.9 3.2.5-2.3 2.2.5 3.2L12 14.1l-2.8 1.5.5-3.2-2.3-2.2 3.2-.5L12 6.8z" fill="#ffb84d" />
               </svg>
               <b>{mine?.level ?? 1}</b>
             </button>

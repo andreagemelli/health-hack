@@ -42,7 +42,7 @@ export function HeroMenu({ hero, code, onClose }) {
             gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
           >
             {/* Soft 3-point RPG studio lighting */}
-            <hemisphereLight args={['#dbeafe', '#1e293b', 0.95]} />
+            <hemisphereLight args={['#ffffff', '#f6dfcd', 1.2]} />
             <directionalLight position={[3.5, 5.5, 4.5]} intensity={1.7} color="#fff7e6" castShadow shadow-mapSize={[512, 512]} />
             <directionalLight position={[-4, 2.5, -3]} intensity={0.9} color="#818cf8" />
             <directionalLight position={[0, 3, -5]} intensity={0.65} color="#ffd166" />
@@ -51,11 +51,11 @@ export function HeroMenu({ hero, code, onClose }) {
               {/* Stone & gold RPG inspect pedestal */}
               <mesh position={[0, -0.09, 0]} receiveShadow>
                 <cylinderGeometry args={[0.88, 0.98, 0.16, 32]} />
-                <meshStandardMaterial color="#1e2948" metalness={0.45} roughness={0.38} />
+                <meshStandardMaterial color="#ebe6f5" metalness={0.1} roughness={0.6} />
               </mesh>
               <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
                 <ringGeometry args={[0.82, 0.89, 40]} />
-                <meshStandardMaterial color="#ffd166" emissive="#f59e0b" emissiveIntensity={0.65} />
+                <meshStandardMaterial color="#4c44e0" emissive="#4c44e0" emissiveIntensity={0.25} />
               </mesh>
               <Hero hero={{ ...hero, x: 0, z: 0, mana: 0, steps: 0 }} preview />
             </group>
@@ -92,11 +92,11 @@ export function HeroMenu({ hero, code, onClose }) {
               </div>
             ))}
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.75rem', color: '#cbd5e1', marginTop: 2 }}>
-            <span style={{ background: 'rgba(56,189,248,0.14)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 8, padding: '3px 8px' }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--ink-dim)', marginTop: 2 }}>
+            <span style={{ background: '#e3f2ff', border: '1px solid #b9dcff', borderRadius: 14, padding: '3px 8px' }}>
               💧 Mana {derived.mana}: +{derived.startShield} Start Shield · {derived.novaShots}-way Nova
             </span>
-            <span style={{ background: 'rgba(74,222,128,0.14)', border: '1px solid rgba(74,222,128,0.35)', borderRadius: 8, padding: '3px 8px' }}>
+            <span style={{ background: '#fff1dd', border: '1px solid #ffd7a3', borderRadius: 14, padding: '3px 8px' }}>
               🍳 Cooking {derived.cooking}: +{derived.healOrb} Heal Orbs · +{derived.waveHealBonus} Wave Heal
             </span>
           </div>

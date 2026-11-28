@@ -4,13 +4,14 @@ import { MapSchema } from '@colyseus/schema';
 
 // town.js loads auth.js, which refuses to load without a secret.
 process.env.AUTH_SECRET ??= 'test-only-secret';
-const { TownRoom } = await import('./town.js');
+const { TownRoom, codeByUser } = await import('./town.js');
 const { latest } = await import('./ingest.js');
 
 const town = () => {
   const room = new TownRoom();
   room.state.heroes = new MapSchema();
   room.clients = [];
+  codeByUser.clear(); // a fresh server remembers no accounts
   return room;
 };
 const join = (room, sessionId, options) => {
@@ -83,4 +84,15 @@ test('chat reaches everyone, is rate limited, kept kind, and Gus answers when na
   await new Promise((r) => setImmediate(r));
   assert.equal(sent.at(-1)[1].name, 'Gus');
   assert.equal(room.chat({ sessionId: 'ghost' }, 'hi'), false); // not in town
+});
+
+test('a Hero created on the phone comes into town when its account logs in on any browser', () => {
+  const room = town();
+  codeByUser.set('phoneperson', 'PH0NE'.replace('0', 'Q')); // what /api/companion/register records
+  const sent = [];
+  const client = { sessionId: 's-phone', auth: { username: 'PhonePerson' }, send: (type, v) => sent.push([type, v]) };
+  room.clients.push(client);
+  room.onJoin(client, { code: 'BRWSR' }); // this browser had its own random code
+  assert.equal(room.heroByCode('PHQNE')?.name, 'PhonePerson');
+  assert.deepEqual(sent, [['code', 'PHQNE']]); // the browser switches to the account's code
 });
