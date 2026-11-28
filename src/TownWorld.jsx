@@ -1045,29 +1045,6 @@ function LivingAmbience() {
   );
 }
 
-// ---------- Click-to-Move Marker ----------
-function ClickMarker({ targetRef }) {
-  const ref = useRef();
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const ct = targetRef?.current;
-    if (!ct) {
-      ref.current.visible = false;
-      return;
-    }
-    ref.current.visible = true;
-    ref.current.position.set(ct.x, 0.06, ct.z);
-    const pulse = 0.85 + Math.sin(clock.getElapsedTime() * 8) * 0.15;
-    ref.current.scale.set(pulse, pulse, 1);
-  });
-  return (
-    <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
-      <ringGeometry args={[0.35, 0.55, 24]} />
-      <meshBasicMaterial color="#ffd166" transparent opacity={0.9} />
-    </mesh>
-  );
-}
-
 // ---------- Main Open-World Town Scene ----------
 // Intentional Parisian boulevard allées and symmetrical park groves (synced with server/collision.js).
 const TREE_LIST = [

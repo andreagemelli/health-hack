@@ -70,7 +70,7 @@ Production build: `npm run build && NODE_ENV=production AUTH_SECRET=... npm star
 **Landing site**: `cd site && npm install && npm run dev` (see `site/README.md`).
 
 ### Controls (world)
-`WASD` / arrows move, `Shift` sprints, `Space` jumps (twice for a flip), `E` dashes, `1`–`4` emotes, `C` Hero menu, `Q` Quest, `M` dungeons, `F` friends, `Esc` closes a panel. Click or tap the ground to walk there. Dungeon controls are shown in the dungeon HUD.
+`WASD` / arrows move, `Shift` sprints, `Space` jumps (twice for a flip), `E` dashes, `1`–`4` emotes, `C` Hero menu, `Q` Quest, `M` dungeons, `F` friends, `Esc` closes a panel. Dungeon controls are shown in the dungeon HUD.
 
 ### Checks and scripts
 - `scripts/check.sh`: the harness. It runs the data and secret guards plus all unit tests (`npm test`), and hooks run it too.

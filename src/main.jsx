@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { Client } from '@colyseus/sdk';
-import { resolveCollision } from '../server/collision.js';
 import { DungeonArena, BIOME_THEMES } from './DungeonArena.jsx';
 import { StatsModal, DungeonPickerModal } from './StatsModal.jsx';
 import { GEAR, TUNICS, isUnlocked } from '../server/gear.js';
@@ -343,7 +342,6 @@ function App() {
   } : null;
 
   const keysRef = useRef(new Set());
-  const clickTargetRef = useRef(null);
 
   useEffect(() => {
     if (!room || dungeonRoom) return;
@@ -400,7 +398,6 @@ function App() {
   const localControl = room && !dungeonRoom ? {
     keysRef,
     yawRef,
-    clickTargetRef,
     onSendMove: (pos) => room.send('move', pos),
   } : null;
 
@@ -730,12 +727,6 @@ function App() {
     try { history.replaceState(null, '', location.pathname); } catch {}
     enterDungeon(inv.biome, inv.party);
   }, [room, dungeonRoom]);
-
-  const walkTo = (point) => {
-    const target = resolveCollision(point.x, point.z);
-    clickTargetRef.current = target;
-    room?.send('move', target);
-  };
 
   const finishIntro = (celebrate = false) => {
     setIntroStep(-1);

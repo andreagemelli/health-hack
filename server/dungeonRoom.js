@@ -178,8 +178,7 @@ const PROJ_SPEED = 14;
 const ENEMY_PROJ_SPEED = 7.5;
 const BASE_FIRE_DELAY = 0.42;
 const SPAWN_TIME = 0.9;
-const INTERMISSION = 4; // seconds between waves, at least
-const PICK_TIMEOUT = 15; // never wait forever on an idle player
+const INTERMISSION = 3; // seconds of breather between waves: heal, collect loot, then the next wave spawns
 const REVIVE_TIME = 2.5;
 const REVIVE_RANGE = 1.5;
 const LOOT_TTL = 14;
@@ -302,8 +301,6 @@ export class DungeonRoom extends Room {
     });
     this.baseStats.set(client.sessionId, derived);
     this.state.heroes.set(client.sessionId, hero);
-    // Joining mid-intermission: offer the same pick everyone else is choosing from.
-    if (this.state.status === 'intermission') this.rollFor(hero);
     this.inputs.set(client.sessionId, { dx: 0, dz: 0 });
     this.fireTimers.set(client.sessionId, 0);
   }
@@ -926,14 +923,6 @@ export class DungeonRoom extends Room {
   tickIntermission(dt) {
     this.intermissionTime += dt;
     this.state.countdown = Math.max(0, this.state.countdown - dt);
-    let waiting = false;
-    this.state.heroes.forEach((h) => {
-      if (h.choices) waiting = true;
-    });
-    if (waiting && this.intermissionTime < PICK_TIMEOUT) {
-      this.state.countdown = 3; // once everyone has picked, a short visible countdown before the next wave
-      return;
-    }
     if (this.state.countdown > 0) return;
     this.state.heroes.forEach((h) => {
       h.choices = '';
@@ -954,11 +943,11 @@ export class DungeonRoom extends Room {
       if (!h.alive) this.emit({ t: 'revive', id, x: h.x, z: h.z });
       h.alive = true;
       h.revive = 0;
+      h.choices = '';
       const bonus = this.baseStats.get(id)?.waveHealBonus || 0;
       h.hp = Math.min(h.maxHp, Math.max(h.hp, 40) + 25 + bonus);
     });
     this.emit({ t: 'clear', w: this.state.wave });
-    this.rollChoices();
     this.state.status = 'intermission';
     this.state.countdown = INTERMISSION;
     this.intermissionTime = 0;
