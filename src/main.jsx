@@ -272,6 +272,94 @@ function QuestHud({ heroName }) {
   );
 }
 
+function DungeonHud() {
+  const [open, setOpen] = useState(false);
+  const [dungeonId, setDungeonId] = useState(null);
+  const [state, setState] = useState(null);
+  const [msg, setMsg] = useState('');
+
+  const start = async () => {
+    setMsg('');
+    try {
+      const r = await fetch('/api/dungeon/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetLevel: 1 }),
+      });
+      if (!r.ok) return setMsg('Dungeon not ready yet.');
+      const data = await r.json();
+      setDungeonId(data.id);
+      setState(data.state);
+    } catch {
+      setMsg('Could not reach server.');
+    }
+  };
+
+  const step = async () => {
+    if (!dungeonId) return;
+    const r = await fetch(`/api/dungeon/${dungeonId}/step`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dt: 1 }),
+    });
+    if (r.ok) setState((await r.json()).state);
+  };
+
+  const ability = async () => {
+    if (!dungeonId || !state?.heroes?.[0]) return;
+    const r = await fetch(`/api/dungeon/${dungeonId}/ability`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ heroId: state.heroes[0].id }),
+    });
+    if (r.ok) {
+      const data = await r.json();
+      setState(data.state);
+      if (!data.triggered) setMsg('Ability on cooldown.');
+      else setMsg('');
+    }
+  };
+
+  if (!open) {
+    return (
+      <button className="dungeon-btn" onClick={() => { setOpen(true); if (!state) start(); }}>
+        Enter Dungeon
+      </button>
+    );
+  }
+
+  const hero = state?.heroes?.[0];
+  return (
+    <div className="panel dungeon-panel">
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong>{state ? `${state.tier} · Wave ${state.wave}` : 'Dungeon'}</strong>
+        <button type="button" onClick={() => setOpen(false)} style={{ flex: 'none', padding: '6px 12px' }}>Close</button>
+      </div>
+      {state ? (
+        <>
+          <p style={{ margin: 0 }}>
+            Enemies: <strong>{state.enemies}</strong> (HP {state.enemyHp})
+          </p>
+          {hero && (
+            <p style={{ margin: 0, fontSize: '0.9rem' }}>
+              Hero HP: <strong>{hero.hp}</strong>/{hero.maxHp} · Shield: <strong>{hero.shield}</strong>
+            </p>
+          )}
+          <div className="row">
+            <button type="button" onClick={step}>Attack Wave</button>
+            <button type="button" onClick={ability} disabled={hero?.cooldown > 0}>
+              {hero?.cooldown > 0 ? `Cooldown (${hero.cooldown}s)` : hero?.ability || 'Ability'}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p style={{ margin: 0 }}>{msg || 'Entering…'}</p>
+      )}
+      {msg && state && <p style={{ margin: 0, fontSize: '0.85rem', opacity: 0.8 }}>{msg}</p>}
+    </div>
+  );
+}
+
 function Npc() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -352,6 +440,7 @@ function App() {
             <button type="button" onClick={() => room.send('checkin', { kind: 'water' })}>I drank a glass of water</button>
           </div>
           <QuestHud heroName={name || 'Hero'} />
+          <DungeonHud />
           <Npc />
         </>
       )}

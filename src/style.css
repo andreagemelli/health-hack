@@ -49,6 +49,8 @@ button {
 .npc-btn { position: fixed; top: 52px; right: 16px; }
 .quest-btn { position: fixed; top: 52px; left: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 14px rgba(35, 50, 74, 0.14); }
 .quest-panel { top: 96px; }
+.dungeon-btn { position: fixed; top: 96px; left: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 14px rgba(35, 50, 74, 0.14); }
+.dungeon-panel { top: 96px; }
 
 .label {
   background: rgba(255, 253, 248, 0.92); border-radius: 999px; padding: 2px 8px;
