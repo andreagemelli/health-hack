@@ -63,3 +63,24 @@ test('a code held by another live Hero cannot be taken over, but a gone Hero fre
   room.forget('a');
   assert.equal(room.bind('b', 'AAAAA'), true);
 });
+
+test('chat reaches everyone, is rate limited, kept kind, and Gus answers when named', async () => {
+  const room = town();
+  const sent = [];
+  room.broadcast = (type, m) => sent.push([type, m]);
+  const a = join(room, 'a', { name: 'Ana' });
+  const priv = [];
+  a.send = (type, m) => priv.push([type, m]);
+  room.npcReply = async () => 'Welcome!';
+  assert.equal(room.chat(a, '  hello\nthere '), true);
+  assert.deepEqual(sent[0][1], { id: 'a', name: 'Ana', text: 'hello there' });
+  assert.equal(room.chat(a, 'again'), false); // too fast
+  room.lastChat.clear();
+  assert.equal(room.chat(a, 'you are so lazy'), false); // shaming never reaches others
+  assert.equal(priv[0][1].system, true);
+  room.lastChat.clear();
+  room.chat(a, 'hi Gus!');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(sent.at(-1)[1].name, 'Gus');
+  assert.equal(room.chat({ sessionId: 'ghost' }, 'hi'), false); // not in town
+});

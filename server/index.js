@@ -127,22 +127,26 @@ app.get('/health', async (_req, res) => {
   res.json({ status: 'ok', database, claude: claude ? 'configured' : 'fallback' });
 });
 
-app.post('/api/npc', async (req, res) => {
-  const message = String(req.body?.message || '').slice(0, 300);
+// One Gus line for a message: Claude through the gateway, canned lines without a key or when care rules reject it.
+async function npcReply(message) {
   const fallback = FALLBACK_LINES[Math.floor(Math.random() * FALLBACK_LINES.length)];
-  if (!claude || !message) return res.json({ reply: fallback, source: 'fallback' });
+  if (!claude || !message) return { reply: fallback, source: 'fallback' };
   try {
     const out = await claude.messages.create(
       { model: 'claude-sonnet', max_tokens: 200, system: NPC_SYSTEM, messages: [{ role: 'user', content: message }] },
       { timeout: 10_000 },
     );
     const reply = out.content.find((b) => b.type === 'text')?.text?.trim();
-    if (careSafe(reply)) return res.json({ reply, source: 'claude' });
-    res.json({ reply: fallback, source: 'filtered' });
+    if (careSafe(reply)) return { reply, source: 'claude' };
+    return { reply: fallback, source: 'filtered' };
   } catch (err) {
     console.error('npc: claude call failed', err?.status || err?.message);
-    res.json({ reply: fallback, source: 'fallback' });
+    return { reply: fallback, source: 'fallback' };
   }
+}
+
+app.post('/api/npc', async (req, res) => {
+  res.json(await npcReply(String(req.body?.message || '').slice(0, 300)));
 });
 
 // Companion -> world. Daily summaries and Check-ins; the Hero updates live if it's in town.
@@ -267,6 +271,7 @@ const httpServer = http.createServer(app);
 const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }), greet: false });
 gameServer.define('town', TownRoom).on('create', (room) => {
   town = room;
+  room.npcReply = async (text) => (await npcReply(text)).reply;
   room.onHeroJoined = (name, color) =>
     db?.query('insert into heroes (name, color) values ($1, $2) on conflict (name) do nothing', [name, color])
       .catch((e) => console.error('db: hero insert failed', e.message));
