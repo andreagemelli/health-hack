@@ -18,7 +18,7 @@ const TownState = schema({ heroes: t.map(Hero) });
 
 export const SAGE = { x: -6, z: 2 }; // the meditation circle in town
 const SIZE = 18; // the town is a square from -SIZE to SIZE
-const SPEED = 4; // units per second
+const SPEED = 7.5; // units per second (supports sprint)
 const clamp = (v) => Math.max(-SIZE, Math.min(SIZE, Number(v) || 0));
 const rand = () => (Math.random() * 2 - 1) * SIZE;
 const STROLL = 10; // real steps walk your Hero around this ring
@@ -53,7 +53,7 @@ export class TownRoom extends Room {
       this.state.heroes.set(`synthetic-${i}`, new Hero({
         name, color, x: rand(), z: rand(), synthetic: true, level: 2 + i, hair: HAIRS[i % HAIRS.length], ...DEFAULT_LOADOUT }));
     });
-    this.setSimulationInterval((dt) => this.tick(dt / 1000), 100);
+    this.setSimulationInterval((dt) => this.tick(dt / 1000), 50);
   }
 
   // Only logged-in players join; the Hero's name comes from the token, not the client.
