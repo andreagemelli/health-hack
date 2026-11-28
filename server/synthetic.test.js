@@ -10,6 +10,7 @@ import {
   loadSyntheticFromDir,
   parseCsv,
   parseWearableProfiles,
+  seedAuth,
 } from './synthetic.js';
 
 test('parseWearableProfiles parses multi-user CSV rows and normalizes sleep units', () => {
@@ -117,4 +118,12 @@ test('buildSyntheticHeroes respects maxHeroes cap', () => {
     days: [{ steps: 5000, sleepMin: 430, restingHr: 62 }],
   }));
   assert.equal(buildSyntheticHeroes(many, 6).length, 6);
+});
+
+test('seedAuth refuses seeding when SEED_TOKEN is unset and checks the Bearer token otherwise', () => {
+  assert.equal(seedAuth(undefined, undefined), 'disabled');
+  assert.equal(seedAuth('Bearer anything', ''), 'disabled');
+  assert.equal(seedAuth(undefined, 's3cret'), 'unauthorized');
+  assert.equal(seedAuth('Bearer wrong', 's3cret'), 'unauthorized');
+  assert.equal(seedAuth('Bearer s3cret', 's3cret'), 'ok');
 });

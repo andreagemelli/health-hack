@@ -391,8 +391,34 @@ export function ParisSkyline() {
   );
 }
 
+// ---------- Floating 3D Golden Exclamation Quest Marker (!) ----------
+export function QuestMarker3D({ y = 3.25 }) {
+  const ref = useRef();
+  useFrame((state) => {
+    if (!ref.current) return;
+    const t = state.clock.elapsedTime;
+    ref.current.position.y = y + Math.sin(t * 4.2) * 0.16;
+    ref.current.rotation.y = t * 1.8;
+  });
+  return (
+    <group ref={ref} position={[0, y, 0]}>
+      {/* Vertical bar of the ! */}
+      <mesh position={[0, 0.34, 0]}>
+        <cylinderGeometry args={[0.11, 0.06, 0.56, 8]} />
+        <meshStandardMaterial color="#facc15" emissive="#f59e0b" emissiveIntensity={1.2} roughness={0.25} metalness={0.3} />
+      </mesh>
+      {/* Dot of the ! */}
+      <mesh position={[0, -0.08, 0]}>
+        <sphereGeometry args={[0.1, 10, 10]} />
+        <meshStandardMaterial color="#facc15" emissive="#f59e0b" emissiveIntensity={1.2} roughness={0.25} metalness={0.3} />
+      </mesh>
+      <pointLight position={[0, 0.2, 0]} color="#fbbf24" intensity={3.5} distance={6} />
+    </group>
+  );
+}
+
 // ---------- Townsfolk: each NPC walks its routine (server/town.js) and says what it's doing ----------
-function Townsperson({ id, npc, onTalk }) {
+function Townsperson({ id, npc, onTalk, highlighted = false }) {
   const ref = useRef();
   const motion = useRef({ speed: 0, air: false, hitT: 0, down: false });
   const placed = useRef(false);
@@ -417,16 +443,20 @@ function Townsperson({ id, npc, onTalk }) {
   return (
     <group ref={ref} onClick={talk}>
       <KayKitBody hero={look} motion={motion} />
+      {highlighted && <QuestMarker3D y={npc.sitting ? 2.55 : 3.15} />}
       <Html zIndexRange={[3, 0]} position={[0, npc.sitting ? 1.7 : 2.3, 0]} center>
-        <div className="world-tag npc-tag" style={{ '--npc': npc.color }} onClick={talk}>
+        <div className={`world-tag npc-tag${highlighted ? ' quest-highlight' : ''}`} style={{ '--npc': npc.color }} onClick={talk}>
+          {highlighted && <span className="quest-bang" aria-hidden="true">!</span>}
           <b><GearIcon name={npc.icon} size={13} /> {npc.name}</b>
-          <small>{npc.doing}</small>
+          <small>{highlighted ? 'Click to talk' : npc.doing}</small>
         </div>
       </Html>
     </group>
   );
 }
 
-export function Townsfolk({ npcs = {}, onTalk }) {
-  return Object.entries(npcs).map(([id, n]) => <Townsperson key={id} id={id} npc={n} onTalk={onTalk} />);
+export function Townsfolk({ npcs = {}, onTalk, highlightNpc = null }) {
+  return Object.entries(npcs).map(([id, n]) => (
+    <Townsperson key={id} id={id} npc={n} onTalk={onTalk} highlighted={highlightNpc === id} />
+  ));
 }

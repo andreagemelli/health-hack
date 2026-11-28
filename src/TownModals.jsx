@@ -72,7 +72,7 @@ function Gathering({ id, code, onStatus }) {
 
 // Rich, lore-accurate NPC interactions: NO in-game stat farming buttons!
 // Real-life workouts, hydration, cooking, and sleep come strictly from the Companion phone / wearable.
-export function NpcModal({ id, live, hero, code, onClose, onOpen, onEmote }) {
+export function NpcModal({ id, live, hero, code, isIntro = false, onClose, onOpen, onEmote }) {
   const def = NPCS[id];
   const [history, setHistory] = useState(() => [{ who: 'npc', text: def.lines[0] }]);
   const [text, setText] = useState('');
@@ -140,6 +140,12 @@ export function NpcModal({ id, live, hero, code, onClose, onOpen, onEmote }) {
           <strong><GearIcon name={def.icon} size={20} /> {def.name}</strong>
           <small>{def.title}{live?.doing ? ` · ${live.doing}` : ''}</small>
         </div>
+
+        {isIntro && (
+          <div className="rpg-callout intro-npc-callout">
+            <b>Welcome to Lutèce, Hero!</b> Your stats never come from clicking buttons in town — they grow strictly from your real-life steps, sleep, water, meals &amp; workouts synced from the Companion phone. Bring that power to Les Catacombes!
+          </div>
+        )}
 
         {appraisal && (
           <div className="rpg-stat-card" style={{ borderColor: def.color }}>
