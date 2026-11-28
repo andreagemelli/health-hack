@@ -23,7 +23,7 @@ function useGains(hero) {
   return { gains, hop };
 }
 
-export function Hero({ hero, me, preview }) {
+export function Hero({ hero, me, preview, myPosRef }) {
   const ref = useRef();
   const body = useRef();
   const leftLeg = useRef();
@@ -36,8 +36,13 @@ export function Hero({ hero, me, preview }) {
     if (!ref.current) return;
     const dx = hero.x - ref.current.position.x;
     const dz = hero.z - ref.current.position.z;
-    ref.current.position.x += dx * 0.2; // smooth the 10 Hz server updates
-    ref.current.position.z += dz * 0.2;
+    const alpha = 1 - Math.exp(-12 * dt);
+    ref.current.position.x += dx * alpha;
+    ref.current.position.z += dz * alpha;
+    if (me && myPosRef) {
+      myPosRef.current.x = ref.current.position.x;
+      myPosRef.current.z = ref.current.position.z;
+    }
     hop.current = Math.max(0, hop.current - dt * 2);
     const moving = Math.hypot(dx, dz) > 0.02;
     const t = clock.getElapsedTime();

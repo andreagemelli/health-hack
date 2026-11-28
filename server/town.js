@@ -6,6 +6,7 @@ import { ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
 import { createStarterHero } from './party.js';
 import { getProfile, profiles } from './profile.js';
+import { resolveCollision } from './collision.js';
 
 const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean(),
   steps: t.number(), mana: t.number(), linked: t.boolean(),
@@ -175,8 +176,9 @@ export class TownRoom extends Room {
       const dx = t.x - hero.x, dz = t.z - hero.z, d = Math.hypot(dx, dz);
       if (d < 0.05) return;
       const step = Math.min(d, SPEED * dt);
-      hero.x += (dx / d) * step;
-      hero.z += (dz / d) * step;
+      const next = resolveCollision(hero.x + (dx / d) * step, hero.z + (dz / d) * step);
+      hero.x = next.x;
+      hero.z = next.z;
     });
   }
 }
