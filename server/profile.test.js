@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStarterHero } from './party.js';
-import { getProfile, logActivity, equip, setLook, todaysQuest, view, DAILY_LIMIT } from './profile.js';
+import { getProfile, logActivity, editEntry, deleteEntry, equip, setLook, todaysQuest, view, DAILY_LIMIT } from './profile.js';
 
 const fresh = (code) => getProfile(code, { hero: createStarterHero({ focus: 'cardio' }), name: 'Tess', color: '#6fa8dc' });
 
@@ -90,4 +90,20 @@ test('strides cheer in town but never crowd real activities out of the log', () 
   for (let i = 0; i < 30; i++) logActivity(p, { type: 'stride' }, 4);
   assert.equal(p.log[0].type, 'gym');
   assert.equal(p.log.filter((e) => e.type === 'stride').length, 0);
+});
+
+test('entries you logged yourself can be edited and deleted; deleting gives back exactly what it gave', () => {
+  const p = fresh('MMMMM');
+  const before = JSON.stringify(p.hero.attributes) + p.hero.xp;
+  const r = logActivity(p, { type: 'gym', minutes: 45, note: 'legs day', source: 'manual' }, 6);
+  assert.equal(r.entry.minutes, 45);
+  assert.equal(editEntry(p, r.entry.id, { minutes: 30, note: '' }).minutes, 30);
+  assert.equal(p.log[0].note, undefined);
+  deleteEntry(p, r.entry.id, 6);
+  assert.equal(JSON.stringify(p.hero.attributes) + p.hero.xp, before); // as if it never happened
+  assert.equal(p.log.length, 0);
+  assert.equal(logActivity(p, { type: 'gym', source: 'manual' }, 6).counted, true); // the daily slot is free again
+  const auto = logActivity(p, { type: 'quiz' }, 6); // tracked for you: not editable
+  assert.equal(editEntry(p, auto.entry.id, { minutes: 5 }), null);
+  assert.equal(deleteEntry(p, auto.entry.id, 6), null);
 });

@@ -2,7 +2,7 @@
 // Hero (the 3D Hero, its Attributes, gear and look) · Train (today's Just-Right Quest and what grows each Attribute) ·
 // Learn (the live town quiz written by Claude, and Calm) · Settings (link, permissions, reminders, Apple Watch).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Accelerometer, Pedometer } from 'expo-sensors';
 import * as Haptics from 'expo-haptics';
@@ -11,6 +11,7 @@ import {
   Barbell, Bell, Bicycle, BookOpen, Brain, CaretDown, CaretUp, CheckCircle, Drop, Flower, ForkKnife, GearSix, House,
   Crosshair, Crown, Diamond, Fire, HardHat, Leaf, MagicWand, PawPrint, Shield, ShieldStar, Sparkle, Sun, Sword, Waves, Wind,
   Cloud, Flag, Knife, PaintBrush, ShieldCheckered,
+  ChatCircleDots, Church, Coffee, PaperPlaneRight, PencilSimple, Trash,
   LinkBreak, Lock, Moon, PersonSimpleRun, PersonSimpleWalk, ShieldCheck, Sneaker, SwimmingPool, Target, Users, Watch, WifiSlash, SoccerBall,
 } from 'phosphor-react-native';
 import Quiz from './Quiz';
@@ -92,7 +93,7 @@ export default function HeroHome({ t, scheme, code, server, initial, onUnlink })
     }
   }, [celebrate, refresh, sheet]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const log = (type, withOthers = false) => api(`/api/companion/${code}/activity`, { type, withOthers }).then(handle).catch(() => setOffline(true));
+  const log = (type, withOthers = false, details = {}) => api(`/api/companion/${code}/activity`, { type, withOthers, ...details }).then(handle).catch(() => setOffline(true));
   const go = (id) => { if (IN_LEARN[id]) { setLearn(IN_LEARN[id]); setTab('learn'); } else log(id); };
 
   // Live steps from the phone's motion sensor. Every 2,500 steps of the day grow the Hero (the server decides).
@@ -142,7 +143,7 @@ export default function HeroHome({ t, scheme, code, server, initial, onUnlink })
     return () => clearInterval(id);
   }, [steps, api, code]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const props = { t, sheet, log, go, api, code, server, steps, motion, setSheet, handle };
+  const props = { t, sheet, log, go, api, code, server, steps, motion, setSheet, handle, celebrate };
 
   return (
     <View style={styles.fill}>
@@ -385,18 +386,34 @@ function HeroTab({ t, sheet, api, code, server, setSheet }) {
   );
 }
 
-function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
+function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle, setSheet, celebrate }) {
   const [pushing, setPushing] = useState(false);
-  const [together, setTogether] = useState(false);
+  const [editing, setEditing] = useState(null); // { activity } to log something new, or { entry } to edit one
   const act = (id) => sheet.activities.find((a) => a.id === id);
   const toNext = steps === null ? null : STEP_MILESTONE - (steps % STEP_MILESTONE);
   const q = sheet.quest;
+  const mine = sheet.log.filter((e) => e.source === 'manual');
+  const auto = sheet.log.filter((e) => e.source !== 'manual');
+
+  const save = ({ minutes, note, withOthers }) => {
+    if (editing?.entry) {
+      api(`/api/companion/${code}/log/${editing.entry.id}`, { minutes, note }).then((r) => r.sheet && setSheet(r.sheet)).catch(() => {});
+    } else if (editing?.activity) {
+      log(editing.activity.id, withOthers, { minutes, note });
+    }
+    setEditing(null);
+  };
+  const remove = () => {
+    const e = editing?.entry;
+    setEditing(null);
+    if (e) api(`/api/companion/${code}/log/${e.id}/delete`, {}).then((r) => { if (r.sheet) { setSheet(r.sheet); celebrate(`Removed: ${e.label}`, {}); } }).catch(() => {});
+  };
 
   const Tile = ({ a }) => {
     const Icon = ICONS[a.id] || Sneaker;
     const done = a.left === 0;
     return (
-      <Pressable onPress={() => log(a.id, together && a.kind === 'sport')} accessibilityRole="button" accessibilityLabel={a.label}
+      <Pressable onPress={() => setEditing({ activity: a })} accessibilityRole="button" accessibilityLabel={`Log ${a.label}`}
         style={({ pressed }) => [styles.tile, { backgroundColor: t.surface, borderColor: t.line, opacity: done ? 0.55 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
         <View style={[styles.tileIcon, { backgroundColor: t.soft }]}><Icon size={22} color={t.accent} weight="fill" /></View>
         <Text style={[styles.label, { color: t.text }]} numberOfLines={2}>{a.label}</Text>
@@ -404,6 +421,26 @@ function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
       </Pressable>
     );
   };
+
+  const Entry = ({ e }) => (
+    <View style={[styles.logRow, { backgroundColor: t.surface, borderColor: t.line }]}>
+      <View style={styles.flex}>
+        <Text style={[styles.label, { color: t.text }]}>{e.label}</Text>
+        <Text style={[styles.tiny, { color: t.muted }]}>
+          {new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {e.minutes ? ` · ${e.minutes} min` : ''}{e.note ? ` · ${e.note}` : ''}
+        </Text>
+        <View style={[styles.chips, styles.mtSmall]}>
+          {gainLabels(e.gains).map((c) => (
+            <View key={c} style={[styles.chip, { backgroundColor: t.soft }]}><Text style={[styles.chipText, { color: t.accent }]}>{c}</Text></View>
+          ))}
+        </View>
+      </View>
+      {e.source === 'manual'
+        ? <Pressable onPress={() => setEditing({ entry: e })} accessibilityRole="button" accessibilityLabel={`Edit ${e.label}`} style={[styles.editBtn, { backgroundColor: t.soft }]}><PencilSimple size={18} color={t.accent} weight="bold" /></Pressable>
+        : <View style={[styles.chip, { backgroundColor: t.stage }]}><Text style={[styles.chipText, { color: t.text }]}>Auto</Text></View>}
+    </View>
+  );
 
   return (
     <>
@@ -420,10 +457,11 @@ function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
           <View style={styles.chips}>
             {q.suggest.map((id) => {
               const Icon = ICONS[id] || Sneaker;
+              const a = act(id);
               return (
-                <Pressable key={id} onPress={() => go(id)} accessibilityRole="button" style={[styles.questChip, { backgroundColor: '#ffffff2e' }]}>
+                <Pressable key={id} onPress={() => (a && !IN_LEARN[id] ? setEditing({ activity: a }) : go(id))} accessibilityRole="button" style={[styles.questChip, { backgroundColor: '#ffffff2e' }]}>
                   <Icon size={16} color={t.onAccent} weight="fill" />
-                  <Text style={[styles.chipText, { color: t.onAccent }]}>{id === 'meditate' ? 'A calm minute' : id === 'quiz' ? 'Town quiz' : act(id)?.label || id}</Text>
+                  <Text style={[styles.chipText, { color: t.onAccent }]}>{id === 'meditate' ? 'A calm minute' : id === 'quiz' ? 'Town quiz' : a?.label || id}</Text>
                 </Pressable>
               );
             })}
@@ -432,6 +470,11 @@ function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
         </View>
       )}
 
+      {/* Part 1: what the phone, the Watch and the game track for you */}
+      <View style={styles.sectionHead}>
+        <Text style={[styles.h2, { color: t.text }]}>Tracked automatically</Text>
+        <Text style={[styles.tiny, { color: t.muted }]}>Phone, Apple Watch and the town do this for you</Text>
+      </View>
       <View style={[styles.stepsCard, { backgroundColor: t.stage }]}>
         <View style={styles.inline}>
           <Sneaker size={20} color={t.text} weight="fill" />
@@ -440,7 +483,7 @@ function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
         {motion === 'ok' && steps !== null ? (
           <>
             <Text style={[styles.bigNumber, { color: t.text }]}>{steps.toLocaleString()}</Text>
-            <Text style={[styles.small, { color: t.text }]}>Every 250 steps: +2 XP and your Hero cheers in town · {(250 - (steps % 250)).toLocaleString()} to go</Text>
+            <Text style={[styles.small, { color: t.text }]}>Every 250 steps: +2 XP, and your Hero wanders off in town · {(250 - (steps % 250)).toLocaleString()} to go</Text>
             <Text style={[styles.tiny, { color: t.muted }]}>{toNext.toLocaleString()} more steps grow Dexterity and Constitution</Text>
           </>
         ) : motion === 'pending' ? (
@@ -451,30 +494,33 @@ function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
           </Pressable>
         )}
       </View>
-
+      <View style={[styles.stepsCard, { backgroundColor: t.surface, borderWidth: 1, borderColor: t.line }]}>
+        <View style={styles.inline}>
+          <Watch size={20} color={t.accent} weight="fill" />
+          <Text style={[styles.label, { color: t.text }]}>Sleep and resting heart rate</Text>
+        </View>
+        <Text style={[styles.small, { color: t.muted }]}>{q?.why || 'From your Apple Watch (Settings). They size today\'s Quest.'}</Text>
+      </View>
       <Pressable onPress={() => setPushing(true)} accessibilityRole="button"
         style={({ pressed }) => [styles.stepsCard, { backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
         <View style={styles.inline}>
           <Barbell size={20} color={t.accent} weight="fill" />
-          <Text style={[styles.label, styles.flex, { color: t.text }]}>Push-ups, live in town</Text>
+          <Text style={[styles.label, styles.flex, { color: t.text }]}>Push-ups, counted live</Text>
           <Text style={[styles.label, { color: t.accent }]}>Start</Text>
         </View>
-        <Text style={[styles.small, { color: t.muted }]}>Phone on the floor, touch it with your nose on each rep. Your Hero swells in town as you go; every 10 is +1 STR.</Text>
+        <Text style={[styles.small, { color: t.muted }]}>Phone on the floor, touch it with your nose on each rep. Your Hero goes to the Arc and swells as you go; every 10 is +1 STR.</Text>
       </Pressable>
       <PushupCounter t={t} open={pushing} onClose={() => setPushing(false)} api={api} code={code} handle={handle} />
+      {auto.length > 0 && auto.slice(0, 5).map((e, i) => <Entry key={`${e.id || e.at}-${i}`} e={e} />)}
 
-      <View style={styles.between}>
-        <Text style={[styles.h2, { color: t.text }]}>What grows each Attribute</Text>
+      {/* Part 2: what the player logs, with a little edit sheet (how long, with whom, a note) */}
+      <View style={styles.sectionHead}>
+        <Text style={[styles.h2, { color: t.text }]}>Log it yourself</Text>
+        <Text style={[styles.tiny, { color: t.muted }]}>Tap an activity, add details, and it turns into XP in town</Text>
       </View>
-      <View style={[styles.inline, styles.togetherRow, { backgroundColor: t.surface, borderColor: t.line }]}>
-        <Users size={18} color={t.accent} weight="fill" />
-        <Text style={[styles.small, styles.flex, { color: t.text }]}>Did it with friends? Sports also grow Charisma.</Text>
-        <Switch value={together} onValueChange={setTogether} trackColor={{ true: t.accent }} />
-      </View>
-
       {Object.entries(ATTR).map(([k, a]) => {
         const acts = sheet.activities.filter((x) => TILE_KINDS.has(x.kind) && x.grows.includes(k));
-        const extra = k === 'intelligence' ? 'meditate' : null; // Père Anselme's calm minute and the town quiz live in Learn
+        if (!acts.length) return null;
         return (
           <View key={k} style={[styles.attrCard, { backgroundColor: t.surface, borderColor: q?.attribute === k ? t.accent : t.line, borderWidth: q?.attribute === k ? 2 : 1 }]}>
             <View style={styles.between}>
@@ -486,15 +532,9 @@ function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
             </View>
             {sheet.attributeInfo?.[k] && <Text style={[styles.tiny, { color: t.muted }]}>In town: {sheet.attributeInfo[k].power}</Text>}
             <View style={styles.tiles}>{acts.map((x) => <Tile key={x.id} a={x} />)}</View>
-            {extra && (
-              <Pressable onPress={() => go(extra)} accessibilityRole="button">
-                <Text style={[styles.small, { color: t.accent }]}>Or a calm minute or the town quiz in Learn</Text>
-              </Pressable>
-            )}
           </View>
         );
       })}
-
       <View style={[styles.attrCard, { backgroundColor: t.surface, borderColor: t.line }]}>
         <View style={styles.between}>
           <Text style={[styles.label, { color: t.text }]}>Mana and Cooking</Text>
@@ -507,20 +547,68 @@ function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
       <Text style={[styles.h2, { color: t.text }]}>What grew your Hero today</Text>
       {sheet.log.length === 0 ? (
         <Text style={[styles.body, { color: t.muted }]}>Nothing yet today. Pick one thing above. A rest day is a good day too.</Text>
-      ) : sheet.log.slice(0, 8).map((e, i) => (
-        <View key={`${e.at}-${e.type}-${i}`} style={[styles.logRow, { backgroundColor: t.surface, borderColor: t.line }]}>
-          <View style={styles.flex}>
-            <Text style={[styles.label, { color: t.text }]}>{e.label}</Text>
-            <Text style={[styles.tiny, { color: t.muted }]}>{new Date(e.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
-          </View>
-          <View style={[styles.chips, styles.right]}>
-            {gainLabels(e.gains).map((c) => (
-              <View key={c} style={[styles.chip, { backgroundColor: t.soft }]}><Text style={[styles.chipText, { color: t.accent }]}>{c}</Text></View>
-            ))}
-          </View>
-        </View>
-      ))}
+      ) : (
+        <>
+          {mine.map((e, i) => <Entry key={`${e.id || e.at}-${i}`} e={e} />)}
+          {mine.length === 0 && <Text style={[styles.small, { color: t.muted }]}>Only tracked things so far. What you log shows here, and you can edit or delete it.</Text>}
+        </>
+      )}
+
+      <LogSheet t={t} editing={editing} onClose={() => setEditing(null)} onSave={save} onDelete={remove} />
     </>
+  );
+}
+
+// The little edit menu: log a new activity, or fix / delete one you logged. Minutes and notes are for you:
+// rewards never depend on volume, showing up is what counts.
+const MINUTES = [10, 20, 30, 45, 60, 90];
+function LogSheet({ t, editing, onClose, onSave, onDelete }) {
+  const e = editing?.entry;
+  const a = editing?.activity;
+  const [minutes, setMinutes] = useState(null);
+  const [note, setNote] = useState('');
+  const [withOthers, setWithOthers] = useState(false);
+  useEffect(() => {
+    setMinutes(e?.minutes ?? (a?.kind === 'sport' ? 30 : null));
+    setNote(e?.note ?? '');
+    setWithOthers(false);
+  }, [editing]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!editing) return null;
+  const sporty = a ? a.kind === 'sport' && !a.together : false;
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.sheetScrim} onPress={onClose} accessibilityLabel="Close" />
+      <View style={[styles.sheet, { backgroundColor: t.surface }]}>
+        <View style={[styles.sheetGrip, { backgroundColor: t.line }]} />
+        <Text style={[styles.h2, { color: t.text, marginTop: 0 }]}>{e ? `Edit: ${e.label}` : a.label}</Text>
+        <Text style={[styles.label, { color: t.text }]}>How long?</Text>
+        <View style={styles.chips}>
+          {MINUTES.map((m) => (
+            <Pressable key={m} onPress={() => setMinutes(minutes === m ? null : m)} style={[styles.choice, { backgroundColor: minutes === m ? t.accent : t.soft }]}>
+              <Text style={[styles.chipText, { color: minutes === m ? t.onAccent : t.text }]}>{m} min</Text>
+            </Pressable>
+          ))}
+        </View>
+        {sporty && (
+          <View style={styles.between}>
+            <View style={styles.inline}><Users size={18} color={t.accent} weight="fill" /><Text style={[styles.label, { color: t.text }]}>With friends (+1 CHA, Écus)</Text></View>
+            <Switch value={withOthers} onValueChange={setWithOthers} trackColor={{ true: t.accent }} />
+          </View>
+        )}
+        <TextInput value={note} onChangeText={setNote} placeholder="A note, if you like (where, with whom)" placeholderTextColor={t.muted} maxLength={80}
+          style={[styles.noteInput, { color: t.text, backgroundColor: t.soft }]} />
+        <Text style={[styles.tiny, { color: t.muted }]}>Rewards don't depend on minutes: showing up is what counts.</Text>
+        <Pressable onPress={() => onSave({ minutes, note, withOthers })} accessibilityRole="button" style={[styles.sheetPrimary, { backgroundColor: t.accent }]}>
+          <Text style={[styles.label, { color: t.onAccent }]}>{e ? 'Save changes' : 'Log it'}</Text>
+        </Pressable>
+        {e && (
+          <Pressable onPress={onDelete} accessibilityRole="button" style={[styles.inline, styles.sheetDelete]}>
+            <Trash size={18} color={t.warn} weight="bold" />
+            <Text style={[styles.label, { color: t.warn }]}>Delete this entry</Text>
+          </Pressable>
+        )}
+      </View>
+    </Modal>
   );
 }
 
@@ -552,11 +640,59 @@ function PushupCounter({ t, open, onClose, api, code, handle }) {
   );
 }
 
+// Learn is hosted by two townsfolk of Lutèce: Gus runs quiz night at his café, Père Anselme leads the breath
+// circle at Notre-Dame. Your Hero walks to them in town, and you can talk to them from here (Claude, care-filtered).
+const HOSTS = {
+  quiz: { npc: 'gus', name: 'Gus', where: 'Café du Chaudron', Icon: Coffee, color: '#b45309',
+    line: 'Quiz night at my café! Answer with the whole town. Your Hero heads over to my terrace.' },
+  calm: { npc: 'anselme', name: 'Père Anselme', where: 'Notre-Dame', Icon: Church, color: '#5b52d6',
+    line: 'Come sit in the breath circle on the parvis. Breathing together counts double.' },
+};
+
+function NpcCard({ t, server, host }) {
+  const [reply, setReply] = useState(host.line);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setReply(host.line); setText(''); }, [host]);
+  const ask = async () => {
+    const message = text.trim();
+    if (!message || busy) return;
+    setBusy(true);
+    setText('');
+    try {
+      const r = await fetch(`${server}/api/npc`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ npc: host.npc, message }) });
+      setReply((await r.json()).reply || host.line);
+    } catch { setReply(`${host.name} is busy with another guest. Try again in a moment.`); }
+    setBusy(false);
+  };
+  return (
+    <View style={[styles.npcCard, { backgroundColor: t.surface, borderColor: t.line }]}>
+      <View style={styles.inline}>
+        <View style={[styles.npcAvatar, { backgroundColor: host.color }]}><host.Icon size={22} color="#fff" weight="fill" /></View>
+        <View style={styles.flex}>
+          <Text style={[styles.label, { color: t.text }]}>{host.name}</Text>
+          <Text style={[styles.tiny, { color: t.muted }]}>{host.where} · your Hero walks here in town</Text>
+        </View>
+      </View>
+      <View style={[styles.npcReply, { backgroundColor: t.soft }]}>
+        {busy ? <ActivityIndicator color={t.accent} /> : <Text style={[styles.small, { color: t.text }]}>{reply}</Text>}
+      </View>
+      <View style={styles.npcInputRow}>
+        <TextInput value={text} onChangeText={setText} onSubmitEditing={ask} placeholder={`Ask ${host.name}…`} placeholderTextColor={t.muted}
+          maxLength={200} returnKeyType="send" style={[styles.noteInput, styles.flex, { color: t.text, backgroundColor: t.soft }]} />
+        <Pressable onPress={ask} accessibilityRole="button" accessibilityLabel={`Send to ${host.name}`} style={[styles.editBtn, { backgroundColor: t.accent }]}>
+          <PaperPlaneRight size={18} color={t.onAccent} weight="fill" />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 function LearnTab({ t, sheet, server, code, sub, setSub, onQuiz, onCalm }) {
   return (
     <>
       <View style={[styles.segment, { backgroundColor: t.soft }]}>
-        {[['quiz', 'Town quiz', Brain], ['calm', 'Calm', Flower]].map(([k, label, Icon]) => (
+        {[['quiz', 'Quiz with Gus', Brain], ['calm', 'Calm with Anselme', Flower]].map(([k, label, Icon]) => (
           <Pressable key={k} onPress={() => setSub(k)} accessibilityRole="tab" accessibilityState={{ selected: sub === k }}
             style={[styles.segmentItem, sub === k && { backgroundColor: t.surface }]}>
             <Icon size={18} color={sub === k ? t.accent : t.muted} weight={sub === k ? 'fill' : 'regular'} />
@@ -564,10 +700,11 @@ function LearnTab({ t, sheet, server, code, sub, setSub, onQuiz, onCalm }) {
           </Pressable>
         ))}
       </View>
+      <NpcCard t={t} server={server} host={HOSTS[sub]} />
       <Text style={[styles.small, { color: t.muted }]}>
         {sub === 'quiz'
           ? 'Everyone in town answers the same question at once. Claude writes them live, and code checks each one against our care rules. A right answer grows Intelligence.'
-          : 'One minute of guided breathing, together with whoever else is in the circle. Grows Intelligence, which powers your spells.'}
+          : 'One minute of guided breathing, together with whoever else is in the circle. Grows Intelligence; together it counts double.'}
       </Text>
       {sub === 'quiz'
         ? <Quiz t={t} f={F} server={server} code={code} onReward={onQuiz} />
@@ -723,6 +860,19 @@ const styles = StyleSheet.create({
   questTitle: { fontFamily: F.bold, fontSize: 26, letterSpacing: -0.4 },
   questChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12 },
   stepsCard: { borderRadius: 24, padding: 18, gap: 6 },
+  sectionHead: { gap: 2, marginTop: 8 },
+  mtSmall: { marginTop: 6 },
+  editBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  sheetScrim: { flex: 1, backgroundColor: 'rgba(29, 27, 58, 0.3)' },
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingBottom: 40, gap: 14 },
+  sheetGrip: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3 },
+  noteInput: { fontFamily: F.regular, fontSize: 15, borderRadius: 14, padding: 14 },
+  sheetPrimary: { borderRadius: 999, paddingVertical: 16, alignItems: 'center' },
+  sheetDelete: { alignSelf: 'center', paddingVertical: 6 },
+  npcCard: { borderRadius: 24, padding: 16, gap: 10, borderWidth: 1 },
+  npcAvatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  npcReply: { borderRadius: 18, padding: 12 },
+  npcInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pushPad: { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 },
   pushHint: { fontFamily: F.semi, fontSize: 18, opacity: 0.9 },
   pushCount: { fontFamily: F.bold, fontSize: 140, lineHeight: 150, fontVariant: ['tabular-nums'] },
