@@ -6,7 +6,7 @@ import { ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
 import { createStarterHero } from './party.js';
 import { getProfile, MODELS, profiles, todaysQuest } from './profile.js';
-import { resolveCollision } from './collision.js';
+import { resolveCollision, isWalkable, hasClearPath } from './collision.js';
 import { careSafe } from './care.js';
 import { NPCS, PLACES, TOGETHER_RADIUS, mentionedNpc } from './paris.js';
 
@@ -31,9 +31,29 @@ const CHAT_GAP_MS = 800; // one message per player per 0.8s
 const SIZE = 54; // open-world town bounds
 const SPEED = 7.5; // units per second (supports sprint)
 const clamp = (v) => Math.max(-SIZE, Math.min(SIZE, Number(v) || 0));
-const rand = () => (Math.random() * 2 - 1) * 26;
+const rand = () => (Math.random() * 2 - 1) * 24;
 const STROLL = 10; // real steps walk your Hero around this ring
 const RAD_PER_STEP = 0.002; // ~100 real steps = 2 units of stroll
+
+function pickSafeSpawn(spread = 16) {
+  for (let i = 0; i < 25; i++) {
+    const x = (Math.random() * 2 - 1) * spread;
+    const z = (Math.random() * 2 - 1) * Math.min(spread, 12);
+    if (isWalkable(x, z)) return { x, z };
+  }
+  return resolveCollision(0, 4.5, 0);
+}
+
+function pickNpcTarget(fromX, fromZ) {
+  for (let i = 0; i < 16; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 3 + Math.random() * 10;
+    const tx = clamp(fromX + Math.cos(angle) * dist);
+    const tz = Math.min(13.8, clamp(fromZ + Math.sin(angle) * dist));
+    if (hasClearPath(fromX, fromZ, tx, tz)) return { x: tx, z: tz };
+  }
+  return null;
+}
 
 // ponytail: Synthetic Heroes wander at random; drive them from Thryve profiles once the data loader exists.
 const SYNTHETIC = [
@@ -76,9 +96,10 @@ export class TownRoom extends Room {
       this.npcPlan.set(id, { i: 0, wait: 0 });
     }
     SYNTHETIC.forEach(([name, color], i) => {
+      const sp = pickSafeSpawn(14);
       this.state.heroes.set(`synthetic-${i}`, new Hero({
         model: ['barbarian', 'mage', 'rogue', 'rogue_hooded', 'knight'][i % 5],
-        name, color, x: rand(), z: rand(), synthetic: true, level: 2 + i, hair: HAIRS[i % HAIRS.length], ...DEFAULT_LOADOUT }));
+        name, color, x: sp.x, z: sp.z, synthetic: true, level: 2 + i, hair: HAIRS[i % HAIRS.length], ...DEFAULT_LOADOUT }));
     });
     this.setSimulationInterval((dt) => this.tick(dt / 1000), 50);
   }
@@ -104,8 +125,9 @@ export class TownRoom extends Room {
       }
       this.players.set(client.sessionId, player);
     }
+    const sp = pickSafeSpawn(6);
     this.state.heroes.set(client.sessionId, new Hero({
-      name, color, model, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT, head, cape }));
+      name, color, model, x: sp.x, z: sp.z, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT, head, cape }));
     this.bind(client.sessionId, String(options.code || '').toUpperCase(), {
       focus: options.focus,
       sleep: options.sleep,
@@ -291,16 +313,27 @@ export class TownRoom extends Room {
         this.targets.set(id, { x: coach.x + 1.3 * Math.cos(a), z: coach.z + 1.3 * Math.sin(a) });
       }
       if (hero.synthetic && (!this.targets.has(id) || Math.random() < 0.01)) {
-        this.targets.set(id, { x: rand(), z: rand() });
+        const nextTarget = pickNpcTarget(hero.x, hero.z);
+        if (nextTarget) this.targets.set(id, nextTarget);
       }
       const t = this.targets.get(id);
       if (!t) return;
       const dx = t.x - hero.x, dz = t.z - hero.z, d = Math.hypot(dx, dz);
-      if (d < 0.05) return;
-      const step = Math.min(d, SPEED * dt);
-      const next = resolveCollision(hero.x + (dx / d) * step, hero.z + (dz / d) * step);
+      if (d < 0.05) {
+        if (hero.synthetic) this.targets.delete(id);
+        return;
+      }
+      const step = Math.min(d, (hero.synthetic ? 3.2 : SPEED) * dt);
+      const wantX = hero.x + (dx / d) * step;
+      const wantZ = hero.z + (dz / d) * step;
+      const next = resolveCollision(wantX, wantZ, 0);
+      const moved = Math.hypot(next.x - hero.x, next.z - hero.z);
       hero.x = next.x;
       hero.z = next.z;
+      // If a synthetic NPC was blocked by an obstacle or river bank, abandon target so it re-routes cleanly.
+      if (hero.synthetic && moved < step * 0.45) {
+        this.targets.delete(id);
+      }
     });
   }
 }

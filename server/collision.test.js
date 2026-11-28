@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCollision, getGroundHeight, TOWN_RADIUS } from './collision.js';
+import { resolveCollision, getGroundHeight, isWalkable, hasClearPath, TOWN_RADIUS } from './collision.js';
 
 test('pushes hero out of center well', () => {
   const res = resolveCollision(0.2, 0.2);
@@ -13,7 +13,7 @@ test('pushes hero out of the inn', () => {
 });
 
 test('clamps hero within town radius', () => {
-  const res = resolveCollision(30, 0);
+  const res = resolveCollision(60, 0);
   assert.ok(Math.hypot(res.x, res.z) <= TOWN_RADIUS + 0.001);
 });
 
@@ -47,4 +47,12 @@ test('allows standing on climbable platforms when jumping high enough', () => {
   const onRoof = resolveCollision(0, -7, 3.2);
   assert.equal(onRoof.x, 0);
   assert.equal(onRoof.z, -7);
+});
+
+test('isWalkable and hasClearPath reject obstacles and river crossings for NPCs', () => {
+  assert.equal(isWalkable(0, 4), true); // open plaza
+  assert.equal(isWalkable(0, -7), false); // inside tavern
+  assert.equal(isWalkable(4, 19.0), false); // inside river
+  assert.equal(hasClearPath(-3, 4, 3, 4), true); // clear south plaza path
+  assert.equal(hasClearPath(-4, -7, 4, -7), false); // straight through tavern
 });

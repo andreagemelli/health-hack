@@ -159,6 +159,50 @@ test('the run ends when every hero is down, and restart resets upgrades', () => 
   assert.notEqual(hero.damage, 99);
 });
 
+test('sword melee cleave hits nearby enemies with 3-hit combo and knockback', () => {
+  const room = makeRoom();
+  const hero = join(room, 's1');
+  hero.weaponKind = 'sword';
+  wakeEnemies(room);
+  const [eid, enemy] = [...room.state.enemies.entries()][0];
+  enemy.x = hero.x + 2.0;
+  enemy.z = hero.z;
+  const startHp = enemy.hp;
+  const startX = enemy.x;
+
+  room.manualAttack('s1');
+  assert.ok(enemy.hp < startHp, 'sword melee cleaved enemy');
+  assert.ok(enemy.x > startX, 'sword cleave knocked enemy back');
+  assert.equal(hero.combo, 1);
+  assert.ok(eid);
+});
+
+test('parry blocks damage and reflects enemy projectiles back at double damage', () => {
+  const room = makeRoom();
+  const hero = join(room, 'p1');
+  assert.equal(room.castParry('p1'), true);
+  assert.ok(hero.parryActive > 0);
+
+  const pid = room.spawnProjectile(hero.x + 0.3, hero.z, -5, 0, true, '#ff4d6d', 12);
+  const hpBefore = hero.hp;
+  room.tick(0.05);
+  const p = room.state.projectiles.get(pid);
+  assert.equal(hero.hp, hpBefore, 'parry blocked damage');
+  assert.equal(p.fromEnemy, false, 'projectile reflected back to enemies');
+  assert.ok(p.vx > 0, 'reflected projectile reversed velocity');
+  assert.ok(p.damage > 20, 'reflected projectile deals boosted damage');
+});
+
+test('weapon switch changes stance between sword, bow, and staff', () => {
+  const room = makeRoom();
+  const hero = join(room, 'w1');
+  assert.equal(room.switchWeapon('w1', 'bow'), true);
+  assert.equal(hero.weaponKind, 'bow');
+  assert.equal(room.switchWeapon('w1', 'staff'), true);
+  assert.equal(hero.weaponKind, 'staff');
+  assert.equal(room.switchWeapon('w1', 'invalid'), false);
+});
+
 test('a Hero joining during intermission is offered an upgrade too', () => {
   const room = makeRoom();
   join(room, 'c1');
@@ -195,7 +239,7 @@ function hitSetup(heroCrit, pierce) {
   const [id, enemy] = [...room.state.enemies.entries()][0];
   [...room.state.enemies.keys()].filter((k) => k !== id).forEach((k) => room.state.enemies.delete(k));
   enemy.hp = enemy.maxHp = 1000;
-  room.spawnProjectile(enemy.x, enemy.z, 0, 0, false, '#fff', 20, pierce, 'c1');
+  room.spawnProjectile(enemy.x, enemy.z, 0, 0, false, '#fff', 20, pierce, 'c1', 'wave'); // not 'arrow': arrows add +0.1 crit, which would make crit=0 flaky
   return { room, enemy };
 }
 

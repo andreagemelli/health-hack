@@ -2,6 +2,7 @@ import { Room } from 'colyseus';
 import { schema, t, MapSchema } from '@colyseus/schema';
 import { verifyToken } from './auth.js';
 import { profiles } from './profile.js';
+import { GEAR_BY_ID } from './gear.js';
 import { UPGRADES } from './upgrades.js';
 import { ECUS, earn } from './shop.js';
 import { deriveHeroStats } from './stats.js';
@@ -83,6 +84,10 @@ const DungeonHero = schema({
   pierce: t.number(),
   kills: t.number(),
   dealt: t.number(),
+  weaponKind: t.string(), // 'sword' | 'bow' | 'staff'
+  combo: t.number(), // 0..3 combo step
+  parryCd: t.number(),
+  parryActive: t.number(),
   earned: t.number(), // Écus earned this run (waves cleared, coins from spell kills)
   upgrades: t.string(), // comma-separated picks this run
   choices: t.string(), // comma-separated pending offer, '' when none
@@ -105,6 +110,7 @@ const Projectile = schema({
   fromEnemy: t.boolean(),
   color: t.string(),
   damage: t.number(),
+  kind: t.string(), // 'arrow' | 'orb' | 'wave' | 'enemy'
 });
 
 const Loot = schema({
@@ -171,6 +177,8 @@ export class DungeonRoom extends Room {
   lootTtl = new Map();
   dashTimes = new Map();
   hurtAcc = new Map();
+  slams = []; // telegraphed boss AoE slams: { x, z, r, t }
+  bossSlamCd = 4.2;
   codes = new Map(); // sessionId -> Companion code, to pay Écus into the Hero's profile
   spellIds = new Set(); // projectiles fired by a spell
   fx = [];
@@ -186,6 +194,9 @@ export class DungeonRoom extends Room {
     },
     ability: (client) => this.castAbility(client.sessionId),
     dash: (client) => this.castDash(client.sessionId),
+    parry: (client) => this.castParry(client.sessionId),
+    attack: (client) => this.manualAttack(client.sessionId),
+    weapon: (client, msg) => this.switchWeapon(client.sessionId, String(msg?.kind || '')),
     upgrade: (client, msg) => this.applyUpgrade(client.sessionId, String(msg?.kind || '')),
     restart: () => {
       if (this.state.status === 'gameover') this.resetRun();
@@ -220,6 +231,8 @@ export class DungeonRoom extends Room {
     const code = String(options.code || '').toUpperCase();
     const prof = code ? profiles.get(code) : null;
     const level = prof?.hero?.level ?? 1;
+    const equippedWeapon = GEAR_BY_ID[prof?.loadout?.weapon];
+    const weaponKind = ['sword', 'bow', 'staff'].includes(equippedWeapon?.kind) ? equippedWeapon.kind : 'sword';
     const derived = deriveHeroStats(prof?.hero || {});
     const { maxHp, damage, speed, crit, fireDelay, pierce, abilityCd, startShield } = derived;
     if (code) this.codes.set(client.sessionId, code);
@@ -248,6 +261,10 @@ export class DungeonRoom extends Room {
       pierce,
       kills: 0,
       dealt: 0,
+      weaponKind,
+      combo: 0,
+      parryCd: 0,
+      parryActive: 0,
       earned: 0,
       upgrades: '',
       choices: '',
@@ -296,6 +313,8 @@ export class DungeonRoom extends Room {
   }
 
   resetRun() {
+    this.slams = [];
+    this.bossSlamCd = 4.2;
     this.state.wave = 1;
     this.state.score = 0;
     this.state.status = 'active';
@@ -361,12 +380,51 @@ export class DungeonRoom extends Room {
     this.emit({ t: 'wave', w: wave, boss: isBoss ? 1 : 0 });
   }
 
-  spawnProjectile(x, z, vx, vz, fromEnemy, color, damage = 18, pierce = 0, owner = null) {
+  spawnProjectile(x, z, vx, vz, fromEnemy, color, damage = 18, pierce = 0, owner = null, kind = null) {
     const id = `p-${this.nextId++}`;
-    this.state.projectiles.set(id, new Projectile({ x, z, vx, vz, fromEnemy, color, damage }));
+    const pKind = kind || (fromEnemy ? 'enemy' : 'arrow');
+    this.state.projectiles.set(id, new Projectile({ x, z, vx, vz, fromEnemy, color, damage, kind: pKind }));
     if (owner) this.owners.set(id, owner);
     if (pierce > 0) this.pierced.set(id, { left: pierce, hit: new Set() });
     return id;
+  }
+
+  switchWeapon(sessionId, kind) {
+    const hero = this.state.heroes.get(sessionId);
+    if (!hero || !['sword', 'bow', 'staff'].includes(kind)) return false;
+    hero.weaponKind = kind;
+    hero.combo = 0;
+    return true;
+  }
+
+  castParry(sessionId) {
+    const hero = this.state.heroes.get(sessionId);
+    if (!hero || !hero.alive || hero.parryCd > 0 || this.state.status !== 'active') return false;
+    hero.parryActive = 0.65;
+    hero.parryCd = 3.5;
+    this.emit({ t: 'parry', id: sessionId, x: hero.x, z: hero.z });
+    return true;
+  }
+
+  applyEnemyDamage(eid, enemy, amount, attackerId, critBonus = 0, knockX = 0, knockZ = 0) {
+    const attacker = attackerId ? this.state.heroes.get(attackerId) : null;
+    const critChance = Math.min(1, (attacker?.crit ?? 0.05) + critBonus);
+    const crit = Math.random() < critChance;
+    const dmg = Math.max(1, Math.round(amount * (crit ? 1.85 : 1)));
+    enemy.hp -= dmg;
+    if (attacker) attacker.dealt += dmg;
+    if (knockX !== 0 || knockZ !== 0) {
+      const resist = enemy.kind === 'boss' ? 0.25 : 1;
+      const pos = resolveArenaPos(enemy.x + knockX * resist, enemy.z + knockZ * resist, this.biomeCfg.pillars);
+      enemy.x = pos.x;
+      enemy.z = pos.z;
+    }
+    this.emit({ t: 'hit', x: enemy.x, z: enemy.z, a: dmg, c: crit ? 1 : 0 });
+    if (enemy.hp <= 0) {
+      this.killEnemy(eid, enemy, attackerId);
+      return true;
+    }
+    return false;
   }
 
   castDash(sessionId) {
@@ -380,9 +438,46 @@ export class DungeonRoom extends Room {
     const mag = Math.hypot(inp.dx, inp.dz);
     const dx = mag > 0.05 ? inp.dx / mag : 0;
     const dz = mag > 0.05 ? inp.dz / mag : -1;
-    const pos = resolveArenaPos(hero.x + dx * 3.2, hero.z + dz * 3.2, this.biomeCfg.pillars);
+    const startX = hero.x;
+    const startZ = hero.z;
+    const pos = resolveArenaPos(hero.x + dx * 3.4, hero.z + dz * 3.4, this.biomeCfg.pillars);
     hero.x = pos.x;
     hero.z = pos.z;
+
+    // Weapon-specific dash mechanic!
+    if (hero.weaponKind === 'sword') {
+      // Dash-Strike: slash enemies along the dash path
+      const midX = (startX + pos.x) / 2;
+      const midZ = (startZ + pos.z) / 2;
+      this.emit({ t: 'slash', x: midX, z: midZ, a: Math.atan2(dz, dx), r: 3.4, heavy: 1 });
+      [...this.state.enemies.entries()].forEach(([eid, e]) => {
+        if (e.spawn > 0) return;
+        if (Math.hypot(e.x - midX, e.z - midZ) < 2.6) {
+          this.applyEnemyDamage(eid, e, hero.damage * 1.2, sessionId, 0.1, dx * 1.4, dz * 1.4);
+        }
+      });
+    } else if (hero.weaponKind === 'staff') {
+      // Arcane Blink: shockwave at departure
+      this.emit({ t: 'blast', x: startX, z: startZ, r: 3.0 });
+      [...this.state.enemies.entries()].forEach(([eid, e]) => {
+        if (e.spawn > 0) return;
+        const d = Math.hypot(e.x - startX, e.z - startZ);
+        if (d < 3.0) {
+          const kx = d > 0.05 ? ((e.x - startX) / d) * 1.6 : 0;
+          const kz = d > 0.05 ? ((e.z - startZ) / d) * 1.6 : 0;
+          this.applyEnemyDamage(eid, e, hero.damage * 0.95, sessionId, 0, kx, kz);
+        }
+      });
+    } else {
+      // Bow Backstep: caltrop snare burst at departure
+      this.emit({ t: 'blast', x: startX, z: startZ, r: 2.3 });
+      [...this.state.enemies.entries()].forEach(([eid, e]) => {
+        if (e.spawn > 0) return;
+        if (Math.hypot(e.x - startX, e.z - startZ) < 2.3) {
+          this.applyEnemyDamage(eid, e, hero.damage * 0.85, sessionId, 0.15, -dx * 1.1, -dz * 1.1);
+        }
+      });
+    }
     return true;
   }
 
@@ -442,6 +537,11 @@ export class DungeonRoom extends Room {
 
   damageHero(hero, amount, id) {
     if (!hero.alive) return;
+    if (hero.parryActive > 0) {
+      // Blocked cleanly by active Parry!
+      this.emit({ t: 'parry', id, x: hero.x, z: hero.z });
+      return;
+    }
     const absorbed = Math.min(hero.shield, amount);
     hero.shield -= absorbed;
     hero.hp = Math.max(0, hero.hp - (amount - absorbed));
@@ -481,17 +581,129 @@ export class DungeonRoom extends Room {
     }
   }
 
+  findNearestEnemy(hero) {
+    let nearest = null;
+    let bestDist = Infinity;
+    this.state.enemies.forEach((e) => {
+      if (e.spawn > 0) return;
+      const d = Math.hypot(e.x - hero.x, e.z - hero.z);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = e;
+      }
+    });
+    return { nearest, bestDist };
+  }
+
+  manualAttack(sessionId) {
+    const hero = this.state.heroes.get(sessionId);
+    if (!hero || !hero.alive || this.state.status !== 'active') return false;
+    if ((this.fireTimers.get(sessionId) ?? 0) > 0) return false;
+    const { nearest, bestDist } = this.findNearestEnemy(hero);
+    if (!nearest || bestDist >= 18) return false;
+    this.performWeaponAttack(sessionId, hero, nearest, bestDist);
+    return true;
+  }
+
+  performWeaponAttack(id, hero, nearest, bestDist) {
+    const baseAngle = Math.atan2(nearest.z - hero.z, nearest.x - hero.x);
+    const nextCombo = (hero.combo % 3) + 1;
+    hero.combo = nextCombo;
+    const isFinisher = nextCombo === 3;
+    const n = Math.max(1, hero.multishot);
+    const kind = hero.weaponKind || 'sword';
+
+    if (kind === 'sword' && bestDist <= 3.85) {
+      // True Melee Cleave with 3-hit combo & knockback!
+      const isWhirlwind = isFinisher;
+      const range = isWhirlwind ? 4.3 : 3.85;
+      const maxArc = isWhirlwind ? Math.PI : 1.2; // 360° on 3rd hit, ~138° on hits 1-2
+      const mult = isFinisher ? 1.65 : nextCombo === 2 ? 1.15 : 1.0;
+      const kb = isFinisher ? 2.1 : 1.15;
+      this.emit({ t: 'slash', x: hero.x, z: hero.z, a: baseAngle, r: range, heavy: isFinisher ? 1 : 0 });
+      [...this.state.enemies.entries()].forEach(([eid, e]) => {
+        if (e.spawn > 0) return;
+        const dx = e.x - hero.x;
+        const dz = e.z - hero.z;
+        const d = Math.hypot(dx, dz);
+        if (d > range) return;
+        const ea = Math.atan2(dz, dx);
+        const diff = Math.abs(((ea - baseAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        if (diff <= maxArc) {
+          const kx = d > 0.05 ? (dx / d) * kb : Math.cos(baseAngle) * kb;
+          const kz = d > 0.05 ? (dz / d) * kb : Math.sin(baseAngle) * kb;
+          this.applyEnemyDamage(eid, e, hero.damage * mult, id, isFinisher ? 0.15 : 0, kx, kz);
+        }
+      });
+      this.emit({ t: 'shot', id });
+      this.fireTimers.set(id, (hero.fireDelay || BASE_FIRE_DELAY) * (isFinisher ? 1.15 : 0.92));
+      return;
+    }
+
+    if (kind === 'bow') {
+      // High-velocity precision arrows; 3rd shot is a Charged Piercing Arrow!
+      const speed = PROJ_SPEED * 1.45;
+      const mult = isFinisher ? 1.5 : 1.0;
+      const bonusPierce = isFinisher ? hero.pierce + 1 : hero.pierce;
+      const color = isFinisher ? '#ffd166' : '#fef08a';
+      for (let i = 0; i < n; i++) {
+        const a = baseAngle + (i - (n - 1) / 2) * 0.12;
+        this.spawnProjectile(hero.x, hero.z, Math.cos(a) * speed, Math.sin(a) * speed, false, color, Math.round(hero.damage * mult), bonusPierce, id, 'arrow');
+      }
+      this.emit({ t: 'shot', id });
+      this.fireTimers.set(id, (hero.fireDelay || BASE_FIRE_DELAY) * 0.85);
+      return;
+    }
+
+    if (kind === 'staff') {
+      // Explosive Arcane Orbs (+ Chain Lightning on 3rd cast!)
+      const speed = PROJ_SPEED * 0.92;
+      const color = isFinisher ? '#38bdf8' : '#c084fc';
+      for (let i = 0; i < n; i++) {
+        const a = baseAngle + (i - (n - 1) / 2) * 0.16;
+        this.spawnProjectile(hero.x, hero.z, Math.cos(a) * speed, Math.sin(a) * speed, false, color, Math.round(hero.damage * (isFinisher ? 1.25 : 0.95)), hero.pierce, id, 'orb');
+      }
+      if (isFinisher) {
+        // Chain lightning arcs to up to 2 nearby enemies
+        let chained = 0;
+        [...this.state.enemies.entries()].forEach(([eid, e]) => {
+          if (chained >= 2 || e.spawn > 0) return;
+          if (Math.hypot(e.x - hero.x, e.z - hero.z) < 9.5) {
+            this.applyEnemyDamage(eid, e, hero.damage * 0.65, id, 0.1);
+            this.emit({ t: 'blast', x: e.x, z: e.z, r: 1.6 });
+            chained += 1;
+          }
+        });
+      }
+      this.emit({ t: 'shot', id });
+      this.fireTimers.set(id, (hero.fireDelay || BASE_FIRE_DELAY) * 1.08);
+      return;
+    }
+
+    // Sword ranged fallback: Crescent Blade Wave
+    for (let i = 0; i < n; i++) {
+      const a = baseAngle + (i - (n - 1) / 2) * 0.15;
+      this.spawnProjectile(hero.x, hero.z, Math.cos(a) * (PROJ_SPEED * 1.1), Math.sin(a) * (PROJ_SPEED * 1.1), false, '#ffd166', hero.damage, hero.pierce, id, 'wave');
+    }
+    this.emit({ t: 'shot', id });
+    this.fireTimers.set(id, hero.fireDelay || BASE_FIRE_DELAY);
+  }
+
   moveHeroes(dt, canShoot) {
     const pillars = this.biomeCfg.pillars;
     this.state.heroes.forEach((hero, id) => {
       if (!hero.alive) return;
       hero.cooldown = Math.max(0, hero.cooldown - dt);
+      hero.parryCd = Math.max(0, hero.parryCd - dt);
+      hero.parryActive = Math.max(0, hero.parryActive - dt);
       const inp = this.inputs.get(id) || { dx: 0, dz: 0 };
       const mag = Math.hypot(inp.dx, inp.dz);
       if (mag > 0.05) {
         const pos = resolveArenaPos(hero.x + (inp.dx / mag) * hero.speed * dt, hero.z + (inp.dz / mag) * hero.speed * dt, pillars);
         hero.x = pos.x;
         hero.z = pos.z;
+        const curTimer = this.fireTimers.get(id) ?? 0;
+        if (curTimer > 0) this.fireTimers.set(id, Math.max(0, curTimer - dt));
         return;
       }
       if (!canShoot) return;
@@ -500,28 +712,12 @@ export class DungeonRoom extends Room {
         this.fireTimers.set(id, nextFire);
         return;
       }
-      let nearest = null;
-      let bestDist = Infinity;
-      this.state.enemies.forEach((e) => {
-        if (e.spawn > 0) return;
-        const d = Math.hypot(e.x - hero.x, e.z - hero.z);
-        if (d < bestDist) {
-          bestDist = d;
-          nearest = e;
-        }
-      });
+      const { nearest, bestDist } = this.findNearestEnemy(hero);
       if (!nearest || bestDist >= 18) {
         this.fireTimers.set(id, 0.1);
         return;
       }
-      const base = Math.atan2(nearest.z - hero.z, nearest.x - hero.x);
-      const n = Math.max(1, hero.multishot);
-      for (let i = 0; i < n; i++) {
-        const a = base + (i - (n - 1) / 2) * 0.14;
-        this.spawnProjectile(hero.x, hero.z, Math.cos(a) * PROJ_SPEED, Math.sin(a) * PROJ_SPEED, false, hero.color || '#ffd166', hero.damage, hero.pierce, id);
-      }
-      this.emit({ t: 'shot', id });
-      this.fireTimers.set(id, hero.fireDelay || BASE_FIRE_DELAY);
+      this.performWeaponAttack(id, hero, nearest, bestDist);
     });
   }
 
@@ -699,6 +895,13 @@ export class DungeonRoom extends Room {
             }
             this.enemyFireTimers.set(eid, enraged ? 1.6 : 2.2);
             this.emit({ t: 'boss', x: enemy.x, z: enemy.z });
+            // Boss also paints a telegraphed AoE slam on the target hero!
+            this.bossSlamCd -= 2.0;
+            if (this.bossSlamCd <= 0 && target) {
+              this.bossSlamCd = enraged ? 3.2 : 4.6;
+              this.slams.push({ x: target.x, z: target.z, r: 3.3, t: 1.1 });
+              this.emit({ t: 'telegraph', x: target.x, z: target.z, r: 3.3 });
+            }
           } else {
             this.spawnProjectile(enemy.x, enemy.z, (dx / d) * ENEMY_PROJ_SPEED, (dz / d) * ENEMY_PROJ_SPEED, true, '#c77dff', 12);
             this.enemyFireTimers.set(eid, 2.0);
@@ -728,7 +931,19 @@ export class DungeonRoom extends Room {
       if (p.fromEnemy) {
         this.state.heroes.forEach((h, hid) => {
           if (toRemove.has(pid)) return;
-          if (h.alive && Math.hypot(p.x - h.x, p.z - h.z) < 0.65) {
+          if (h.alive && Math.hypot(p.x - h.x, p.z - h.z) < (h.parryActive > 0 ? 1.15 : 0.65)) {
+            if (h.parryActive > 0) {
+              // Perfect Parry reflects enemy projectile back at 2x damage!
+              p.fromEnemy = false;
+              p.vx = -p.vx * 1.6;
+              p.vz = -p.vz * 1.6;
+              p.damage = Math.round((p.damage || 12) * 2.2);
+              p.color = '#ffd166';
+              p.kind = 'wave';
+              this.owners.set(pid, hid);
+              this.emit({ t: 'parry', id: hid, x: h.x, z: h.z });
+              return;
+            }
             this.damageHero(h, p.damage || 12, hid);
             toRemove.add(pid);
           }
@@ -743,12 +958,23 @@ export class DungeonRoom extends Room {
         if (Math.hypot(p.x - e.x, p.z - e.z) >= hitR) return;
         const ownerId = this.owners.get(pid);
         const owner = ownerId ? this.state.heroes.get(ownerId) : null;
-        const crit = Math.random() < (owner?.crit ?? 0.05);
+        const critBonus = p.kind === 'arrow' ? 0.1 : 0;
+        const crit = Math.random() < Math.min(1, (owner?.crit ?? 0.05) + critBonus);
         const dmg = Math.round((p.damage || 18) * (crit ? 2 : 1));
         e.hp -= dmg;
         if (owner) owner.dealt += dmg;
         this.emit({ t: 'hit', x: e.x, z: e.z, a: dmg, c: crit ? 1 : 0 });
         if (e.hp <= 0) this.killEnemy(eid, e, ownerId, this.spellIds.has(pid));
+        // Staff Arcane Orbs explode on impact for AoE splash damage!
+        if (p.kind === 'orb') {
+          this.emit({ t: 'blast', x: p.x, z: p.z, r: 2.5 });
+          [...this.state.enemies.entries()].forEach(([sid, se]) => {
+            if (sid === eid || se.spawn > 0) return;
+            if (Math.hypot(se.x - p.x, se.z - p.z) < 2.5) {
+              this.applyEnemyDamage(sid, se, (p.damage || 18) * 0.65, ownerId);
+            }
+          });
+        }
         if (pierce && pierce.left > 0) {
           pierce.left -= 1;
           pierce.hit.add(eid);
@@ -758,6 +984,24 @@ export class DungeonRoom extends Room {
         }
       });
     });
+    // Tick telegraphed boss AoE slams
+    if (this.slams.length) {
+      const keep = [];
+      for (const s of this.slams) {
+        s.t -= dt;
+        if (s.t <= 0) {
+          this.emit({ t: 'blast', x: s.x, z: s.z, r: s.r });
+          this.state.heroes.forEach((h, hid) => {
+            if (h.alive && Math.hypot(h.x - s.x, h.z - s.z) < s.r) {
+              this.damageHero(h, 28, hid);
+            }
+          });
+        } else {
+          keep.push(s);
+        }
+      }
+      this.slams = keep;
+    }
     for (const pid of toRemove) {
       this.state.projectiles.delete(pid);
       this.pierced.delete(pid);
