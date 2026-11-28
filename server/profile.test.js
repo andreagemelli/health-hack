@@ -51,10 +51,10 @@ test('look only accepts the palette; view marks locked gear', () => {
   assert.equal(v.gear.find((g) => g.id === 'wood_sword').unlocked, true);
 });
 
-test('meditating with others grows Intelligence and Charisma, earns Écus, and lands in the log', () => {
+test('meditating with others grows Intelligence and Charisma, counts double XP, earns Écus, and lands in the log', () => {
   const p = fresh('EEEEE');
   const r = logActivity(p, { type: 'meditate', withOthers: true }, 7);
-  assert.deepEqual(r.gains, { xp: 10, ecus: 5, intelligence: 1, charisma: 1 });
+  assert.deepEqual(r.gains, { xp: 20, ecus: 5, intelligence: 1, charisma: 1 }); // together: double the calm XP
   assert.equal(p.log[0].label, 'Meditated with others');
   assert.equal(logActivity(p, { type: 'nap' }, 7).error, 'unknown activity');
 });
@@ -70,4 +70,16 @@ test("today's Quest never pushes after a short night, and suggests what grows th
   const light = todaysQuest(p, { sleepMinutes: 360 }, 9);
   assert.equal(light.difficulty, 'Light');
   assert.ok(light.suggest.every((id) => ['walk', 'yoga', 'mind', 'meditate', 'sleep', 'social', 'quiz'].includes(id)));
+});
+
+test('live activities: strides give small capped XP, a set of push-ups grows Strength, meeting at the café grows Charisma', () => {
+  const p = fresh('LLLLL');
+  assert.deepEqual(logActivity(p, { type: 'stride' }, 3).gains, { xp: 2 });
+  for (let i = 1; i < DAILY_LIMIT.stride; i++) logActivity(p, { type: 'stride' }, 3);
+  assert.equal(logActivity(p, { type: 'stride' }, 3).counted, false); // 10k steps of XP a day, then rest is progress too
+  assert.equal(logActivity(p, { type: 'pushups' }, 3).gains.strength, 1);
+  const met = logActivity(p, { type: 'meet' }, 3);
+  assert.equal(met.gains.charisma, 1);
+  assert.equal(met.entry.label, 'Met someone at the café');
+  assert.equal(met.entry.together, true);
 });

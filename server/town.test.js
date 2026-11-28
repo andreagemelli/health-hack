@@ -140,3 +140,31 @@ test('joining with customized model, starter gear, and playstyle applies them to
   assert.equal(hero.wisdom, 1);
   assert.equal(hero.constitution, 1);
 });
+
+test("Gus introduces real Heroes at his café once per pair, and the town hears it", () => {
+  const room = town();
+  const chats = [];
+  room.broadcast = (type, m) => type === 'chat' && chats.push(m);
+  const met = [];
+  room.onMeet = (a, b) => met.push([a, b].sort().join('+'));
+  join(room, 'a', { name: 'Ana', code: 'AAAAA' });
+  join(room, 'b', { name: 'Ben', code: 'BBBBB' });
+  for (const id of ['a', 'b']) Object.assign(room.state.heroes.get(id), { x: 0.5, z: -7 }); // on the terrace
+  room.introduce();
+  room.introduce(); // the same pair is introduced once a day
+  assert.deepEqual(met, ['AAAAA+BBBBB']);
+  assert.equal(chats.length, 1);
+  assert.match(chats[0].text, /Ana, meet Ben/);
+});
+
+test('live push-ups swell the Hero and it settles back; a cheer reaches everyone', () => {
+  const room = town();
+  const sent = [];
+  room.broadcast = (type, m) => sent.push([type, m]);
+  room.setSimulationInterval = () => {};
+  join(room, 'p', { name: 'Pia', code: 'PPPPP' });
+  room.pump('PPPPP', 5);
+  assert.ok(room.state.heroes.get('p').pump > 0.3);
+  room.cheer('PPPPP', { text: '5 push-ups', kind: 'rep' });
+  assert.deepEqual(sent.at(-1), ['cheer', { id: 'p', text: '5 push-ups', kind: 'rep' }]);
+});

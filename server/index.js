@@ -17,7 +17,7 @@ import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view, s
 import { NPCS, GATHERINGS } from './paris.js';
 import { buy, give } from './shop.js';
 import { createQuiz } from './quiz.js';
-import { createCircle, stepMilestones } from './meditation.js';
+import { createCircle, stepMilestones, strides } from './meditation.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -222,6 +222,12 @@ app.post('/api/gift', (req, res) => {
 
 // Companion -> world. Daily summaries and Check-ins; the Hero updates live if it's in town.
 let town = null;
+// Everyone in town sees a Hero react when something real lands for it (Hero.jsx: jump, bubble, sound).
+const cheer = (code, r, kind = 'grow') => {
+  if (r?.counted && r.entry) town?.cheer(code, { text: r.entry.label, gains: r.entry.gains, kind: r.entry.together ? 'together' : kind });
+  return r;
+};
+
 app.post('/api/ingest', (req, res) => {
   const s = parseSummary(req.body);
   if (!s) return res.status(400).json({ error: 'expected { code, steps? | sleepMinutes? | restingHr? | checkin: "water" }' });
@@ -231,15 +237,17 @@ app.post('/api/ingest', (req, res) => {
   const p = profileFor(s.code);
   const grown = [];
   if (p) for (let i = 0; i < stepMilestones(prev.steps || 0, next.steps || 0); i++) {
-    const r = logActivity(p, { type: 'steps' });
+    const r = cheer(s.code, logActivity(p, { type: 'steps' }));
     if (r.counted) grown.push(r.entry);
   }
+  // ...and every 250 steps gives a little XP and a cheer, so walking shows in town as it happens (capped per day).
+  if (p) for (let i = 0; i < strides(prev.steps || 0, next.steps || 0); i++) cheer(s.code, logActivity(p, { type: 'stride' }), 'stride');
   // Workouts from a wearable or another app (any sport name, see sportActivity), each counted once by its id.
   if (p) for (const w of s.workouts || []) {
     p.seenWorkouts ??= [];
     if (p.seenWorkouts.includes(w.id)) continue;
     p.seenWorkouts = [w.id, ...p.seenWorkouts].slice(0, 50);
-    const r = logActivity(p, { type: sportActivity(w.type), withOthers: w.withOthers });
+    const r = cheer(s.code, logActivity(p, { type: sportActivity(w.type), withOthers: w.withOthers }));
     if (r.counted) grown.push(r.entry);
   }
   if (grown.length) town?.refresh(s.code);
@@ -300,7 +308,7 @@ app.get('/api/companion/:code', companion, (req, res) => res.json(sheet(req)));
 
 app.post('/api/companion/:code/activity', companion, (req, res) => {
   const type = String(req.body?.type);
-  const r = logActivity(req.profile, { type, withOthers: req.body?.withOthers === true });
+  const r = cheer(req.code, logActivity(req.profile, { type, withOthers: req.body?.withOthers === true }));
   if (r.error) return res.status(400).json(r);
   if (type === 'water' && r.counted) town?.applySummary(req.code, merge(req.code, { checkin: 'water' }).next);
   town?.refresh(req.code);
@@ -311,10 +319,25 @@ app.post('/api/companion/:code/activity', companion, (req, res) => {
 const reward = (code, type, withOthers = false) => {
   const p = profileFor(code);
   if (!p) return null;
-  const r = logActivity(p, { type, withOthers });
+  const r = cheer(code, logActivity(p, { type, withOthers }));
   town?.refresh(code);
   return r;
 };
+
+// Live push-ups from the phone's nose-tap counter: every rep swells the Hero in town, every 10 is a set (+1 STR).
+app.post('/api/companion/:code/pushups', companion, (req, res) => {
+  const reps = Math.max(1, Math.min(20, Math.round(Number(req.body?.reps) || 1)));
+  const p = req.profile;
+  const day = Math.floor(Date.now() / 86_400_000);
+  if (p.pushDay !== day) { p.pushDay = day; p.pushups = 0; }
+  const before = p.pushups;
+  p.pushups += reps;
+  town?.pump(req.code, reps);
+  town?.cheer(req.code, { text: `${p.pushups} push-up${p.pushups === 1 ? '' : 's'}`, kind: 'rep' });
+  let set = null;
+  for (let i = 0; i < Math.floor(p.pushups / 10) - Math.floor(before / 10); i++) set = reward(req.code, 'pushups');
+  res.json({ today: p.pushups, set, sheet: sheet(req) });
+});
 const quiz = createQuiz({ claude, onCorrect: (code) => reward(code, 'quiz') });
 const codeOf = (v) => { const c = String(v || '').toUpperCase(); return /^[A-HJ-NP-Z2-9]{5}$/.test(c) ? c : null; };
 app.get('/api/quiz', (req, res) => {
@@ -391,6 +414,7 @@ const gameServer = new Server({ transport: new WebSocketTransport({ server: http
 gameServer.define('town', TownRoom).on('create', (room) => {
   town = room;
   room.npcReply = async (npc, text) => (await npcReply(npc, text)).reply;
+  room.onMeet = (a, b) => { reward(a, 'meet', true); reward(b, 'meet', true); }; // Gus introduced them at his café
   room.onHeroJoined = (name, color) =>
     db?.query('insert into heroes (name, color) values ($1, $2) on conflict (name) do nothing', [name, color])
       .catch((e) => console.error('db: hero insert failed', e.message));
