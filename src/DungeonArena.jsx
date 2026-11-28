@@ -230,10 +230,20 @@ function ArenaProjectile({ proj }) {
           <mesh><sphereGeometry args={[0.2, 10, 10]} /><meshBasicMaterial color="#ffffff" /></mesh>
           <mesh><sphereGeometry args={[0.32, 10, 10]} /><meshBasicMaterial color={color} transparent opacity={0.55} /></mesh>
         </>
+      ) : proj.kind === 'orb' ? (
+        <>
+          <mesh><sphereGeometry args={[0.24, 12, 10]} /><meshBasicMaterial color="#ffffff" /></mesh>
+          <mesh><sphereGeometry args={[0.42, 12, 10]} /><meshBasicMaterial color={color} transparent opacity={0.58} /></mesh>
+        </>
+      ) : proj.kind === 'wave' ? (
+        <mesh rotation={[-Math.PI / 2, 0, Math.PI / 2 - 0.8]}>
+          <ringGeometry args={[0.5, 0.85, 16, 1, 0, 1.6]} />
+          <meshBasicMaterial color={color} transparent opacity={0.85} side={2} />
+        </mesh>
       ) : (
         <>
-          <mesh rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.07, 0.42, 4, 8]} /><meshBasicMaterial color="#fffbe6" /></mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.18]}><capsuleGeometry args={[0.13, 0.5, 4, 8]} /><meshBasicMaterial color={color} transparent opacity={0.45} /></mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]}><capsuleGeometry args={[0.06, 0.52, 4, 8]} /><meshBasicMaterial color="#fffbe6" /></mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, -0.22]}><capsuleGeometry args={[0.12, 0.58, 4, 8]} /><meshBasicMaterial color={color} transparent opacity={0.45} /></mesh>
         </>
       )}
     </group>
@@ -508,15 +518,24 @@ function ShakeGroup({ myId, children }) {
   return <group ref={ref}>{children}</group>;
 }
 
+const WEAPON_BY_KIND = { sword: 'iron_sword', bow: 'hunter_bow', staff: 'sage_staff' };
+
 // A dungeon Hero is the town Hero (same model, look, gear and animations), plus run-only overlays.
 function ArenaHero({ id, h, look, me, myPosRef, predict }) {
   const hero = {
     ...look,
+    weapon: WEAPON_BY_KIND[h.weaponKind] || look?.weapon || 'wood_sword',
     name: h.name, color: h.color, level: h.level ?? 1, x: h.x, z: h.z,
     mana: 0, steps: 0, linked: false, meditating: false, synthetic: false,
   };
   return (
     <Hero hero={hero} me={me} myPosRef={me ? myPosRef : undefined} predict={me ? predict : undefined} fxId={id} down={!h.alive}>
+      {h.parryActive > 0 && (
+        <mesh position={[0, 1.0, 0]}>
+          <sphereGeometry args={[1.1, 18, 14]} />
+          <meshBasicMaterial color="#ffd166" transparent opacity={0.34} wireframe />
+        </mesh>
+      )}
       {!h.alive && (
         <>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
@@ -684,6 +703,53 @@ const Shockwave = memo(function Shockwave({ fx, onDone }) {
   );
 });
 
+const SlashArc = memo(function SlashArc({ fx, onDone }) {
+  const ref = useRef();
+  const t = useRef(0);
+  useFrame((_, dt) => {
+    t.current += dt;
+    const k = t.current / 0.28;
+    if (ref.current) {
+      ref.current.rotation.z = -fx.a + (fx.heavy ? k * Math.PI * 2 : (k - 0.5) * 1.4);
+      ref.current.scale.setScalar(0.65 + k * 0.45);
+      ref.current.material.opacity = Math.max(0, 0.9 * (1 - k));
+    }
+    if (k >= 1) onDone(fx.id);
+  });
+  return (
+    <mesh ref={ref} rotation={[-Math.PI / 2, 0, -fx.a]} position={[fx.x, 0.85, fx.z]}>
+      <ringGeometry args={[fx.r * 0.45, fx.r * 0.95, 24, 1, 0, fx.heavy ? Math.PI * 1.85 : Math.PI * 0.85]} />
+      <meshBasicMaterial color={fx.heavy ? '#ffd166' : '#f8fafc'} transparent opacity={0.9} side={2} />
+    </mesh>
+  );
+});
+
+const SlamTelegraph = memo(function SlamTelegraph({ fx, onDone }) {
+  const ref = useRef();
+  const t = useRef(0);
+  useFrame((_, dt) => {
+    t.current += dt;
+    const k = t.current / 1.1;
+    if (ref.current) {
+      ref.current.scale.setScalar(0.2 + k * 0.8);
+      ref.current.material.opacity = 0.28 + Math.sin(k * 18) * 0.14;
+    }
+    if (k >= 1) onDone(fx.id);
+  });
+  return (
+    <group position={[fx.x, 0.04, fx.z]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[fx.r - 0.15, fx.r, 36]} />
+        <meshBasicMaterial color="#ef4444" transparent opacity={0.85} />
+      </mesh>
+      <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[fx.r, 32]} />
+        <meshBasicMaterial color="#ef4444" transparent opacity={0.3} />
+      </mesh>
+    </group>
+  );
+});
+
 function EffectsLayer({ myId }) {
   const [items, setItems] = useState([]);
   useEffect(() => fxBus.on((events) => {
@@ -699,15 +765,25 @@ function EffectsLayer({ myId }) {
         add.push({ id: ++fxSeq, type: 'ring', x: e.x, z: e.z, radius: boss ? 6 : 1.6, color: boss ? '#fbbf24' : '#ffffff' });
       } else if (e.t === 'loot') add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: '+25', heal: true });
       else if (e.t === 'nova') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 5, color: '#ffd166' });
+      else if (e.t === 'slash') add.push({ id, type: 'slash', x: e.x, z: e.z, a: e.a || 0, r: e.r || 3.6, heavy: e.heavy });
+      else if (e.t === 'blast') {
+        add.push({ id, type: 'ring', x: e.x, z: e.z, radius: e.r || 2.5, color: '#c084fc' });
+        add.push({ id: ++fxSeq, type: 'burst', x: e.x, z: e.z, n: 8, speed: 3.5, size: 0.14, life: 0.45, color: '#38bdf8' });
+      } else if (e.t === 'parry') {
+        add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.2, color: '#ffd166' });
+        add.push({ id: ++fxSeq, type: 'num', x: e.x, z: e.z, jx: 0, text: 'PARRY!', crit: 1 });
+      } else if (e.t === 'telegraph') add.push({ id, type: 'telegraph', x: e.x, z: e.z, r: e.r || 3.3 });
       else if (e.t === 'revive') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.5, color: '#4ade80' });
       else if (e.t === 'down') add.push({ id, type: 'burst', x: e.x, z: e.z, n: 12, speed: 2.5, size: 0.12, life: 0.8, color: '#94a3b8' });
     }
-    if (add.length) setItems((cur) => [...cur, ...add].slice(-70));
+    if (add.length) setItems((cur) => [...cur, ...add].slice(-80));
   }), [myId]);
   const done = useCallback((id) => setItems((cur) => cur.filter((i) => i.id !== id)), []);
   return items.map((fx) => {
     if (fx.type === 'num') return <DamageNumber key={fx.id} fx={fx} onDone={done} />;
     if (fx.type === 'burst') return <Burst key={fx.id} fx={fx} onDone={done} />;
+    if (fx.type === 'slash') return <SlashArc key={fx.id} fx={fx} onDone={done} />;
+    if (fx.type === 'telegraph') return <SlamTelegraph key={fx.id} fx={fx} onDone={done} />;
     return <Shockwave key={fx.id} fx={fx} onDone={done} />;
   });
 }
