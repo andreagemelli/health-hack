@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { ATTRIBUTES, XP_PER_LEVEL } from '../server/hero.js';
 import { GEAR, GEAR_BY_ID, SLOTS, isUnlocked, progress } from '../server/gear.js';
+import { deriveHeroStats } from '../server/stats.js';
 import { Hero } from './Hero.jsx';
 
 const ICONS = { constitution: '❤️', strength: '💪', dexterity: '🏃', wisdom: '🌙', intelligence: '📖', charisma: '🎶' };
@@ -18,6 +19,15 @@ export function HeroMenu({ hero, code, onClose }) {
     .sort((a, b) => (a.p.need - a.p.have) / a.p.need - (b.p.need - b.p.have) / b.p.need)
     .slice(0, 3);
   const owned = GEAR.filter((g) => isUnlocked(g, sheet)).length;
+  const derived = deriveHeroStats(hero);
+  const attrEffect = {
+    constitution: `${derived.maxHp} HP`,
+    strength: `${derived.damage} ATK · +${derived.jumpBoostPct}% Jump`,
+    dexterity: `+${derived.speedBoostPct}% Spd · ${derived.townDashCd}s Dash`,
+    wisdom: `${derived.abilityCd}s Nova · +${derived.novaShield} Shield`,
+    intelligence: `${Math.round(derived.crit * 100)}% Crit${derived.pierce ? ' · Pierce' : ''}`,
+    charisma: `${derived.reviveRate}× Revive · +${derived.novaHeal} Heal`,
+  };
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -74,13 +84,21 @@ export function HeroMenu({ hero, code, onClose }) {
           <h3>Attributes</h3>
           <div className="tiles">
             {ATTRIBUTES.map((a) => (
-              <div key={a} className="tile" title={a}>
+              <div key={a} className="tile" title={`${a}: ${attrEffect[a]}`}>
                 <span className="tile-ico">{ICONS[a]}</span>
                 <b>{hero[a]}</b>
                 <small>{a.slice(0, 3).toUpperCase()}</small>
                 <div className="bar"><i style={{ width: `${Math.min(100, hero[a] * 10)}%` }} /></div>
               </div>
             ))}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.75rem', color: '#cbd5e1', marginTop: 2 }}>
+            <span style={{ background: 'rgba(56,189,248,0.14)', border: '1px solid rgba(56,189,248,0.35)', borderRadius: 8, padding: '3px 8px' }}>
+              💧 Mana {derived.mana}: +{derived.startShield} Start Shield · {derived.novaShots}-way Nova
+            </span>
+            <span style={{ background: 'rgba(74,222,128,0.14)', border: '1px solid rgba(74,222,128,0.35)', borderRadius: 8, padding: '3px 8px' }}>
+              🍳 Cooking {derived.cooking}: +{derived.healOrb} Heal Orbs · +{derived.waveHealBonus} Wave Heal
+            </span>
           </div>
 
           <h3>Equipped</h3>
