@@ -457,7 +457,9 @@ function App() {
   })();
   const [room, setRoom] = useState(null);
   const [heroes, setHeroes] = useState({});
+  const [authMode, setAuthMode] = useState('register');
   const [name, setName] = useState(saved?.name || '');
+  const [password, setPassword] = useState('');
   const [color, setColor] = useState(saved?.color || COLORS[0]);
   const [focus, setFocus] = useState(saved?.focus || 'cardio');
   const [sleep, setSleep] = useState(saved?.sleep || 'steady');
@@ -470,12 +472,35 @@ function App() {
     if (e) e.preventDefault();
     setError('');
     try {
-      const heroName = name || 'Hero';
-      localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color, focus, sleep }));
+      let heroName = name || 'Hero';
+      let heroColor = color;
+      let heroFocus = focus;
+      let heroSleep = sleep;
+
+      if (e) {
+        const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
+        const ar = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: heroName, password, color, focus, sleep }),
+        });
+        const adata = await ar.json();
+        if (!ar.ok) {
+          setError(adata.error || 'Authentication failed.');
+          return;
+        }
+        localStorage.setItem('health_hack_token', adata.token);
+        heroName = adata.user.username;
+        heroColor = adata.user.color;
+        heroFocus = adata.user.focus;
+        heroSleep = adata.user.sleep;
+      }
+
+      localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color: heroColor, focus: heroFocus, sleep: heroSleep }));
       const sr = await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ focus, sleep }),
+        body: JSON.stringify({ focus: heroFocus, sleep: heroSleep }),
       });
       if (!sr.ok) {
         setError('Could not create starter hero, try again.');
@@ -483,7 +508,7 @@ function App() {
       }
       const { hero } = await sr.json();
       setStarterHero(hero);
-      const r = await new Client(wsUrl).joinOrCreate('town', { name: heroName, color, code });
+      const r = await new Client(wsUrl).joinOrCreate('town', { name: heroName, color: heroColor, code });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
@@ -511,7 +536,12 @@ function App() {
         <form className="panel join" onSubmit={join}>
           <h1>Health Hack Town</h1>
           <p>Your habits power your Hero. Pick a name and a colour.</p>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Hero name" maxLength={20} />
+          <div className="row">
+            <button type="button" onClick={() => setAuthMode('register')} style={{ opacity: authMode === 'register' ? 1 : 0.6 }}>Register</button>
+            <button type="button" onClick={() => setAuthMode('login')} style={{ opacity: authMode === 'login' ? 1 : 0.6 }}>Login</button>
+          </div>
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Username" maxLength={20} required />
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 4 chars)" minLength={4} required />
           <div className="swatches">
             {COLORS.map((c) => (
               <button type="button" key={c} className={c === color ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={`colour ${c}`} />
