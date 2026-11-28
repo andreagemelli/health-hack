@@ -813,7 +813,7 @@ function AzureRiverAndBridge() {
         ))}
       </group>
 
-      {/* Pont de Lutèce (center: x=0, z=18.5) & Pont de l'Est (east: x=20, z=21.5) */}
+      {/* Pont de Lumière (center: x=0, z=18.5) & Pont de l'Est (east: x=20, z=21.5) */}
       <ParisianBridge x={0} z={18.5} />
       <ParisianBridge x={20} z={21.5} />
 
@@ -1048,7 +1048,7 @@ function LivingAmbience() {
 // ---------- Main Open-World Town Scene ----------
 // Intentional Parisian boulevard allées and symmetrical park groves (synced with server/collision.js).
 const TREE_LIST = [
-  // Grand South Boulevard flanking Pont de Lutèce
+  // Grand South Boulevard flanking Pont de Lumière
   [-4.2, 10.5, 1.1, 'oak'], [4.2, 10.5, 1.1, 'oak'],
   // Champ de Mars symmetrical cherry-blossom & plane tree allées
   [-18.5, -4.5, 1.15, 'blossom'], [-24.5, -4.5, 1.2, 'oak'], [-30.5, -4.5, 1.15, 'blossom'],

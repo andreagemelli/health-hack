@@ -348,7 +348,7 @@ export function RegistrationFlow({
             <div className="forge-brand">
               <span className="forge-mark"><Icon name="crest" size={18} /></span>
               <div>
-                <h1>Lutèce</h1>
+                <h1>Heroes of Lumière</h1>
                 <p>Real-life habits forge your Hero.</p>
               </div>
             </div>
@@ -657,7 +657,7 @@ export function RegistrationFlow({
                   </button>
                 ) : (
                   <button type="submit" className="forge-btn-primary" disabled={!canSubmitRegister || submitting}>
-                    <span>{submitting ? 'Creating Hero…' : 'Enter Lutèce'}</span>
+                    <span>{submitting ? 'Creating Hero…' : 'Enter Lumière'}</span>
                     <Icon name="arrowRight" size={16} />
                   </button>
                 )}

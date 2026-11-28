@@ -1,4 +1,4 @@
-# Hero Companion (iPhone and Android)
+# Lumière Companion (iPhone and Android)
 
 The phone app that carries your real-life data to your Hero (see `GLOSSARY.md`, Companion). It runs in **Expo Go**, so there's no Xcode build (Android can also use its own APK, see below):
 

@@ -451,7 +451,7 @@ const sheet = (req) => {
 
 app.get('/api/companion/:code', companion, (req, res) => res.json(sheet(req)));
 
-// Where each kind of real-life activity happens in Lutèce: the Hero walks there when its player does it.
+// Where each kind of real-life activity happens in Lumière: the Hero walks there when its player does it.
 const PLACE_FOR = {
   quiz: 'cafe', mind: 'cafe', social: 'cafe', cooking: 'cafe', water: 'plaza', meditate: 'parvis',
   gym: 'arc', pushups: 'arc', run: 'champDeMars', walk: 'champDeMars', cycling: 'champDeMars', team: 'champDeMars',

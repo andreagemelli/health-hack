@@ -640,7 +640,7 @@ function PushupCounter({ t, open, onClose, api, code, handle }) {
   );
 }
 
-// Learn is hosted by two townsfolk of Lutèce: Gus runs quiz night at his café, Père Anselme leads the breath
+// Learn is hosted by two townsfolk of Lumière: Gus runs quiz night at his café, Père Anselme leads the breath
 // circle at Notre-Dame. Your Hero walks to them in town, and you can talk to them from here (Claude, care-filtered).
 const HOSTS = {
   quiz: { npc: 'gus', name: 'Gus', where: 'Café du Chaudron', Icon: Coffee, color: '#b45309',

@@ -2,7 +2,7 @@
 
 Date: 2026-11-28 · Status: accepted
 
-The town becomes **Lutèce**, a fantasy Paris: the Eiffel Tower over the Champ de Mars, Notre-Dame across the Seine, the Arc de Triomphe, the Louvre pyramid, Sacré-Cœur on its hill, Haussmann rooftops all around, and Alan HQ by the canal. Each landmark is the habitat of one NPC (`server/paris.js`). The NPC walks a daily routine there, Claude voices it through the gateway, and it owns one real-life habit that is best done together:
+The town becomes **Lumière**, a fantasy Paris: the Eiffel Tower over the Champ de Mars, Notre-Dame across the Seine, the Arc de Triomphe, the Louvre pyramid, Sacré-Cœur on its hill, Haussmann rooftops all around, and Alan HQ by the canal. Each landmark is the habitat of one NPC (`server/paris.js`). The NPC walks a daily routine there, Claude voices it through the gateway, and it owns one real-life habit that is best done together:
 
 | NPC | Habitat | Habit | Grows | In play |
 | --- | --- | --- | --- | --- |

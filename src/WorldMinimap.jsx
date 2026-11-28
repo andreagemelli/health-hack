@@ -11,7 +11,7 @@ export const WORLD_POIS = [
   { id: 'louvre', name: 'Louvre Boutique', x: 20, z: -16, color: '#f472b6' },
   { id: 'alan', name: 'Alan HQ · Quests', x: -16, z: -15, color: '#7c74ff' },
   { id: 'bridge', name: 'Pont sur la Seine', x: 0, z: 18, color: '#2dd4bf' },
-  { id: 'ruins', name: 'Ruines de Lutèce', x: 24, z: 24, color: '#22d3ee' },
+  { id: 'ruins', name: 'Ruines de Lumière', x: 24, z: 24, color: '#22d3ee' },
 ];
 
 const ZONES = [
@@ -22,7 +22,7 @@ const ZONES = [
   ['Arc de Triomphe', 22, 7, 8],
   ['Louvre', 20, -16, 8],
   ['Alan HQ & Canal Saint-Martin', -18, -15, 8],
-  ['Ruines de Lutèce', 24, 24, 9],
+  ['Ruines de Lumière', 24, 24, 9],
   ['Place de la Fontaine', 0, 0, 9.5],
 ];
 
@@ -33,7 +33,7 @@ export function getZoneName(x, z) {
   if (z < -16) return 'Montmartre boulevards';
   if (x > 24) return 'Rive droite';
   if (x < -24) return 'Rive gauche';
-  return 'Lutèce, fantasy Paris';
+  return 'Lumière, fantasy Paris';
 }
 
 export function WorldMinimap({ heroes, myId, myPosRef, yawRef }) {
@@ -58,7 +58,7 @@ export function WorldMinimap({ heroes, myId, myPosRef, yawRef }) {
         <span className="zone-dot" />
         <span className="zone-name">{zone}</span>
       </div>
-      <div className="minimap" title="Lutèce realm radar">
+      <div className="minimap" title="Lumière realm radar">
         <div className="minimap-river" />
         <div className="minimap-plaza" />
         <span className="compass n">N</span>

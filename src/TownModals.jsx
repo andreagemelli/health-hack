@@ -143,7 +143,7 @@ export function NpcModal({ id, live, hero, code, isIntro = false, onClose, onOpe
 
         {isIntro && (
           <div className="rpg-callout intro-npc-callout">
-            <b>Welcome to Lutèce, Hero!</b> Your stats grow from real-life habits synced from your Companion phone — then bring that power to Les Catacombes!
+            <b>Welcome to Lumière, Hero!</b> Your stats grow from real-life habits synced from your Companion phone — then bring that power to Les Catacombes!
           </div>
         )}
 

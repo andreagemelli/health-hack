@@ -175,7 +175,7 @@ function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
         </div>
         <div className="row">
           <button type="button" onClick={onOpenCompanion}>Companion Code</button>
-          <button type="button" className="coop-btn" onClick={onClose} style={{ justifyContent: 'center' }}>Back to Lutèce</button>
+          <button type="button" className="coop-btn" onClick={onClose} style={{ justifyContent: 'center' }}>Back to Lumière</button>
         </div>
       </div>
     </div>
@@ -855,7 +855,7 @@ function App() {
     room?.send('intro_done');
     try { localStorage.setItem(introKeyRef.current, '1'); } catch {}
     if (celebrate) {
-      setFlashMsg("You're all set! Explore Lutèce or dive into Les Catacombes.");
+      setFlashMsg("You're all set! Explore Lumière or dive into Les Catacombes.");
       setTimeout(() => setFlashMsg(''), 4200);
     }
   };
@@ -916,7 +916,7 @@ function App() {
           <div className="login-overlay">
             <div className="rpg-login loading-card">
               <div className="spinner" />
-              <p>Entering Lutèce…</p>
+              <p>Entering Lumière…</p>
             </div>
           </div>
         ) : (
