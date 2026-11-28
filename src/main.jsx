@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState } from 'react';
+import { Component, StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
@@ -251,7 +251,29 @@ function LanternPost({ position }) {
   );
 }
 
-function Town({ heroes, myId, onTap, onEnterDungeon, yawRef }) {
+function ClickMarker({ targetRef }) {
+  const ref = useRef();
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const ct = targetRef?.current;
+    if (!ct) {
+      ref.current.visible = false;
+      return;
+    }
+    ref.current.visible = true;
+    ref.current.position.set(ct.x, 0.03, ct.z);
+    const pulse = 0.85 + Math.sin(clock.getElapsedTime() * 8) * 0.15;
+    ref.current.scale.set(pulse, pulse, 1);
+  });
+  return (
+    <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <ringGeometry args={[0.35, 0.52, 24]} />
+      <meshBasicMaterial color="#ffd166" transparent opacity={0.85} />
+    </mesh>
+  );
+}
+
+function Town({ heroes, myId, onTap, onEnterDungeon, yawRef, localControl }) {
   const myPosRef = useRef({ x: 0, z: 0 });
   const downPos = useRef(null);
   return (
@@ -363,7 +385,10 @@ function Town({ heroes, myId, onTap, onEnterDungeon, yawRef }) {
         [3, 12, 1.0], [-13, 3, 1.15], [13, -2, 0.9], [-4, -12, 1.1],
       ].map(([x, z, s]) => <Tree key={`${x},${z}`} position={[x, 0, z]} scale={s} />)}
       <Sage />
-      {Object.entries(heroes).map(([id, h]) => <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} />)}
+      <ClickMarker targetRef={localControl?.clickTargetRef} />
+      {Object.entries(heroes).map(([id, h]) => (
+        <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} localControl={id === myId ? localControl : null} />
+      ))}
       <CameraFollow posRef={myPosRef} active={Boolean(myId && heroes[myId])} yawRef={yawRef} />
     </>
   );
@@ -499,6 +524,13 @@ function App() {
   const [dungeonRoom, setDungeonRoom] = useState(null);
   const [dungeonState, setDungeonState] = useState(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [emote, setEmote] = useState('');
+  useEffect(() => {
+    if (!emote) return;
+    const t = setTimeout(() => setEmote(''), 2000);
+    return () => clearTimeout(t);
+  }, [emote]);
+  const dungeonYawRef = useRef(0);
   const [authMode, setAuthMode] = useState('register');
   const [name, setName] = useState(saved?.name || '');
   const [password, setPassword] = useState('');
@@ -523,8 +555,6 @@ function App() {
   const mine = room && heroes[room.sessionId];
   const [menu, setMenu] = useState(false);
   const toast = useProgressToast(mine);
-  const mineRef = useRef(mine);
-  mineRef.current = mine;
   const yawRef = useRef(0);
   const [entering, setEntering] = useState(null);
   const [connecting, setConnecting] = useState(Boolean(saved?.name));
@@ -545,64 +575,81 @@ function App() {
       attributes: Object.fromEntries(ATTRIBUTES.map((a) => [a, mine[a] || 0])),
     },
   } : null;
+  const keysRef = useRef(new Set());
+  const clickTargetRef = useRef(null);
 
   useEffect(() => {
     if (!room || dungeonRoom) return;
-    const keys = new Set();
+    const keys = keysRef.current;
+    keys.clear();
     const onKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       const k = e.key.toLowerCase();
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) keys.add(k);
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'e'].includes(k)) {
+        if (k === ' ') e.preventDefault();
+        keys.add(k);
+      } else if (k === '1') {
+        setEmote('👋 Hey!');
+      } else if (k === '2') {
+        setEmote('🎉 Let\'s go!');
+      } else if (k === '3') {
+        setEmote('❤️ GG!');
+      } else if (k === '4') {
+        setEmote('💤 Resting');
+      }
     };
     const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
+    const onBlur = () => keys.clear();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    const iv = setInterval(() => {
-      if (keys.size === 0 || !mineRef.current) return;
+    window.addEventListener('blur', onBlur);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      keys.clear();
+    };
+  }, [room, dungeonRoom]);
+
+  const localControl = room && !dungeonRoom ? {
+    keysRef,
+    yawRef,
+    clickTargetRef,
+    onSendMove: (pos) => room.send('move', pos),
+  } : null;
+
+  useEffect(() => {
+    if (!dungeonRoom) return;
+    const keys = new Set();
+    const sendInput = () => {
       let fwd = 0;
       let right = 0;
       if (keys.has('w') || keys.has('arrowup')) fwd += 1;
       if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
       if (keys.has('a') || keys.has('arrowleft')) right -= 1;
       if (keys.has('d') || keys.has('arrowright')) right += 1;
-      if (fwd !== 0 || right !== 0) {
-        const yaw = yawRef.current || 0;
+      if (fwd === 0 && right === 0) {
+        dungeonRoom.send('input', { dx: 0, dz: 0 });
+      } else {
+        const yaw = dungeonYawRef.current || 0;
         const mag = Math.hypot(fwd, right);
-        const nf = (fwd / mag) * 1.8;
-        const nr = (right / mag) * 1.8;
-        const wx = -Math.sin(yaw) * nf + Math.cos(yaw) * nr;
-        const wz = -Math.cos(yaw) * nf - Math.sin(yaw) * nr;
-        const pos = resolveCollision(mineRef.current.x + wx, mineRef.current.z + wz);
-        room.send('move', pos);
+        const nf = fwd / mag;
+        const nr = right / mag;
+        const dx = -Math.sin(yaw) * nf + Math.cos(yaw) * nr;
+        const dz = -Math.cos(yaw) * nf - Math.sin(yaw) * nr;
+        dungeonRoom.send('input', { dx, dz });
       }
-    }, 100);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      clearInterval(iv);
-    };
-  }, [room, dungeonRoom]);
-
-  useEffect(() => {
-    if (!dungeonRoom) return;
-    const keys = new Set();
-    const sendInput = () => {
-      let dx = 0;
-      let dz = 0;
-      if (keys.has('w') || keys.has('arrowup')) dz -= 1;
-      if (keys.has('s') || keys.has('arrowdown')) dz += 1;
-      if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
-      if (keys.has('d') || keys.has('arrowright')) dx += 1;
-      dungeonRoom.send('input', { dx, dz });
     };
     const onKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
         if (!keys.has(k)) { keys.add(k); sendInput(); }
-      } else if (k === ' ' || k === 'e') {
+      } else if (k === ' ') {
         e.preventDefault();
         if (!e.repeat) dungeonRoom.send('ability');
+      } else if (k === 'shift' || k === 'e') {
+        dungeonRoom.send('dash');
       }
     };
     const onKeyUp = (e) => {
@@ -746,7 +793,7 @@ function App() {
     }
   };
   useEffect(() => {
-    if (saved?.name && !room) join();
+    if (saved?.name && localStorage.getItem('health_hack_token') && !room) join();
   }, []);
   useEffect(() => () => room?.leave(), [room]);
   useEffect(() => {
@@ -770,14 +817,20 @@ function App() {
           <Town
             heroes={heroes}
             myId={room?.sessionId}
-            onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))}
+            onTap={(p) => {
+              const target = resolveCollision(p.x, p.z);
+              clickTargetRef.current = target;
+              room?.send('move', target);
+            }}
             onEnterDungeon={room ? () => setPickerOpen(true) : undefined}
             yawRef={yawRef}
+            localControl={localControl}
           />
         )}
       </Canvas>
       {!room ? (
-        connecting ? (
+        <div className="modal-backdrop">
+        {connecting ? (
           <div className="panel join loading-card">
             <div className="spinner" />
             <p>Walking back into town…</p>
@@ -819,7 +872,8 @@ function App() {
             <button type="submit">{authMode === 'login' ? 'Enter the town' : 'Create my Hero'}</button>
             {error && <p className="error">{error}</p>}
           </form>
-        )
+        )}
+        </div>
       ) : inDungeon ? (
         <DungeonHud
           state={dungeonState}
@@ -835,9 +889,26 @@ function App() {
           {menu && mine && <HeroMenu hero={mine} code={code} onClose={() => setMenu(false)} />}
           {toast && <div className="toast">{toast}</div>}
           <div className="hud">
-            Tap the ground or use WASD · {Object.keys(heroes).length} heroes in town
+            WASD move · Shift sprint · Space double-jump · E dash · Drag rotate · {Object.keys(heroes).length} in town
             {starterHero ? ` · ${starterHero.heroClass}` : ''}
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.removeItem('health_hack_token');
+                localStorage.removeItem('health_hack_hero');
+                room?.leave();
+                setRoom(null);
+              }}
+              style={{ marginLeft: 10, padding: '2px 10px', fontSize: '0.75rem', background: 'var(--soft)', color: 'var(--ink)' }}
+            >
+              Logout
+            </button>
           </div>
+          {emote && (
+            <div className="panel" style={{ bottom: 80, top: 'auto', width: 'auto', padding: '8px 16px', fontWeight: 700, pointerEvents: 'none' }}>
+              {emote}
+            </div>
+          )}
           <button type="button" className="icon-btn mute-btn" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'}>{muted ? '🔇' : '🔊'}</button>
           <div className="panel sheet">
             <div><strong>{mine?.name}</strong> <span className={`pill${mine?.linked ? ' on' : ''}`}>Companion code <b>{code}</b>{mine?.linked ? ' · linked' : ''}</span></div>
@@ -875,4 +946,19 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
+class ErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="panel join">
+        <h2>Something went wrong</h2>
+        <p style={{ fontSize: '0.85rem' }}>{String(this.state.error?.message || this.state.error)}</p>
+        <button type="button" onClick={() => { localStorage.removeItem('health_hack_token'); location.reload(); }}>Reload &amp; Reset Session</button>
+      </div>
+    );
+  }
+}
+
+createRoot(document.getElementById('root')).render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>);

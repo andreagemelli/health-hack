@@ -166,6 +166,7 @@ export class DungeonRoom extends Room {
   owners = new Map(); // projectile id -> sessionId of the Hero who fired it
   baseStats = new Map(); // sessionId -> stats before run upgrades
   lootTtl = new Map();
+  dashTimes = new Map();
   fx = [];
   nextId = 1;
   intermissionTime = 0;
@@ -178,6 +179,7 @@ export class DungeonRoom extends Room {
       this.inputs.set(client.sessionId, { dx, dz });
     },
     ability: (client) => this.castAbility(client.sessionId),
+    dash: (client) => this.castDash(client.sessionId),
     upgrade: (client, msg) => this.applyUpgrade(client.sessionId, String(msg?.kind || '')),
     restart: () => {
       if (this.state.status === 'gameover') this.resetRun();
@@ -343,6 +345,22 @@ export class DungeonRoom extends Room {
     if (owner) this.owners.set(id, owner);
     if (pierce > 0) this.pierced.set(id, { left: pierce, hit: new Set() });
     return id;
+  }
+
+  castDash(sessionId) {
+    const hero = this.state.heroes.get(sessionId);
+    if (!hero || !hero.alive || this.state.status !== 'active') return false;
+    const now = Date.now();
+    if (now - (this.dashTimes.get(sessionId) ?? 0) < 2000) return false;
+    this.dashTimes.set(sessionId, now);
+    const inp = this.inputs.get(sessionId) || { dx: 0, dz: 0 };
+    const mag = Math.hypot(inp.dx, inp.dz);
+    const dx = mag > 0.05 ? inp.dx / mag : 0;
+    const dz = mag > 0.05 ? inp.dz / mag : -1;
+    const pos = resolveArenaPos(hero.x + dx * 3.2, hero.z + dz * 3.2, this.biomeCfg.pillars);
+    hero.x = pos.x;
+    hero.z = pos.z;
+    return true;
   }
 
   castAbility(sessionId) {
