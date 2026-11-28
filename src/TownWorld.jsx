@@ -1095,8 +1095,7 @@ const FLOWER_PATCHES = [
   [1.5, 25.5, '#c084fc'], [10.5, 25.5, '#c084fc'], [18.5, 24, '#facc15'], [29.5, 24, '#f472b6'],
 ];
 
-export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon, onTalkNpc, yawRef, localControl, introStep = -1 }) {
-  const downPos = useRef(null);
+export function TownWorld({ heroes, npcs, myId, myPosRef, onEnterDungeon, onTalkNpc, yawRef, localControl, introStep = -1 }) {
   const grassTex = useMemo(() => makeGrassTexture(), []);
   const cobbleTex = useMemo(() => makeCobbleTexture(), []);
   const dirtTex = useMemo(() => makeDirtTexture(), []);
@@ -1128,16 +1127,7 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
       <Cloud startX={-24} y={26} z={34} scale={1.4} speed={0.22} />
 
       {/* Expansive textured open-world valley floor */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-        onPointerDown={(e) => { downPos.current = { x: e.clientX, y: e.clientY }; }}
-        onPointerUp={(e) => {
-          if (!downPos.current) return;
-          if (Math.hypot(e.clientX - downPos.current.x, e.clientY - downPos.current.y) < 6) onTap?.(e.point);
-          downPos.current = null;
-        }}
-      >
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[120, 64]} />
         <meshStandardMaterial map={grassTex} roughness={0.95} />
       </mesh>
@@ -1203,7 +1193,6 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
       ))}
 
       <LivingAmbience />
-      <ClickMarker targetRef={localControl?.clickTargetRef} />
 
       {Object.entries(heroes).map(([id, h]) => (
         <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} localControl={id === myId ? localControl : null} cheerId={id} />

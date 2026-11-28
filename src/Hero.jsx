@@ -143,24 +143,11 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       let targetVx = 0;
       let targetVz = 0;
       if (fwd !== 0 || right !== 0) {
-        if (localControl.clickTargetRef) localControl.clickTargetRef.current = null;
         const mag = Math.hypot(fwd, right);
         const nf = fwd / mag;
         const nr = right / mag;
         targetVx = (-Math.sin(yaw) * nf + Math.cos(yaw) * nr) * maxSpeed;
         targetVz = (-Math.cos(yaw) * nf - Math.sin(yaw) * nr) * maxSpeed;
-      } else if (localControl.clickTargetRef?.current) {
-        const ct = localControl.clickTargetRef.current;
-        const cdx = ct.x - ref.current.position.x;
-        const cdz = ct.z - ref.current.position.z;
-        const cd = Math.hypot(cdx, cdz);
-        if (cd < 0.25) {
-          localControl.clickTargetRef.current = null;
-        } else {
-          const sp = Math.min(maxSpeed, cd * 4.5);
-          targetVx = (cdx / cd) * sp;
-          targetVz = (cdz / cd) * sp;
-        }
       }
 
       // Quick Dash (E key) — Dexterity lowers dash cooldown

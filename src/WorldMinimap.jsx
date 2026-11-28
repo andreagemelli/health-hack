@@ -36,7 +36,7 @@ export function getZoneName(x, z) {
   return 'Lutèce, fantasy Paris';
 }
 
-export function WorldMinimap({ heroes, myId, myPosRef, yawRef, onNavigate }) {
+export function WorldMinimap({ heroes, myId, myPosRef, yawRef }) {
   const [pos, setPos] = useState({ x: 0, z: 0, yaw: 0 });
 
   useEffect(() => {
@@ -58,17 +58,7 @@ export function WorldMinimap({ heroes, myId, myPosRef, yawRef, onNavigate }) {
         <span className="zone-dot" />
         <span className="zone-name">{zone}</span>
       </div>
-      <div
-        className="minimap"
-        title="Click anywhere on the minimap to walk there"
-        onClick={(e) => {
-          if (!onNavigate) return;
-          const rect = e.currentTarget.getBoundingClientRect();
-          const nx = ((e.clientX - rect.left) / rect.width - 0.5) / 0.46 * (TOWN_RADIUS * 1.12);
-          const nz = ((e.clientY - rect.top) / rect.height - 0.5) / 0.46 * (TOWN_RADIUS * 1.12);
-          onNavigate({ x: nx, z: nz });
-        }}
-      >
+      <div className="minimap" title="Lutèce realm radar">
         <div className="minimap-river" />
         <div className="minimap-plaza" />
         <span className="compass n">N</span>
