@@ -23,6 +23,7 @@ const ICONS = {
 };
 const SPORTS = ['run', 'walk', 'cycling', 'swim', 'gym', 'yoga'];
 const CHECKINS = ['water', 'cooking', 'mind', 'social', 'sleep'];
+const MODEL_NAMES = { knight: 'Knight', barbarian: 'Barbarian', mage: 'Mage', rogue: 'Rogue', rogue_hooded: 'Hooded rogue' };
 const SLOT_NAMES = { weapon: 'Weapon', shield: 'Shield', head: 'Head', cape: 'Cape' };
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
@@ -313,6 +314,16 @@ function LookTab({ t, sheet, api, code, setSheet }) {
       </View>
       <Text style={[styles.small, styles.center, { color: t.muted }]}>Changes show on your Hero in town right away.</Text>
 
+      <View style={styles.field}>
+        <Text style={[styles.label, { color: t.text }]}>Hero in town</Text>
+        <View style={styles.chips}>
+          {(sheet.look.models || []).map((m) => (
+            <Pressable key={m} onPress={() => set({ model: m })} style={[styles.choice, { backgroundColor: sheet.model === m ? t.accent : t.soft }]}>
+              <Text style={[styles.chipText, { color: sheet.model === m ? t.onAccent : t.text }]}>{MODEL_NAMES[m] || m}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
       <Swatches title="Skin" values={sheet.look.skins} current={sheet.skin} field="skin" />
       <View style={styles.field}>
         <Text style={[styles.label, { color: t.text }]}>Hair style</Text>

@@ -107,9 +107,14 @@ function QuestModal({ open, onClose, code, room }) {
     setBusy(true);
     setStatus('Logging…');
     try {
-      if (type === 'water') {
-        room?.send('checkin', { kind: 'water' });
+      // No Companion code: the room check-in is the only path (the server credits Mana once).
+      if (type === 'water' && !code) {
+        if (!room) throw new Error('offline');
+        room.send('checkin', { kind: 'water' });
+        setStatus('💧 +1 Water Mana gained!');
+        return;
       }
+      // With a code, the activity route alone credits water Mana, so it is never counted twice.
       const r = await fetch(`/api/companion/${encodeURIComponent(code)}/activity`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -117,14 +122,13 @@ function QuestModal({ open, onClose, code, room }) {
       });
       if (r.ok) {
         const data = await r.json();
-        setStatus(data.counted ? `✨ ${label} logged! Your Hero grows stronger.` : `Logged ${label} — daily cap reached (rest counts too!).`);
-      } else if (type === 'water') {
-        setStatus('💧 +1 Water Mana gained!');
+        if (type === 'water') setStatus(data.counted ? '💧 +1 Water Mana gained!' : 'Hydration logged — daily cap reached (rest counts too!).');
+        else setStatus(data.counted ? `✨ ${label} logged! Your Hero grows stronger.` : `Logged ${label} — daily cap reached (rest counts too!).`);
       } else {
-        setStatus('Bind your Companion code to record full activity XP.');
+        setStatus(type === 'water' ? 'Could not log water — try again in a moment.' : 'Bind your Companion code to record full activity XP.');
       }
     } catch {
-      setStatus(type === 'water' ? '💧 +1 Water Mana gained!' : 'Could not reach the guild server.');
+      setStatus('Could not reach the guild server.');
     } finally {
       setBusy(false);
     }
@@ -247,6 +251,28 @@ function useProgressToast(me) {
     return () => clearTimeout(id);
   }, [me?.level, ...ATTRIBUTES.map((a) => me?.[a])]);
   return text;
+}
+
+// Town chat: talk to other players, and name Gus to get an answer from the innkeeper.
+function ChatBox({ room }) {
+  const [lines, setLines] = useState([]);
+  const [text, setText] = useState('');
+  useEffect(() => room.onMessage('chat', (m) => setLines((l) => [...l.slice(-7), { ...m, k: Math.random() }])), [room]);
+  const send = (e) => {
+    e.preventDefault();
+    if (text.trim()) room.send('chat', { text });
+    setText('');
+    // give the keyboard back to the game so WASD/Space work without a click
+    document.activeElement?.blur?.();
+  };
+  return (
+    <form className="chat" onSubmit={send}>
+      <div className="chat-log">
+        {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
+      </div>
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Say hi, or ask Gus…" maxLength={140} aria-label="Chat" />
+    </form>
+  );
 }
 
 function App() {
@@ -590,7 +616,7 @@ function App() {
           />
         )}
       </Canvas>
-
+      {room && <ChatBox room={room} />}
       {!room ? (
         <div className="login-overlay">
           {connecting ? (
