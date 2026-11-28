@@ -42,12 +42,22 @@ function Hero({ hero, me }) {
   const ref = useRef();
   const body = useRef();
   const { gains, hop } = useGains(hero);
-  useFrame((_, dt) => {
+  useFrame(({ clock }, dt) => {
     if (!ref.current) return;
-    ref.current.position.x += (hero.x - ref.current.position.x) * 0.2; // smooth the 10 Hz server updates
-    ref.current.position.z += (hero.z - ref.current.position.z) * 0.2;
+    const dx = hero.x - ref.current.position.x;
+    const dz = hero.z - ref.current.position.z;
+    ref.current.position.x += dx * 0.2; // smooth the 10 Hz server updates
+    ref.current.position.z += dz * 0.2;
     hop.current = Math.max(0, hop.current - dt * 2);
-    if (body.current) body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6;
+    const moving = Math.hypot(dx, dz) > 0.02;
+    if (body.current) {
+      const t = clock.getElapsedTime();
+      const walkOrIdle = moving ? Math.abs(Math.sin(t * 10)) * 0.12 : Math.sin(t * 2.5) * 0.03;
+      body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + walkOrIdle;
+    }
+    if (moving) {
+      ref.current.rotation.y = Math.atan2(dx, dz);
+    }
   });
   return (
     <group ref={ref} position={[hero.x, 0, hero.z]}>
@@ -58,20 +68,34 @@ function Hero({ hero, me }) {
         </mesh>
       )}
       <group ref={body}>
-      <mesh position={[0, 0.6, 0]}>
-        <capsuleGeometry args={[0.35, 0.5, 4, 12]} />
-        <meshToonMaterial color={hero.color} />
-      </mesh>
-      <mesh position={[0, 1.35, 0]}>
-        <sphereGeometry args={[0.28, 16, 16]} />
-        <meshToonMaterial color="#ffe0c7" />
-      </mesh>
+        <mesh position={[0, 0.6, 0]} castShadow>
+          <capsuleGeometry args={[0.35, 0.5, 4, 12]} />
+          <meshToonMaterial color={hero.color} />
+        </mesh>
+        {/* Backpack / cape accent */}
+        <mesh position={[0, 0.65, -0.32]} castShadow>
+          <boxGeometry args={[0.36, 0.42, 0.18]} />
+          <meshToonMaterial color="#8d6e63" />
+        </mesh>
+        <mesh position={[0, 1.35, 0]} castShadow>
+          <sphereGeometry args={[0.28, 16, 16]} />
+          <meshToonMaterial color="#ffe0c7" />
+        </mesh>
+        {/* Eyes */}
+        <mesh position={[-0.09, 1.38, 0.24]}>
+          <sphereGeometry args={[0.04, 8, 8]} />
+          <meshBasicMaterial color="#23324a" />
+        </mesh>
+        <mesh position={[0.09, 1.38, 0.24]}>
+          <sphereGeometry args={[0.04, 8, 8]} />
+          <meshBasicMaterial color="#23324a" />
+        </mesh>
       </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <circleGeometry args={[0.45, 24]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.12} />
+        <meshBasicMaterial color="#000" transparent opacity={0.14} />
       </mesh>
-      <Html position={[0, 2, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
+      <Html position={[0, 2.05, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
         {hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
       </Html>
       {gains.map((g) => (
@@ -81,28 +105,95 @@ function Hero({ hero, me }) {
   );
 }
 
+function Tree({ position, scale = 1 }) {
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 0.5, 0]} castShadow>
+        <cylinderGeometry args={[0.18, 0.26, 1, 8]} />
+        <meshToonMaterial color="#9c6b4e" />
+      </mesh>
+      <mesh position={[0, 1.4, 0]} castShadow>
+        <coneGeometry args={[1.05, 1.5, 8]} />
+        <meshToonMaterial color="#6ab07c" />
+      </mesh>
+      <mesh position={[0, 2.2, 0]} castShadow>
+        <coneGeometry args={[0.78, 1.3, 8]} />
+        <meshToonMaterial color="#7cc48e" />
+      </mesh>
+    </group>
+  );
+}
+
 function Town({ heroes, myId, onTap }) {
   return (
     <>
       <color attach="background" args={['#cfe8f7']} />
       <fog attach="fog" args={['#cfe8f7', 30, 60]} />
-      <hemisphereLight args={['#ffffff', '#b7d7a8', 1.4]} />
-      <directionalLight position={[8, 12, 5]} intensity={1.2} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} onPointerDown={(e) => onTap(e.point)}>
+      <hemisphereLight args={['#ffffff', '#b7d7a8', 1.35]} />
+      <directionalLight
+        position={[10, 16, 8]}
+        intensity={1.3}
+        castShadow
+        shadow-mapSize={[1024, 1024]}
+        shadow-camera-left={-22}
+        shadow-camera-right={22}
+        shadow-camera-top={22}
+        shadow-camera-bottom={-22}
+      />
+      {/* Grassy meadow */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow onPointerDown={(e) => onTap(e.point)}>
         <circleGeometry args={[22, 64]} />
         <meshToonMaterial color="#b7e1a1" />
       </mesh>
-      {/* inn and a few trees: placeholders until the CC0 KayKit / Quaternius models land */}
-      <group position={[0, 0, -6]}>
-        <mesh position={[0, 1.2, 0]}><boxGeometry args={[4, 2.4, 3]} /><meshToonMaterial color="#fff2cc" /></mesh>
-        <mesh position={[0, 3, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[3.3, 1.6, 4]} /><meshToonMaterial color="#e6a19a" /></mesh>
+      {/* Cobblestone town plaza */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow>
+        <circleGeometry args={[5.5, 36]} />
+        <meshToonMaterial color="#e8dcc4" />
+      </mesh>
+      {/* Center well / fountain */}
+      <group position={[0, 0, 0]}>
+        <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.9, 1.0, 0.6, 16]} />
+          <meshToonMaterial color="#b0b8c4" />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.52, 0]}>
+          <circleGeometry args={[0.75, 16]} />
+          <meshToonMaterial color="#6fa8dc" />
+        </mesh>
       </group>
-      {[[-10, -4], [9, -8], [-7, 9], [11, 6], [3, 12]].map(([x, z]) => (
-        <group key={`${x},${z}`} position={[x, 0, z]}>
-          <mesh position={[0, 0.5, 0]}><cylinderGeometry args={[0.2, 0.25, 1]} /><meshToonMaterial color="#b4876b" /></mesh>
-          <mesh position={[0, 1.6, 0]}><coneGeometry args={[1, 2, 8]} /><meshToonMaterial color="#7cbf8e" /></mesh>
-        </group>
-      ))}
+      {/* Cosy Inn */}
+      <group position={[0, 0, -7]}>
+        <mesh position={[0, 1.25, 0]} castShadow receiveShadow>
+          <boxGeometry args={[4.2, 2.5, 3.2]} />
+          <meshToonMaterial color="#fff2cc" />
+        </mesh>
+        <mesh position={[0, 3.2, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+          <coneGeometry args={[3.5, 1.7, 4]} />
+          <meshToonMaterial color="#e07a6f" />
+        </mesh>
+        {/* Chimney */}
+        <mesh position={[1.2, 3.4, -0.6]} castShadow>
+          <boxGeometry args={[0.5, 1.2, 0.5]} />
+          <meshToonMaterial color="#b0b8c4" />
+        </mesh>
+        {/* Warm glowing doorway */}
+        <mesh position={[0, 0.75, 1.62]}>
+          <boxGeometry args={[0.85, 1.5, 0.08]} />
+          <meshBasicMaterial color="#ffd166" />
+        </mesh>
+        {/* Windows */}
+        {[-1.2, 1.2].map((wx) => (
+          <mesh key={wx} position={[wx, 1.4, 1.62]}>
+            <boxGeometry args={[0.6, 0.6, 0.08]} />
+            <meshBasicMaterial color="#ffe599" />
+          </mesh>
+        ))}
+      </group>
+      {/* Trees */}
+      {[
+        [-10, -4, 1.1], [9, -8, 1.2], [-7, 9, 0.95], [11, 6, 1.05],
+        [3, 12, 1.0], [-13, 3, 1.15], [13, -2, 0.9], [-4, -12, 1.1],
+      ].map(([x, z, s]) => <Tree key={`${x},${z}`} position={[x, 0, z]} scale={s} />)}
       {Object.entries(heroes).map(([id, h]) => <Hero key={id} hero={h} me={id === myId} />)}
     </>
   );
@@ -160,7 +251,7 @@ function App() {
 
   return (
     <>
-      <Canvas dpr={[1, 1.5]} camera={{ position: [0, 18, 18], fov: 45 }}>
+      <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 18, 18], fov: 45 }}>
         <Town heroes={heroes} myId={room?.sessionId} onTap={(p) => room?.send('move', { x: p.x, z: p.z })} />
       </Canvas>
       {!room ? (
