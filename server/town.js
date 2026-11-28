@@ -287,6 +287,17 @@ export class TownRoom extends Room {
 
   setMeditating(code, on) { this.setGathering(code, on ? 'meditate' : ''); }
 
+  // The Hero walks to where its player's real-life activity belongs (the café for the quiz, the Arc for strength...).
+  goTo(code, place) {
+    const id = this.codes.get(code);
+    const at = PLACES[place];
+    const hero = id && this.state.heroes.get(id);
+    if (!at || !hero || hero.gathering) return false;
+    const a = Math.random() * Math.PI * 2;
+    this.targets.set(id, { x: clamp(at.x + Math.cos(a) * 2), z: clamp(at.z + Math.sin(a) * 2) });
+    return true;
+  }
+
   // Something real just landed for this Hero: everyone in town sees it jump and hears it.
   cheer(code, payload) {
     const id = this.codes.get(code);
@@ -367,10 +378,11 @@ export class TownRoom extends Room {
     const hero = id && this.state.heroes.get(id);
     if (!hero) return false;
     const newSteps = Math.max(0, day.steps - hero.steps);
-    if (newSteps > 0 && !silent) {
-      const a = (this.angles.get(id) ?? Math.atan2(hero.z, hero.x)) + Math.min(1, newSteps * RAD_PER_STEP);
-      this.angles.set(id, a);
-      this.targets.set(id, { x: STROLL * Math.cos(a), z: STROLL * Math.sin(a) });
+    if (newSteps > 0 && !silent && !hero.gathering) {
+      // Walking in real life: the Hero wanders off on its own, a little further the more you walk.
+      const reach = Math.min(9, 2 + newSteps * 0.02);
+      const a = Math.random() * Math.PI * 2;
+      this.targets.set(id, { x: clamp(hero.x + Math.cos(a) * reach), z: clamp(hero.z + Math.sin(a) * reach) });
     }
     hero.steps = day.steps;
     hero.mana = day.water;

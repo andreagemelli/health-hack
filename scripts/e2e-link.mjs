@@ -79,6 +79,22 @@ await expect('live push-ups swell the Hero in town', () => hero()?.pump, (v) => 
 await expect('a set of 10 push-ups grows Strength in town', () => hero()?.strength, (v) => v > str);
 await expect('everyone in town gets a cheer for each push-up', () => cheers.filter((c) => c.kind === 'rep').length, (v) => v === 10);
 
+// The Train tab: log with details, the Hero walks to where it happens, then edit and delete the entry.
+const logged = await post(`/api/companion/${code}/activity`, { type: 'cooking', minutes: 25, note: 'park', withOthers: false });
+await expect('a logged activity keeps its minutes and note', () => logged.entry?.minutes === 25 && logged.entry?.note === 'park', Boolean);
+await expect('the Hero walks to Gus\'s café after cooking', () => hero() && Math.hypot(hero().x - 0, hero().z + 7), (d) => d < 6, 8000);
+const edited = await post(`/api/companion/${code}/log/${logged.entry.id}`, { minutes: 40, note: '' });
+await expect('editing an entry changes its minutes', () => edited.entry?.minutes, (v) => v === 40);
+const cookBefore = (await get(`/api/companion/${code}`)).cooking;
+await post(`/api/companion/${code}/log/${logged.entry.id}/delete`, {});
+const cookAfter = (await get(`/api/companion/${code}`)).cooking;
+await expect('deleting an entry gives back exactly what it gave', () => cookAfter, (v) => v === cookBefore - 1);
+const round = await get(`/api/quiz?code=${code}`);
+if (round.open) await post("/api/quiz/answer", { code, id: round.id, choice: 0 });
+await expect('answering the quiz walks the Hero to Gus\'s café', () => (round.open ? hero() && Math.hypot(hero().x - 0, hero().z + 7) : 0), (d) => d < 6, 8000);
+const anselme = await post('/api/npc', { npc: 'anselme', message: 'How do I breathe calmly?' });
+await expect('Père Anselme answers from the phone', () => anselme.reply, (v) => typeof v === 'string' && v.length > 3);
+
 await post('/api/meditate/start', { code });
 await expect('starting Calm on the phone sits the Hero in the circle', () => hero()?.meditating, (v) => v === true);
 await post('/api/meditate/finish', { code });
