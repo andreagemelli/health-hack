@@ -42,7 +42,7 @@ app.post('/api/npc', async (req, res) => {
   if (!claude || !message) return res.json({ reply: fallback, source: 'fallback' });
   try {
     const out = await claude.messages.create(
-      { model: 'claude-sonnet', max_tokens: 120, system: NPC_SYSTEM, messages: [{ role: 'user', content: message }] },
+      { model: 'claude-sonnet', max_tokens: 200, system: NPC_SYSTEM, messages: [{ role: 'user', content: message }] },
       { timeout: 10_000 },
     );
     const reply = out.content.find((b) => b.type === 'text')?.text?.trim();
