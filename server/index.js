@@ -25,6 +25,10 @@ const db = process.env.DATABASE_URL ? new pg.Pool({ connectionString: process.en
 if (db) {
   await db.query(`create table if not exists heroes (
     name text primary key, color text not null, first_seen timestamptz not null default now())`);
+  await db.query(`create table if not exists users (
+    username_key text primary key, username text not null, password_hash text not null,
+    color text not null, focus text not null, sleep text not null,
+    created_at timestamptz not null default now())`);
 }
 
 // Claude only through the hackathon gateway (CLAUDE.md). Without a key the NPC uses canned lines.
@@ -38,7 +42,17 @@ never comment on weight, food quantities or anyone's body, never shame. Resting 
 const app = express();
 app.use(express.json({ limit: '4kb' }));
 
-const authStore = createAuthStore();
+const authStore = createAuthStore({
+  onSave: (u) =>
+    db?.query(
+      'insert into users (username_key, username, password_hash, color, focus, sleep) values ($1, $2, $3, $4, $5, $6) on conflict (username_key) do nothing',
+      [u.username.toLowerCase(), u.username, u.passwordHash, u.color, u.focus, u.sleep],
+    ).catch((e) => console.error('db: user insert failed', e.message)),
+});
+if (db) {
+  const { rows } = await db.query('select username, password_hash, color, focus, sleep from users');
+  authStore.load(rows);
+}
 
 app.post('/api/auth/register', (req, res) => {
   const { username, password, color, focus, sleep } = req.body || {};
