@@ -606,7 +606,10 @@ function App() {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       const k = e.key.toLowerCase();
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'e'].includes(k)) {
-        if (k === ' ') e.preventDefault();
+        if (k === ' ') {
+          e.preventDefault();
+          clearTimeout(spaceRelease);
+        }
         keys.add(k);
       } else if (k === '1') {
         setEmote('👋 Hey!');
@@ -618,7 +621,16 @@ function App() {
         setEmote('💤 Resting');
       }
     };
-    const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
+    // Keep Space "held" for ~50ms after release so a quick tap that starts and
+    // ends between two frames is still seen by the per-frame jump polling.
+    let spaceRelease;
+    const onKeyUp = (e) => {
+      const k = e.key.toLowerCase();
+      if (k === ' ') {
+        clearTimeout(spaceRelease);
+        spaceRelease = setTimeout(() => keys.delete(' '), 50);
+      } else keys.delete(k);
+    };
     const onBlur = () => keys.clear();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -627,6 +639,7 @@ function App() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      clearTimeout(spaceRelease);
       keys.clear();
     };
   }, [room, dungeonRoom]);
