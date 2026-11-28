@@ -73,6 +73,7 @@ export class TownRoom extends Room {
   players = new Map(); // sessionId -> per-browser player id (kept server-side, never broadcast)
 
   lastChat = new Map(); // sessionId -> time of the last accepted message
+  chatHistory = []; // recent town chat messages replayed to newly joined clients
 
   messages = {
     chat: (client, msg) => this.chat(client, msg?.text),
@@ -206,6 +207,7 @@ export class TownRoom extends Room {
       introDone: Boolean(boundProfile?.introDone),
       bestWaves: boundProfile?.bestWaves || {},
     });
+    for (const m of this.chatHistory) client.send?.('chat', m);
     this.onHeroJoined?.(name, color);
   }
 
@@ -220,11 +222,17 @@ export class TownRoom extends Room {
       client.send('chat', { name: 'Town', text: 'Let us keep the town kind: no shaming and no medical talk.', system: true });
       return false;
     }
-    this.broadcast('chat', { id: client.sessionId, name: hero.name, text });
+    const entry = { id: client.sessionId, name: hero.name, text };
+    this.chatHistory = [...this.chatHistory.slice(-14), entry];
+    this.broadcast('chat', entry);
     const npc = mentionedNpc(text);
     if (npc) {
-      Promise.resolve(this.npcReply?.(npc, text)).then((reply) => reply && this.broadcast('chat', { id: npc, name: NPCS[npc].name, text: reply, npc: true }))
-        .catch(() => {});
+      Promise.resolve(this.npcReply?.(npc, text)).then((reply) => {
+        if (!reply) return;
+        const npcEntry = { id: npc, name: NPCS[npc].name, text: reply, npc: true };
+        this.chatHistory = [...this.chatHistory.slice(-14), npcEntry];
+        this.broadcast('chat', npcEntry);
+      }).catch(() => {});
     }
     return true;
   }
