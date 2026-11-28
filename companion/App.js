@@ -25,7 +25,7 @@ export default function App() {
   const link = async () => {
     setStatus('Linking…');
     try {
-      const r = await fetch(`${server}/api/hero/${code}`);
+      const r = await fetch(`${server}/api/companion/${code}`);
       if (!r.ok) return setStatus('No Hero with that code is in town. Open the game and check the code.');
       const hero = await r.json();
       setLinked(hero);

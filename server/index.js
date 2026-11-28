@@ -66,7 +66,7 @@ app.post('/api/ingest', (req, res) => {
 });
 
 // The Companion checks its code before streaming: which Hero is it, and is it in town?
-app.get('/api/hero/:code', (req, res) => {
+app.get('/api/companion/:code', (req, res) => {
   const hero = town?.heroByCode(String(req.params.code).toUpperCase());
   if (!hero) return res.status(404).json({ error: 'no Hero with that code is in town' });
   res.json({ name: hero.name, color: hero.color, steps: hero.steps, mana: hero.mana, online: true });
