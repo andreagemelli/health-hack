@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { Hero } from './Hero.jsx';
+import { BeerStein, FlowerLotus, Skull, Sword } from '@phosphor-icons/react';
 import { AlanHq, ArcDeTriomphe, Canal, ChampDeMars, EiffelTower, LouvrePyramid, NotreDame, ParisSkyline, SacreCoeur, Townsfolk } from './ParisLandmarks.jsx';
 
 // ---------- Procedural Canvas Textures (Zero external assets, painterly MMORPG feel) ----------
@@ -641,7 +642,7 @@ function DungeonPortal({ onEnter }) {
       ))}
       <pointLight position={[0, 1.7, 0.9]} color="#a855f7" intensity={7} distance={10} />
       <Html zIndexRange={[3, 0]} position={[0, 3.75, 0]} center>
-        <div className="world-tag portal-tag" onClick={() => onEnter?.()}>💀 Les Catacombes · Dungeons</div>
+        <div className="world-tag portal-tag" onClick={() => onEnter?.()}><Skull size={13} weight="fill" /> Les Catacombes · Dungeons</div>
       </Html>
     </group>
   );

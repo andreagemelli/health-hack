@@ -9,6 +9,8 @@ import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import {
   Barbell, Bell, Bicycle, BookOpen, Brain, CaretDown, CaretUp, CheckCircle, Drop, Flower, ForkKnife, GearSix, House,
+  Crosshair, Crown, Diamond, Fire, HardHat, Leaf, MagicWand, PawPrint, Shield, ShieldStar, Sparkle, Sun, Sword, Waves, Wind,
+  Cloud, Flag, Knife, PaintBrush, ShieldCheckered,
   LinkBreak, Lock, Moon, PersonSimpleRun, PersonSimpleWalk, ShieldCheck, Sneaker, SwimmingPool, Target, Users, Watch, WifiSlash, SoccerBall,
 } from 'phosphor-react-native';
 import Quiz from './Quiz';
@@ -245,6 +247,10 @@ function Section({ t, title, children, collapsible = false }) {
   );
 }
 
+// Gear icons by name (server/gear.js), the same Phosphor icons the world draws (src/icons.jsx).
+const GEAR_ICON = { Sword, Sun, Crosshair, MagicWand, Shield, ShieldCheck, ShieldStar, PawPrint, HardHat, Sparkle, Leaf, Crown, Wind, Waves, Diamond, Fire, PaintBrush, Flower, Knife, ShieldCheckered, Flag, Cloud };
+const SLOT_ICON = { weapon: Sword, shield: Shield, head: Crown, cape: Wind };
+const GearGlyph = ({ name, slot, size, color }) => { const I = GEAR_ICON[name] || SLOT_ICON[slot] || Sword; return <I size={size} color={color} weight="fill" />; };
 const RARITY = { common: '#7a7891', rare: '#2f7de1', epic: '#9b4dff' };
 
 function HeroTab({ t, sheet, api, code, server, setSheet }) {
@@ -308,7 +314,7 @@ function HeroTab({ t, sheet, api, code, server, setSheet }) {
           return (
             <Pressable key={sl} onPress={() => { setSlot(sl); backToMine(); }} accessibilityRole="tab" accessibilityState={{ selected: on }}
               style={[styles.slot, { backgroundColor: on ? t.accent : t.surface, borderColor: on ? t.accent : t.line }]}>
-              <Text style={styles.slotIcon}>{e?.icon || '·'}</Text>
+              <GearGlyph name={e?.icon} slot={sl} size={24} color={on ? t.onAccent : t.accent} />
               <Text style={[styles.tiny, { color: on ? t.onAccent : t.muted, fontFamily: F.semi }]}>{name}</Text>
             </Pressable>
           );
@@ -317,7 +323,7 @@ function HeroTab({ t, sheet, api, code, server, setSheet }) {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gearRow}>
         {(slot === 'head' || slot === 'cape') && (
           <Pressable onPress={() => pick({ slot, id: '', unlocked: true })} style={[styles.gear, { backgroundColor: t.surface, borderColor: !sheet.loadout[slot] ? t.accent : t.line, borderWidth: !sheet.loadout[slot] ? 3 : 1 }]}>
-            <Text style={styles.gearIcon}>∅</Text>
+            <View style={[styles.gearIconWrap, { backgroundColor: t.soft }]}><Text style={[styles.label, { color: t.muted }]}>—</Text></View>
             <Text style={[styles.label, { color: t.text }]}>None</Text>
           </Pressable>
         )}
@@ -328,7 +334,7 @@ function HeroTab({ t, sheet, api, code, server, setSheet }) {
             <Pressable key={g.id} onPress={() => pick(g)} accessibilityLabel={`${g.name}, ${g.unlocked ? (on ? 'equipped' : 'tap to equip') : 'locked, tap to try on'}`}
               style={[styles.gear, { backgroundColor: t.surface, borderColor: on || tried ? t.accent : t.line, borderWidth: on || tried ? 3 : 1 }]}>
               <View style={[styles.gearIconWrap, { backgroundColor: g.color + '33' }]}>
-                <Text style={[styles.gearIcon, !g.unlocked && styles.dim]}>{g.icon}</Text>
+                <View style={!g.unlocked && styles.dim}><GearGlyph name={g.icon} slot={g.slot} size={28} color={RARITY[g.rarity]} /></View>
                 {!g.unlocked && <View style={[styles.lock, { backgroundColor: t.text }]}><Lock size={11} color={t.bg} weight="fill" /></View>}
               </View>
               <Text style={[styles.label, { color: t.text }]} numberOfLines={1}>{g.name}</Text>
@@ -542,7 +548,7 @@ function Row({ t, Icon, title, detail, right, onPress }) {
   );
 }
 
-function SettingsTab({ t, code, server, motion, onUnlink }) {
+function SettingsTab({ t, sheet, code, server, motion, onUnlink }) {
   const [remind, setRemind] = useState(false);
   const [watchOpen, setWatchOpen] = useState(false);
   useEffect(() => { Notifications.getAllScheduledNotificationsAsync().then((n) => setRemind(n.some((x) => x.content.data?.daily))).catch(() => {}); }, []);
@@ -575,7 +581,7 @@ function SettingsTab({ t, code, server, motion, onUnlink }) {
       <View style={[styles.codeCard, { backgroundColor: t.stage }]}>
         <Text style={[styles.small, { color: t.text }]}>Companion code</Text>
         <Text selectable style={[styles.code, { color: t.text }]}>{code}</Text>
-        <Text style={[styles.tiny, { color: t.muted }]}>Type it in the game to bring this Hero into town.</Text>
+        <Text style={[styles.tiny, styles.centerText, { color: t.muted }]}>Play in the browser: log in to the game as <Text style={{ fontFamily: F.semi, color: t.text }}>{sheet.name}</Text> with your password, and this Hero walks into town.</Text>
       </View>
       <Row t={t} Icon={LinkBreak} title="Unlink this phone" detail="Your Hero keeps everything it earned." onPress={onUnlink} />
 

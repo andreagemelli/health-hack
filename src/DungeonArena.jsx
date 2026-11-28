@@ -768,7 +768,7 @@ function EffectsLayer({ myId }) {
         add.push({ id, type: 'burst', x: e.x, z: e.z, n: boss ? 26 : 10, speed: boss ? 6 : 3.5, size: boss ? 0.2 : 0.13, life: boss ? 1.1 : 0.6, color: ENEMY_COLORS[e.k] || '#fff' });
         add.push({ id: ++fxSeq, type: 'ring', x: e.x, z: e.z, radius: boss ? 6 : 1.6, color: boss ? '#fbbf24' : '#ffffff' });
       } else if (e.t === 'loot' && e.k !== 'coin') add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: '+25', heal: true });
-      else if (e.t === 'ecus' && e.id === myId) add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: `+${e.n} 🪙`, crit: true });
+      else if (e.t === 'ecus' && e.id === myId) add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: `+${e.n} Écus`, crit: true });
       else if (e.t === 'nova') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 5, color: '#ffd166' });
       else if (e.t === 'slash') add.push({ id, type: 'slash', x: e.x, z: e.z, a: e.a || 0, r: e.r || 3.6, heavy: e.heavy });
       else if (e.t === 'blast') {

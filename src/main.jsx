@@ -16,6 +16,7 @@ import { WorldMinimap } from './WorldMinimap.jsx';
 import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
 import { fxBus, isMuted, playFxSounds, setMuted, sfx } from './fx.js';
+import { BeerStein, Brain, ChartBar, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = TUNICS;
@@ -71,7 +72,7 @@ function TownQuizModal({ open, onClose, code }) {
       <div className="rpg-modal">
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
-          <strong>🧠 Realm Trivia Quiz</strong>
+          <strong><Brain size={20} weight="fill" /> Realm Trivia Quiz</strong>
           <small>Answer together to grow Intelligence (INT)</small>
         </div>
         {err ? <p className="rpg-note">{err}</p> : !round ? <p className="rpg-note">Summoning question…</p> : (
@@ -113,7 +114,7 @@ function QuestModal({ open, onClose, code, room }) {
       if (type === 'water' && !code) {
         if (!room) throw new Error('offline');
         room.send('checkin', { kind: 'water' });
-        setStatus('💧 +1 Water Mana gained!');
+        setStatus('+1 Mana from water.');
         return;
       }
       // With a code, the activity route alone credits water Mana, so it is never counted twice.
@@ -124,8 +125,8 @@ function QuestModal({ open, onClose, code, room }) {
       });
       if (r.ok) {
         const data = await r.json();
-        if (type === 'water') setStatus(data.counted ? '💧 +1 Water Mana gained!' : 'Hydration logged — daily cap reached (rest counts too!).');
-        else setStatus(data.counted ? `✨ ${label} logged! Your Hero grows stronger.` : `Logged ${label} — daily cap reached (rest counts too!).`);
+        if (type === 'water') setStatus(data.counted ? '+1 Mana from water.' : 'Hydration logged — daily cap reached (rest counts too!).');
+        else setStatus(data.counted ? `${label} logged. Your Hero grows.` : `Logged ${label} — daily cap reached (rest counts too!).`);
       } else {
         setStatus(type === 'water' ? 'Could not log water — try again in a moment.' : 'Bind your Companion code to record full activity XP.');
       }
@@ -141,7 +142,7 @@ function QuestModal({ open, onClose, code, room }) {
       <div className="rpg-modal">
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
-          <strong>📜 Daily Prevention Quests</strong>
+          <strong><Target size={20} weight="fill" /> Daily Prevention Quests</strong>
           <small>Steady habits grow your Hero — rest days count too.</small>
         </div>
         <div className="rpg-callout" style={{ borderLeftColor: '#34d399' }}>
@@ -151,10 +152,10 @@ function QuestModal({ open, onClose, code, room }) {
           </p>
         </div>
         <div className="rpg-quest-actions">
-          <button type="button" disabled={busy} onClick={() => logCheckin('water', 'Hydration')}>💧 + Water (Mana)</button>
-          <button type="button" disabled={busy} onClick={() => logCheckin('meditate', 'A calm minute')}>🧘 + Calm (INT)</button>
-          <button type="button" disabled={busy} onClick={() => logCheckin('walk', 'Brisk Walk')}>👣 + Walk (DEX)</button>
-          <button type="button" disabled={busy} onClick={() => logCheckin('sleep', 'Long Rest')}>🌙 + Rest (WIS)</button>
+          <button type="button" disabled={busy} onClick={() => logCheckin('water', 'Hydration')}><Drop size={18} weight="fill" /> Water · Mana</button>
+          <button type="button" disabled={busy} onClick={() => logCheckin('meditate', 'A calm minute')}><FlowerLotus size={18} weight="fill" /> Calm · INT</button>
+          <button type="button" disabled={busy} onClick={() => logCheckin('walk', 'Brisk Walk')}><PersonSimpleWalk size={18} weight="fill" /> Walk · DEX</button>
+          <button type="button" disabled={busy} onClick={() => logCheckin('sleep', 'Long Rest')}><Moon size={18} weight="fill" /> Rest · WIS</button>
         </div>
         <p className="rpg-status" style={{ opacity: 0.8 }}>Better together: meditate with Père Anselme at Notre-Dame, run with Coach Margaux at the Eiffel Tower, train with Maître Bastien at the Arc.</p>
         {status && <p className="rpg-status">{status}</p>}
@@ -170,13 +171,13 @@ function CompanionModal({ open, onClose, code, linked, onBind }) {
       <div className="rpg-modal">
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
-          <strong>📱 Companion Link</strong>
+          <strong><DeviceMobile size={20} weight="fill" /> Companion Link</strong>
           <small>Connect your phone to stream real-life steps, sleep &amp; gear</small>
         </div>
-        <div className="rpg-callout" style={{ borderLeftColor: linked ? '#4ade80' : '#ffd166' }}>
+        <div className="rpg-callout" style={{ borderLeftColor: linked ? 'var(--ok)' : 'var(--accent)' }}>
           <div style={{ fontSize: '0.82rem', opacity: 0.78 }}>Active Pairing Code</div>
-          <div style={{ fontSize: '1.5rem', fontWeight: 900, letterSpacing: '0.16em', color: '#ffd166' }}>
-            {code} {linked && <span style={{ fontSize: '0.78rem', color: '#4ade80', letterSpacing: 0 }}>● LINKED</span>}
+          <div style={{ fontSize: '1.5rem', fontWeight: 900, letterSpacing: '0.16em', color: 'var(--accent)' }}>
+            {code} {linked && <span style={{ fontSize: '0.78rem', color: 'var(--ok)', letterSpacing: 0 }}>● LINKED</span>}
           </div>
         </div>
         <form className="row" onSubmit={(e) => { onBind(e); onClose(); }}>
@@ -200,7 +201,7 @@ function useProgressToast(me) {
     prev.current = { level: me.level, owned };
     if (!old) return;
     const fresh = GEAR.filter((g) => owned.has(g.id) && !old.owned.has(g.id));
-    const msg = me.level > old.level ? `Level up! Lv ${me.level}` : fresh.length ? `Unlocked: ${fresh.map((g) => `${g.icon} ${g.name}`).join(', ')}` : '';
+    const msg = me.level > old.level ? `Level up! Lv ${me.level}` : fresh.length ? `Unlocked: ${fresh.map((g) => g.name).join(', ')}` : '';
     if (!msg) return;
     setText(msg);
     const id = setTimeout(() => setText(''), 4000);
@@ -333,13 +334,13 @@ function App() {
         }
         keys.add(k);
       } else if (k === '1') {
-        setEmote('👋 Hey!');
+        setEmote('Hey!');
       } else if (k === '2') {
-        setEmote('🎉 Let\'s go!');
+        setEmote('Let\'s go!');
       } else if (k === '3') {
-        setEmote('❤️ GG!');
+        setEmote('GG!');
       } else if (k === '4') {
-        setEmote('💤 Resting');
+        setEmote('Resting');
       }
     };
     const onKeyUp = (e) => {
@@ -600,6 +601,10 @@ function App() {
         code,
         player,
       });
+      r.onMessage('code', (c) => { // an account's own Hero code (e.g. created on the phone) wins over this browser's
+        setCode(c);
+        try { localStorage.setItem('pairingCode', c); } catch {}
+      });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
@@ -728,8 +733,8 @@ function App() {
               title="Open Hero Sheet (C)"
             >
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z" fill="rgba(255,255,255,0.22)" stroke="#ffd166" strokeWidth="1.8" />
-                <path d="M12 6.8l1.4 2.9 3.2.5-2.3 2.2.5 3.2L12 14.1l-2.8 1.5.5-3.2-2.3-2.2 3.2-.5L12 6.8z" fill="#ffd166" />
+                <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z" fill="rgba(255,255,255,0.7)" stroke="#4c44e0" strokeWidth="1.8" />
+                <path d="M12 6.8l1.4 2.9 3.2.5-2.3 2.2.5 3.2L12 14.1l-2.8 1.5.5-3.2-2.3-2.2 3.2-.5L12 6.8z" fill="#ffb84d" />
               </svg>
               <b>{mine?.level ?? 1}</b>
             </button>
@@ -740,16 +745,16 @@ function App() {
               </div>
               <div className="bar xp"><i style={{ width: `${xpPct}%` }} /></div>
               <div className="unit-stats">
-                <span>👣 {(mine?.steps ?? 0).toLocaleString()}</span>
-                <span>💧 {mine?.mana ?? 0} Mana</span>
-                <span title="Écus: earned in the Catacombs and by doing things together">🪙 {mine?.ecus ?? 0}</span>
+                <span><Sneaker size={14} weight="fill" /> {(mine?.steps ?? 0).toLocaleString()}</span>
+                <span><Drop size={14} weight="fill" /> {mine?.mana ?? 0} Mana</span>
+                <span title="Écus: earned in the Catacombs and by doing things together"><Coins size={14} weight="fill" /> {mine?.ecus ?? 0}</span>
                 <button
                   type="button"
                   className="mini-chip water"
                   onClick={() => { sfx('ui'); room.send('checkin', { kind: 'water' }); }}
                   title="Log a glass of water for +1 Mana"
                 >
-                  +💧
+                  <Plus size={11} weight="bold" /><Drop size={12} weight="fill" />
                 </button>
                 <button
                   type="button"
@@ -757,7 +762,7 @@ function App() {
                   onClick={() => setActiveModal('companion')}
                   title="Companion pairing code"
                 >
-                  📱 {code}
+                  <DeviceMobile size={12} weight="fill" /> {code}
                 </button>
               </div>
             </div>
@@ -767,7 +772,7 @@ function App() {
           <div className="top-right-hud">
             <div className="sys-btns">
               <button type="button" className="rpg-icon-btn" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
-                {muted ? '🔇' : '🔊'}
+                {muted ? <SpeakerSlash size={18} weight="bold" /> : <SpeakerHigh size={18} weight="bold" />}
               </button>
               <button
                 type="button"
@@ -776,7 +781,7 @@ function App() {
                 aria-label="Log out"
                 onClick={logout}
               >
-                🚪
+                <SignOut size={18} weight="bold" />
               </button>
             </div>
             <WorldMinimap heroes={heroes} myId={room.sessionId} myPosRef={myPosRef} yawRef={yawRef} onNavigate={walkTo} />
@@ -793,34 +798,34 @@ function App() {
             </div>
             <nav className="hotbar" aria-label="Realm actions">
               <button type="button" className={`hb-btn${activeModal === 'hero' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('hero'); }}>
-                <span className="hb-icon">🧙</span>
+                <span className="hb-icon"><House size={22} weight="fill" /></span>
                 <span className="hb-lbl">Hero</span>
                 <kbd>C</kbd>
               </button>
               <button type="button" className="hb-btn primary" onClick={() => { sfx('ui'); setActiveModal('dungeon'); }}>
-                <span className="hb-icon">⚔️</span>
+                <span className="hb-icon"><Sword size={22} weight="fill" /></span>
                 <span className="hb-lbl">Dungeons</span>
                 <kbd>M</kbd>
               </button>
               <button type="button" className={`hb-btn${activeModal === 'quest' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('quest'); }}>
-                <span className="hb-icon">📜</span>
+                <span className="hb-icon"><Target size={22} weight="fill" /></span>
                 <span className="hb-lbl">Quests</span>
                 <kbd>Q</kbd>
               </button>
               <button type="button" className={`hb-btn${activeModal === 'stats' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('stats'); }}>
-                <span className="hb-icon">🛡️</span>
+                <span className="hb-icon"><UsersThree size={22} weight="fill" /></span>
                 <span className="hb-lbl">Roster</span>
               </button>
               <button type="button" className={`hb-btn${activeModal === 'shop' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('shop'); }}>
-                <span className="hb-icon">🛍️</span>
+                <span className="hb-icon"><Storefront size={22} weight="fill" /></span>
                 <span className="hb-lbl">Boutique</span>
               </button>
               <button type="button" className={`hb-btn${activeModal === 'quiz' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('quiz'); }}>
-                <span className="hb-icon">🧠</span>
+                <span className="hb-icon"><Brain size={22} weight="fill" /></span>
                 <span className="hb-lbl">Quiz</span>
               </button>
               <button type="button" className={`hb-btn${activeModal === 'demo' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('demo'); }}>
-                <span className="hb-icon">📊</span>
+                <span className="hb-icon"><ChartBar size={22} weight="fill" /></span>
                 <span className="hb-lbl">Engine</span>
               </button>
             </nav>

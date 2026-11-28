@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createHero, computeBaseline, pickQuestDifficulty, applyDay } from '../server/hero.js';
+import { ChartBar } from '@phosphor-icons/react';
 
 const QUEST_COPY = {
   Rest: { title: 'Long Rest & Gentle Stretch', desc: 'Your body asked for recovery today. Rest days keep your streak and grow Wisdom.', color: '#60a5fa' },
@@ -54,7 +55,7 @@ export function DemoModal({ open, onClose }) {
       <div className="rpg-modal">
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
-          <strong>📊 Health-Prevention Engine</strong>
+          <strong><ChartBar size={20} weight="fill" /> Health-Prevention Engine</strong>
           <small>Adaptive difficulty &amp; baseline-fair XP progression</small>
         </div>
         <div className="seg dark">

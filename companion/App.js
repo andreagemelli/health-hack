@@ -79,6 +79,21 @@ export default function App() {
     }
   };
 
+  // "Create my Hero" makes a real game account: the same name and password then log in on the game website.
+  const createHero = async (username, password) => {
+    setLinking(true);
+    setError('');
+    try {
+      const r = await fetch(`${server}/api/companion/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
+      const body = await r.json();
+      if (!r.ok) { setError(body.error || 'Could not create your Hero.'); return setLinking(false); }
+      await link(body.code, server, false, false, false);
+    } catch {
+      setError('Could not reach the town. Check your connection or the server address.');
+      setLinking(false);
+    }
+  };
+
   // Re-link automatically when the app reopens with a saved code.
   useEffect(() => {
     SecureStore.getItemAsync(STORE_KEY).then((raw) => {
@@ -111,7 +126,7 @@ export default function App() {
         : found
           ? <FoundScreen t={t} found={found} server={server} onYes={() => enter(found.code, server, found.mine, found.sheet)} onNo={() => { setFound(null); setCode(''); }} />
           : <LinkScreen t={t} code={code} setCode={setCode} server={server} setServer={setServer} onSignIn={signIn}
-              linking={linking} error={error} onLink={() => link(code, server, false, created.current, true)} onCreate={() => link(code, server, true)} />}
+              linking={linking} error={error} onLink={() => link(code, server, false, created.current, true)} onCreate={createHero} />}
     </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -119,12 +134,12 @@ export default function App() {
 
 function LinkScreen({ t, code, setCode, server, setServer, linking, error, onLink, onCreate, onSignIn }) {
   const input = useRef(null);
-  const [mode, setMode] = useState('account'); // account | code
+  const [mode, setMode] = useState('account'); // account | code | create
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
   const [showServer, setShowServer] = useState(false);
   const ready = mode === 'code' ? code.length === 5 && !linking : user.trim().length >= 2 && pass.length >= 4 && !linking;
-  const go = () => ready && (mode === 'code' ? onLink() : onSignIn(user.trim(), pass));
+  const go = () => ready && (mode === 'code' ? onLink() : mode === 'create' ? onCreate(user.trim(), pass) : onSignIn(user.trim(), pass));
   return (
     <ScrollView contentContainerStyle={[styles.page, styles.full]} keyboardShouldPersistTaps="handled">
       <View style={[styles.hero, { backgroundColor: t.stage }]}>
@@ -134,7 +149,7 @@ function LinkScreen({ t, code, setCode, server, setServer, linking, error, onLin
       </View>
 
       <View style={[styles.segment, { backgroundColor: t.soft }]}>
-        {[['account', 'Game account'], ['code', '5-letter code']].map(([k, label]) => (
+        {[['account', 'Log in'], ['code', 'Code'], ['create', 'New Hero']].map(([k, label]) => (
           <Pressable key={k} onPress={() => setMode(k)} accessibilityRole="tab" accessibilityState={{ selected: mode === k }}
             style={[styles.segmentItem, mode === k && { backgroundColor: t.surface }]}>
             <Text style={[styles.label, { color: mode === k ? t.text : t.muted }]}>{label}</Text>
@@ -142,13 +157,15 @@ function LinkScreen({ t, code, setCode, server, setServer, linking, error, onLin
         ))}
       </View>
 
-      {mode === 'account' ? (
+      {mode !== 'code' ? (
         <View style={styles.field}>
-          <Text style={[styles.small, { color: t.muted }]}>The same name and password you use in the game.</Text>
+          <Text style={[styles.small, { color: t.muted }]}>{mode === 'create'
+            ? 'Pick a Hero name and a password. Use the same two to play in the game on any browser.'
+            : 'The same name and password you use in the game.'}</Text>
           <TextInput value={user} onChangeText={setUser} placeholder="Hero name" placeholderTextColor={t.muted} autoCapitalize="none" autoCorrect={false}
             textContentType="username" style={[styles.textInput, { color: t.text, backgroundColor: t.surface, borderColor: t.line }]} />
-          <TextInput value={pass} onChangeText={setPass} placeholder="Password" placeholderTextColor={t.muted} secureTextEntry
-            textContentType="password" onSubmitEditing={go} style={[styles.textInput, { color: t.text, backgroundColor: t.surface, borderColor: t.line }]} />
+          <TextInput value={pass} onChangeText={setPass} placeholder={mode === 'create' ? 'Password (4+ characters)' : 'Password'} placeholderTextColor={t.muted} secureTextEntry
+            textContentType={mode === 'create' ? 'newPassword' : 'password'} onSubmitEditing={go} style={[styles.textInput, { color: t.text, backgroundColor: t.surface, borderColor: t.line }]} />
         </View>
       ) : (
         <View style={styles.field}>
@@ -178,12 +195,9 @@ function LinkScreen({ t, code, setCode, server, setServer, linking, error, onLin
       )}
 
       <PrimaryButton t={t} disabled={!ready} onPress={go}
-        label={linking ? 'Looking for your Hero' : 'Find my Hero'}
+        label={linking ? 'One moment' : mode === 'create' ? 'Create my Hero' : 'Find my Hero'}
         icon={linking ? <ActivityIndicator color={t.onAccent} /> : <ArrowRight size={20} color={t.onAccent} weight="bold" />} />
 
-      <Pressable onPress={onCreate} disabled={linking} style={[styles.secondary, { borderColor: t.line }]} accessibilityRole="button">
-        <Text style={[styles.secondaryText, { color: t.text }]}>No game yet? Create my Hero here</Text>
-      </Pressable>
 
       <Pressable onPress={() => setShowServer((v) => !v)} style={styles.inline} accessibilityRole="button">
         <Gear size={18} color={t.muted} />
