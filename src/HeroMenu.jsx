@@ -5,10 +5,10 @@ import { ATTRIBUTES, XP_PER_LEVEL } from '../server/hero.js';
 import { GEAR, GEAR_BY_ID, SLOTS, isUnlocked, progress } from '../server/gear.js';
 import { deriveHeroStats } from '../server/stats.js';
 import { Hero } from './Hero.jsx';
+import { CookingPot, Drop } from '@phosphor-icons/react';
+import { ATTR_ICON, GearIcon, SLOT_ICON } from './icons.jsx';
 
-const ICONS = { constitution: '❤️', strength: '💪', dexterity: '🏃', wisdom: '🌙', intelligence: '📖', charisma: '🎶' };
 const SLOT_LABEL = { weapon: 'Weapon', shield: 'Shield', head: 'Head', cape: 'Cape' };
-const SLOT_EMPTY = { weapon: '⚔️', shield: '🛡️', head: '👑', cape: '🧣' };
 
 // Read-only Hero sheet for the world: stats, gear, what to earn next. Customizing happens on the phone.
 export function HeroMenu({ hero, code, onClose }) {
@@ -85,7 +85,7 @@ export function HeroMenu({ hero, code, onClose }) {
           <div className="tiles">
             {ATTRIBUTES.map((a) => (
               <div key={a} className="tile" title={`${a}: ${attrEffect[a]}`}>
-                <span className="tile-ico">{ICONS[a]}</span>
+                <span className="tile-ico">{(() => { const I = ATTR_ICON[a]; return <I size={22} weight="fill" />; })()}</span>
                 <b>{hero[a]}</b>
                 <small>{a.slice(0, 3).toUpperCase()}</small>
                 <div className="bar"><i style={{ width: `${Math.min(100, hero[a] * 10)}%` }} /></div>
@@ -94,10 +94,10 @@ export function HeroMenu({ hero, code, onClose }) {
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.75rem', color: 'var(--ink-dim)', marginTop: 2 }}>
             <span style={{ background: '#e3f2ff', border: '1px solid #b9dcff', borderRadius: 14, padding: '3px 8px' }}>
-              💧 Mana {derived.mana}: +{derived.startShield} Start Shield · {derived.novaShots}-way Nova
+              <Drop size={13} weight="fill" /> Mana {derived.mana}: +{derived.startShield} Start Shield · {derived.novaShots}-way Nova
             </span>
             <span style={{ background: '#fff1dd', border: '1px solid #ffd7a3', borderRadius: 14, padding: '3px 8px' }}>
-              🍳 Cooking {derived.cooking}: +{derived.healOrb} Heal Orbs · +{derived.waveHealBonus} Wave Heal
+              <CookingPot size={13} weight="fill" /> Cooking {derived.cooking}: +{derived.healOrb} Heal Orbs · +{derived.waveHealBonus} Wave Heal
             </span>
           </div>
 
@@ -107,7 +107,7 @@ export function HeroMenu({ hero, code, onClose }) {
               const item = GEAR_BY_ID[hero[s]];
               return (
                 <div key={s} className={`slot ${item ? item.rarity : 'empty'}`}>
-                  <span className="slot-icon">{item?.icon ?? SLOT_EMPTY[s]}</span>
+                  <span className="slot-icon">{item ? <GearIcon name={item.icon} size={26} /> : (() => { const I = SLOT_ICON[s]; return <I size={26} />; })()}</span>
                   <small>{SLOT_LABEL[s]}</small>
                   <b>{item?.name ?? 'Empty'}</b>
                 </div>
@@ -119,7 +119,7 @@ export function HeroMenu({ hero, code, onClose }) {
           <div className="next">
             {next.map(({ g, p }) => (
               <div key={g.id} className={`next-row ${g.rarity}`}>
-                <span className="slot-icon">{g.icon}</span>
+                <span className="slot-icon"><GearIcon name={g.icon} size={24} /></span>
                 <div>
                   <b>{g.name}</b>
                   <div className="bar"><i style={{ width: `${(p.have / p.need) * 100}%` }} /></div>

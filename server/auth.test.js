@@ -64,3 +64,40 @@ test('expired token is rejected', () => {
   assert.equal(verifyToken(forge({ u: 'Bob' })), null);
   assert.deepEqual(verifyToken(forge({ u: 'Bob', iat: Date.now() - 60_000 })), { username: 'Bob' });
 });
+
+test('register persists validated hero model, starter gear, and pace', () => {
+  const auth = createAuthStore();
+  const res = auth.register('Lyra', 'secret123', {
+    color: '#93c47d',
+    model: 'mage',
+    head: 'leather_cap',
+    cape: '',
+    focus: 'mind',
+    sleep: 'short',
+    activity: 'light',
+  });
+  assert.equal(res.ok, true);
+  assert.deepEqual(res.user, {
+    username: 'Lyra',
+    color: '#93c47d',
+    model: 'mage',
+    head: 'leather_cap',
+    cape: '',
+    focus: 'mind',
+    sleep: 'short',
+    activity: 'light',
+  });
+
+  // Invalid customization values fall back safely
+  const fallback = auth.register('Orin', 'secret123', {
+    model: 'dragon',
+    head: 'crown',
+    cape: 'ember',
+    activity: 'extreme',
+  });
+  assert.equal(fallback.ok, true);
+  assert.equal(fallback.user.model, 'knight');
+  assert.equal(fallback.user.head, '');
+  assert.equal(fallback.user.cape, 'traveler');
+  assert.equal(fallback.user.activity, 'moderate');
+});

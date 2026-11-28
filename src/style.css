@@ -44,13 +44,180 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .error { color: var(--warn); margin: 0; font-size: 0.86rem; }
 kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radius: 5px; background: var(--soft); color: var(--accent); }
 
-/* ---------- Dark-Fantasy Login / Title Overlay ---------- */
+/* ---------- Hero Forge Registration & Sign-in ---------- */
 .login-overlay {
   position: fixed; inset: 0; z-index: 40;
   display: grid; place-items: center; padding: 16px;
   background: radial-gradient(circle at 50% 45%, rgba(251, 245, 239, 0.2), rgba(246, 223, 205, 0.75));
   pointer-events: auto;
+  overflow-y: auto;
 }
+.forge-shell {
+  width: min(880px, 100%);
+  min-height: 556px;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  animation: pop 0.24s ease-out;
+}
+.forge-shell.is-login { width: min(760px, 100%); min-height: 470px; grid-template-columns: 310px 1fr; }
+
+/* Left 3D Stage: the phone's peach Hero stage */
+.forge-stage { position: relative; display: flex; flex-direction: column; background: var(--stage); min-height: 420px; }
+.forge-stage canvas { flex: 1; width: 100% !important; height: 100% !important; cursor: grab; }
+.forge-stage canvas:active { cursor: grabbing; }
+.forge-stage-top {
+  position: absolute; top: 16px; left: 16px; right: 16px; z-index: 2;
+  display: flex; align-items: center; justify-content: space-between; pointer-events: none;
+}
+.forge-stage-top > * { pointer-events: auto; }
+.forge-badge {
+  display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92); border: 1px solid var(--line);
+  font-size: 0.76rem; font-weight: 800; color: var(--ink);
+}
+.forge-badge-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.forge-icon-btn {
+  width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center;
+  background: rgba(255, 255, 255, 0.92); color: var(--ink-dim); border: 1px solid var(--line);
+}
+.forge-icon-btn:hover { color: var(--accent); }
+.forge-stage-foot {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 28px 16px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; text-align: center;
+}
+.forge-hero-name { font-size: 1.3rem; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; }
+.forge-hero-sub { font-size: 0.76rem; font-weight: 700; color: var(--accent); }
+
+/* Right Panel */
+.forge-panel { display: flex; flex-direction: column; padding: 24px 28px 22px; background: #fff; color: var(--ink); min-width: 0; }
+.forge-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding-bottom: 16px; border-bottom: 1px solid var(--line);
+}
+.forge-brand { display: flex; align-items: center; gap: 11px; }
+.forge-mark {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--soft); color: var(--accent); flex: none;
+}
+.forge-brand h1 { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); line-height: 1.15; }
+.forge-brand p { margin: 1px 0 0; font-size: 0.8rem; color: var(--ink-dim); }
+.forge-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--soft); border-radius: 999px; padding: 4px; flex: none; }
+.forge-mode button { padding: 7px 14px; background: transparent; color: var(--ink-dim); font-size: 0.82rem; font-weight: 800; white-space: nowrap; }
+.forge-mode button.on { background: #fff; color: var(--ink); box-shadow: 0 2px 8px rgba(29, 27, 58, 0.12); }
+
+/* Stepper */
+.forge-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.forge-step {
+  display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 10px; border-radius: 999px;
+  background: var(--soft); color: var(--ink-dim); font-size: 0.8rem; font-weight: 800; border: 0;
+}
+.forge-step.active { background: var(--accent); color: #fff; }
+.forge-step.done { color: var(--ok); background: #e2f5ea; }
+.forge-step-num {
+  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 0.7rem; font-weight: 800;
+  background: #fff; color: inherit; flex: none;
+}
+.forge-step.active .forge-step-num { background: #fff; color: var(--accent); }
+.forge-step.done .forge-step-num { background: #fff; color: var(--ok); }
+
+/* Body & Fields */
+.forge-body { flex: 1; padding: 18px 0 14px; display: flex; flex-direction: column; }
+.forge-section { display: flex; flex-direction: column; gap: 16px; animation: fade 0.18s ease-out; }
+.forge-field { display: flex; flex-direction: column; gap: 8px; }
+.forge-field label { font-size: 0.8rem; font-weight: 800; color: var(--ink); }
+.forge-label-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.forge-label-row span { font-size: 0.78rem; color: var(--ink-dim); font-weight: 600; }
+.forge-label-row span.warn { color: var(--warn); }
+
+/* Model Picker: the phone's chips */
+.forge-model-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.forge-model-card {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 11px 6px 9px; border-radius: 24px;
+  background: #fff; border: 1px solid var(--line); color: var(--ink-dim); font-size: 0.76rem; font-weight: 800;
+}
+.forge-model-card:hover { border-color: #cfcaff; color: var(--ink); }
+.forge-model-card.on { background: var(--soft); border: 2px solid var(--accent); color: var(--accent); }
+.forge-model-ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); color: var(--accent); }
+.forge-model-card.on .forge-model-ico { background: var(--accent); color: #fff; }
+
+/* Swatches */
+.forge-swatches { display: flex; gap: 11px; flex-wrap: wrap; }
+.forge-swatch { width: 36px; height: 36px; padding: 0; border-radius: 50%; background: var(--sw); border: 1px solid var(--line); }
+.forge-swatch.on { border: 3px solid var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+
+/* Starter Gear & Pace Pills */
+.forge-gear-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.forge-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.forge-pills.three { grid-template-columns: repeat(3, 1fr); }
+.forge-pills button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 40px; padding: 8px;
+  background: var(--soft); border: 0; color: var(--ink); font-size: 0.82rem; font-weight: 800; white-space: nowrap;
+}
+.forge-pills button small { font-size: 0.7rem; font-weight: 600; color: var(--ink-dim); }
+.forge-pills button.on { background: var(--accent); color: #fff; }
+.forge-pills button.on small { color: rgba(255, 255, 255, 0.85); }
+.forge-hint { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-size: 0.8rem; line-height: 1.45; color: var(--ink-dim); }
+
+/* Step 2 Choice Cards */
+.forge-focus-grid, .forge-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.forge-choice-card {
+  display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 24px;
+  background: #fff; border: 1px solid var(--line); color: var(--ink);
+}
+.forge-choice-card.compact { padding: 10px 14px; }
+.forge-choice-card:hover { border-color: #cfcaff; }
+.forge-choice-card.on { background: var(--soft); border: 2px solid var(--accent); }
+.forge-choice-top { display: flex; align-items: center; gap: 7px; }
+.forge-choice-ico { color: var(--ink-dim); display: inline-flex; }
+.forge-choice-card.on .forge-choice-ico { color: var(--accent); }
+.forge-choice-top strong { font-size: 0.9rem; font-weight: 800; color: var(--ink); }
+.forge-choice-top em { margin-left: auto; font-style: normal; font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 14px; background: var(--soft); color: var(--accent); }
+.forge-choice-card.on .forge-choice-top em { background: var(--accent); color: #fff; }
+.forge-choice-card small { font-size: 0.76rem; color: var(--ink-dim); font-weight: 600; line-height: 1.3; }
+
+/* Starter Stat Strip: the phone's attribute tiles */
+.forge-stat-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; padding-top: 2px; }
+.forge-stat-pill { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 7px 4px; border-radius: 14px; background: #fff; border: 1px solid var(--line); }
+.forge-stat-pill span { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.06em; color: var(--accent); }
+.forge-stat-pill b { font-size: 0.95rem; font-weight: 800; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+.forge-stat-pill.lit { background: var(--soft); border-color: #cfcaff; }
+.forge-stat-pill.lit b { color: var(--ink); }
+
+/* Step 3 Summary & Inputs */
+.forge-summary { display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-radius: 24px; background: var(--soft); }
+.forge-summary-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 0 3px #fff; }
+.forge-summary-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.forge-summary-text strong { font-size: 0.9rem; color: var(--ink); }
+.forge-summary-text small { font-size: 0.76rem; color: var(--ink-dim); }
+.forge-edit-link { background: transparent; color: var(--accent); padding: 4px 10px; font-size: 0.78rem; font-weight: 800; }
+.forge-edit-link:hover { background: #fff; }
+.forge-pass-wrap { position: relative; display: flex; align-items: center; }
+.forge-pass-wrap input { width: 100%; padding-right: 44px; box-sizing: border-box; }
+.forge-pass-toggle { position: absolute; right: 6px; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: transparent; color: var(--ink-dim); }
+.forge-pass-toggle:hover { color: var(--accent); background: var(--soft); }
+.forge-error { margin: 0; padding: 10px 14px; border-radius: 14px; background: #fde8e0; color: var(--warn); font-size: 0.82rem; font-weight: 700; }
+
+/* Footer & Buttons */
+.forge-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.forge-foot-note { font-size: 0.78rem; font-weight: 700; color: var(--ink-dim); }
+.forge-btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px;
+  background: var(--accent); color: #fff; font-weight: 800; font-size: 0.9rem; box-shadow: 0 8px 20px rgba(76, 68, 224, 0.3);
+}
+.forge-btn-primary.full { width: 100%; padding: 14px 22px; }
+.forge-btn-ghost { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; background: var(--soft); color: var(--accent); font-size: 0.86rem; font-weight: 800; }
+
+/* Sign-in Mode */
+.forge-login-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 15px; padding: 18px 0 6px; animation: fade 0.18s ease-out; }
+.forge-login-copy h2 { margin: 0; font-size: 1.5rem; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
+.forge-login-copy p { margin: 4px 0 0; font-size: 0.88rem; color: var(--ink-dim); }
+.forge-switch-hint { margin: 4px 0 0; text-align: center; font-size: 0.84rem; color: var(--ink-dim); }
+.forge-inline-link { background: transparent; color: var(--accent); padding: 0 2px; font-size: inherit; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
 .rpg-login {
   width: min(390px, 100%); box-sizing: border-box;
   background: var(--surface);
@@ -81,6 +248,23 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .loading-card p { margin: 0; }
 .spinner { width: 34px; height: 34px; border-radius: 50%; border: 4px solid var(--line); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 760px) {
+  .forge-shell, .forge-shell.is-login {
+    grid-template-columns: 1fr;
+    min-height: auto;
+  }
+  .forge-stage {
+    min-height: 250px;
+    height: 260px;
+    border-right: 0;
+    border-bottom: 1px solid var(--tint);
+  }
+  .forge-panel { padding: 18px 18px 16px; }
+  .forge-head { flex-direction: column; align-items: stretch; }
+  .forge-model-grid { grid-template-columns: repeat(3, 1fr); }
+  .forge-focus-grid, .forge-two-col, .forge-gear-grid { grid-template-columns: 1fr; }
+}
 
 /* ---------- Top-Left MMORPG Player Unit Frame ---------- */
 .unit-frame {
@@ -249,7 +433,7 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
   background: var(--surface); color: var(--ink);
   border-radius: 24px; padding: 22px;
   border: 1px solid var(--line);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--shadow);
   display: flex; flex-direction: column; gap: 12px; animation: pop 0.2s ease-out;
 }
 .rpg-modal-head { display: flex; flex-direction: column; gap: 3px; padding-right: 36px; }
@@ -290,7 +474,7 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .menu {
   position: relative; display: grid; grid-template-columns: minmax(240px, 1fr) minmax(300px, 1.25fr); width: min(860px, 100%); max-height: 100%;
   background: var(--surface); color: var(--ink); border-radius: 24px; overflow: hidden;
-  border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); animation: pop 0.22s ease-out;
+  border: 1px solid var(--line); box-shadow: var(--shadow); animation: pop 0.22s ease-out;
 }
 .menu-x { position: absolute; top: 10px; right: 12px; z-index: 2; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--soft); color: var(--ink); font-size: 20px; line-height: 1; }
 .menu-stage { position: relative; min-height: 380px; background: var(--stage); }
@@ -340,7 +524,7 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .picker {
   width: min(520px, 100%); max-height: 100%; overflow-y: auto;
   background: var(--surface); color: var(--ink); border-radius: 24px;
-  border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--line); box-shadow: var(--shadow);
   padding: 20px; display: flex; flex-direction: column; gap: 12px; animation: pop 0.22s ease-out; position: relative; box-sizing: border-box;
 }
 .picker-head { display: flex; justify-content: space-between; gap: 12px; padding-right: 36px; }
@@ -413,7 +597,7 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .owned sub { font-size: 0.65rem; font-weight: 800; color: var(--accent); }
 
 .ability { position: fixed; right: 20px; bottom: 18px; z-index: 3; width: 92px; height: 92px; border-radius: 50%; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: white; background: conic-gradient(#ffd166 var(--p), rgba(14, 20, 38, 0.85) 0); border: 4px solid rgba(14, 20, 38, 0.85); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); isolation: isolate; }
+  color: white; background: conic-gradient(#ffd166 var(--p), var(--surface) 0); border: 4px solid var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); isolation: isolate; }
 .ability::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle at 40% 30%, #4c5fd7, #1e2659); z-index: -1; }
 .ability.ready { animation: ready 1.4s ease-in-out infinite; }
 .ability:disabled { opacity: 1; }
@@ -461,7 +645,7 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 
 .over-scrim { z-index: 25; background: rgba(29, 27, 58, 0.35); }
 .over-card { width: min(440px, 100%); background: var(--surface); color: var(--ink); border-radius: 24px; padding: 24px; text-align: center;
-  border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); display: flex; flex-direction: column; gap: 12px; animation: pop 0.3s ease-out; box-sizing: border-box; }
+  border: 1px solid var(--line); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 12px; animation: pop 0.3s ease-out; box-sizing: border-box; }
 .over-kicker { font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
 .over-card h2 { margin: 0; font-size: 2rem; font-weight: 800; color: var(--ink); }
 .over-sub { margin: 0; font-weight: 700; }
@@ -532,3 +716,14 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .dungeon-tip { background: var(--soft); border: 1px solid var(--line); color: var(--accent);
   border-radius: 999px; padding: 3px 12px; font-size: 0.74rem; font-weight: 700; }
 .unit-info .gbar { min-width: 190px; }
+
+/* Phosphor icons (same set as the Companion) sitting inline with text */
+svg { flex: none; }
+.rpg-modal-head strong, .unit-stats span, .mini-chip, .world-tag, .label, .rpg-quest-actions button, .me-row span, .party-row span, .over-sub, .biome-foot span {
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.rpg-quest-actions button { justify-content: center; }
+.rpg-modal-head strong svg { color: var(--accent); }
+.hb-icon { display: grid; place-items: center; height: 24px; }
+.slot-icon, .tile-ico { display: grid; place-items: center; color: var(--accent); }
+.rpg-icon-btn svg { display: block; }

@@ -96,3 +96,27 @@ test('a Hero created on the phone comes into town when its account logs in on an
   assert.equal(room.heroByCode('PHQNE')?.name, 'PhonePerson');
   assert.deepEqual(sent, [['code', 'PHQNE']]); // the browser switches to the account's code
 });
+
+test('joining with customized model, starter gear, and playstyle applies them to the Hero in town', () => {
+  const room = town();
+  join(room, 'custom', {
+    name: 'Sora',
+    code: 'CCCCC',
+    color: '#8e7cc3',
+    model: 'rogue_hooded',
+    head: 'leather_cap',
+    cape: '',
+    focus: 'mind',
+    sleep: 'steady',
+    activity: 'high',
+  });
+  const hero = room.state.heroes.get('custom');
+  assert.equal(hero.model, 'rogue_hooded');
+  assert.equal(hero.color, '#8e7cc3');
+  assert.equal(hero.head, 'leather_cap');
+  assert.equal(hero.cape, '');
+  assert.equal(hero.heroClass, 'Sage');
+  assert.equal(hero.intelligence, 1);
+  assert.equal(hero.wisdom, 1);
+  assert.equal(hero.constitution, 1);
+});

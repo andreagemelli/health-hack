@@ -5,7 +5,7 @@ import { verifyToken } from './auth.js';
 import { ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
 import { createStarterHero } from './party.js';
-import { getProfile, profiles, todaysQuest } from './profile.js';
+import { getProfile, MODELS, profiles, todaysQuest } from './profile.js';
 import { resolveCollision } from './collision.js';
 import { careSafe } from './care.js';
 
@@ -81,6 +81,9 @@ export class TownRoom extends Room {
   onJoin(client, options = {}) {
     const name = String(client.auth.username).slice(0, 20);
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
+    const model = MODELS.includes(options.model) ? options.model : MODELS[0];
+    const head = options.head === 'leather_cap' ? 'leather_cap' : '';
+    const cape = options.cape === '' ? '' : DEFAULT_LOADOUT.cape;
     const player = String(options.player || '').slice(0, 64);
     if (player) {
       // A reload replaces only this browser's own stale Hero, never a live session.
@@ -90,12 +93,19 @@ export class TownRoom extends Room {
       this.players.set(client.sessionId, player);
     }
     this.state.heroes.set(client.sessionId, new Hero({
-      name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT }));
+      name, color, model, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT, head, cape }));
+    const starter = {
+      focus: options.focus,
+      sleep: options.sleep,
+      activity: options.activity,
+      model,
+      loadout: { head, cape },
+    };
     // One account, one Hero: an account that already has a Companion code (e.g. made on the phone) always gets it back.
     // If that Hero is already live in another tab, this browser keeps its own code.
     const own = codeByUser.get(name.toLowerCase());
-    const code = own && this.bind(client.sessionId, own) ? own : String(options.code || '').toUpperCase();
-    if (code !== own) this.bind(client.sessionId, code);
+    const code = own && this.bind(client.sessionId, own, starter) ? own : String(options.code || '').toUpperCase();
+    if (code !== own) this.bind(client.sessionId, code, starter);
     client.send?.('code', code); // the browser shows and remembers the code it is actually bound to
     this.onHeroJoined?.(name, color);
   }
@@ -137,7 +147,7 @@ export class TownRoom extends Room {
   }
 
   // Point a session's Hero at a Companion code (the phone's data then drives it). Unbinds its previous code.
-  bind(id, code) {
+  bind(id, code, starter = {}) {
     if (!CODE.test(code) || !this.state.heroes.has(id)) return false;
     const prev = this.codes.get(code);
     if (prev && prev !== id) return false; // held by another live Hero (forget() frees a gone Hero's codes)
@@ -148,7 +158,13 @@ export class TownRoom extends Room {
     hero.linked = false;
     hero.steps = 0;
     hero.mana = 0;
-    const p = getProfile(code, { hero: createStarterHero(), name: hero.name, color: hero.color });
+    const p = getProfile(code, {
+      hero: createStarterHero({ focus: starter.focus, sleep: starter.sleep, activity: starter.activity }),
+      name: hero.name,
+      color: hero.color,
+      model: starter.model || hero.model,
+      loadout: starter.loadout,
+    });
     p.name = hero.name;
     this.refresh(code);
     if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BIOME_THEMES } from './DungeonArena.jsx';
 import { bestWave } from './progress.js';
 import { deriveHeroStats } from '../server/stats.js';
+import { Sword, Trophy, UsersThree } from '@phosphor-icons/react';
 
 const ATTR_META = [
   { key: 'strength', label: 'STR', hint: 'Gym · +ATK & Higher Jump' },
@@ -29,8 +30,8 @@ export function StatsModal({ open, onClose, profile, heroes }) {
       <div className="rpg-modal">
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
-          <strong>🛡️ Hero Stats &amp; Realm Roster</strong>
-          <small>Level {level} · {xp} XP · 🔥 {streak}d streak · 💧 {mana} Mana · 🍳 {cooking} Cook</small>
+          <strong><UsersThree size={20} weight="fill" /> Hero Stats &amp; Realm Roster</strong>
+          <small>Level {level} · {xp} XP · {streak}-day streak · {mana} Mana · {cooking} Cooking</small>
         </div>
 
         <div className="rpg-callout" style={{ borderLeftColor: '#38bdf8', fontSize: '0.8rem' }}>
@@ -61,7 +62,7 @@ export function StatsModal({ open, onClose, profile, heroes }) {
                 <i style={{ background: h.color || '#6fa8dc' }} />
                 <b>{h.name}</b>{h.synthetic ? <em className="synth-tag">NPC</em> : null}
               </span>
-              <small>Lv{h.level ?? 1} · 👣 {(h.steps ?? 0).toLocaleString()} · 💧 {h.mana ?? 0}</small>
+              <small>Lv{h.level ?? 1} · {(h.steps ?? 0).toLocaleString()} steps · {h.mana ?? 0} Mana</small>
             </div>
           ))}
         </div>
@@ -85,7 +86,7 @@ export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
       <div className="picker">
         <div className="picker-head">
           <div>
-            <strong>⚔️ Choose a Dungeon</strong>
+            <strong><Sword size={20} weight="fill" /> Choose a Dungeon</strong>
             <small>Pure play with friends. Your Hero&apos;s real-life Attributes set your HP, damage and speed.</small>
           </div>
           <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
@@ -114,7 +115,7 @@ export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
                 </span>
                 <span className="biome-desc">{b.desc}</span>
                 <span className="biome-foot">
-                  {best > 0 ? <span>🏆 Best: wave {best}</span> : <span>Not cleared yet</span>}
+                  {best > 0 ? <span><Trophy size={13} weight="fill" /> Best: wave {best}</span> : <span>Not cleared yet</span>}
                   {stretch && <span className="biome-warn">A stretch at Lv {level}: bring friends</span>}
                 </span>
               </button>

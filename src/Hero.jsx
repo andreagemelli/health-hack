@@ -6,6 +6,7 @@ import { resolveCollision, getGroundHeight } from '../server/collision.js';
 import { deriveHeroStats } from '../server/stats.js';
 import { KayKitBody } from './KayKitBody.jsx';
 import { fxBus } from './fx.js';
+import { CloudSun, Fire, Moon, Sun } from '@phosphor-icons/react';
 
 // A Hero, in town and in dungeons alike: movement, jumps, dust and labels here; the body is a rigged KayKit character (KayKitBody.jsx)
 // chosen in the player's look, holding the gear they earned. The coloured ring at its feet is the player's colour.
@@ -30,7 +31,7 @@ function useGains(hero) {
 }
 
 // Today's Just-Right tier, shown over the Hero so the whole town sees real life (sleep, resting HR) shaping the day.
-const QUEST_TAG = { Rest: '🌙 Rest day', Light: '🌤️ Light day', Normal: '☀️ Normal day', Bold: '🔥 Bold day' };
+const QUEST_TAG = { Rest: [Moon, 'Rest day'], Light: [CloudSun, 'Light day'], Normal: [Sun, 'Normal day'], Bold: [Fire, 'Bold day'] };
 
 // In a dungeon the server owns positions. `predict` ({ dirRef, speed, resolve }) moves your own Hero at once with the
 // same acceleration as in town, then eases it onto the server's position, so it feels the same as walking in town.
@@ -346,7 +347,7 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
         <meshBasicMaterial color="#000" transparent opacity={0.22} />
       </mesh>
       {!preview && hero.linked && hero.quest && !hero.meditating && (
-        <Html zIndexRange={[5, 0]} position={[0, 2.7, 0]} center className={`label quest ${hero.quest.toLowerCase()}`}>{QUEST_TAG[hero.quest]}</Html>
+        <Html zIndexRange={[5, 0]} position={[0, 2.7, 0]} center className={`label quest ${hero.quest.toLowerCase()}`}>{(() => { const [I, label] = QUEST_TAG[hero.quest] || []; return I && <><I size={12} weight="fill" /> {label}</>; })()}</Html>
       )}
       {!preview && hero.meditating && <Html zIndexRange={[5, 0]} position={[0, 2.75, 0]} center className="label calm">Meditating</Html>}
       {!preview && <Html zIndexRange={[5, 0]} position={[0, 2.3, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>

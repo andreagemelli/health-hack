@@ -3,6 +3,7 @@ import { BIOME_THEMES } from './DungeonArena.jsx';
 import { fxBus, sfx } from './fx.js';
 import { UPGRADES } from '../server/upgrades.js';
 import { bestWave } from './progress.js';
+import { Heart, House, Shield, Sparkle, SpeakerHigh, SpeakerSlash, Star } from '@phosphor-icons/react';
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || window.matchMedia?.('(pointer: coarse)').matches);
 
@@ -66,7 +67,7 @@ function AbilityButton({ me, onCast }) {
       onClick={onCast}
       aria-label="Cast Nova"
     >
-      <span className="ability-icon">✨</span>
+      <span className="ability-icon"><Sparkle size={30} weight="fill" /></span>
       <span className="ability-label">{ready ? (isTouch ? 'Nova' : 'Nova · Space') : `${Math.ceil(cd)}s`}</span>
     </button>
   );
@@ -111,7 +112,7 @@ function GameOver({ state, myId, best, onRestart, onLeave }) {
       <div className="over-card">
         <div className="over-kicker">{BIOME_THEMES[state.biome]?.name}</div>
         <h2>Run complete</h2>
-        <p className="over-sub">{newBest ? '🏆 New personal best!' : `Personal best: wave ${best}`}</p>
+        <p className="over-sub">{newBest ? 'New personal best!' : `Personal best: wave ${best}`}</p>
         <div className="over-stats">
           <div><b>{state.wave}</b><span>Wave reached</span></div>
           <div><b>{state.score}</b><span>Score</span></div>
@@ -122,7 +123,7 @@ function GameOver({ state, myId, best, onRestart, onLeave }) {
           <div className="over-party">
             {party.map(([id, h], i) => (
               <div key={id} className={id === myId ? 'mine' : ''}>
-                <span><i style={{ background: h.color }} />{i === 0 ? '⭐ ' : ''}{h.name}</span>
+                <span><i style={{ background: h.color }} />{i === 0 && <Star size={12} weight="fill" />} {h.name}</span>
                 <span>{h.kills} defeats · {h.dealt.toLocaleString()} dmg</span>
               </div>
             ))}
@@ -156,7 +157,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
   useEffect(() => fxBus.on((events) => {
     for (const e of events) {
       let b = null;
-      if (e.t === 'wave') b = e.boss ? { big: '⚠️ Boss wave', small: `Wave ${e.w}`, tone: 'boss' } : { big: `Wave ${e.w}`, small: 'Stand still to shoot', tone: 'wave' };
+      if (e.t === 'wave') b = e.boss ? { big: 'Boss wave', small: `Wave ${e.w}`, tone: 'boss' } : { big: `Wave ${e.w}`, small: 'Stand still to shoot', tone: 'wave' };
       if (e.t === 'clear') b = { big: 'Wave cleared!', small: `+${e.w * 2} bonus`, tone: 'clear' };
       if (e.t === 'down' && e.id === myId) b = { big: "You're down", small: 'An ally can revive you by standing close', tone: 'boss' };
       if (e.t === 'revive' && e.id === myId) b = { big: 'Back on your feet!', small: '', tone: 'clear' };
@@ -205,8 +206,8 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
           <Bar value={me?.hp ?? 0} max={me?.maxHp ?? 1} className={`hp${lowHp ? ' low' : ''}`} />
           {me?.shield > 0 && <Bar value={me.shield} max={60} className="shield" />}
           <div className="unit-stats">
-            <span>❤️ {Math.ceil(me?.hp ?? 0)} / {me?.maxHp ?? 0}</span>
-            {me?.shield > 0 && <span>🛡 {Math.ceil(me.shield)}</span>}
+            <span><Heart size={14} weight="fill" /> {Math.ceil(me?.hp ?? 0)} / {me?.maxHp ?? 0}</span>
+            {me?.shield > 0 && <span><Shield size={14} weight="fill" /> {Math.ceil(me.shield)}</span>}
             {Object.entries(owned).map(([k, n]) => (
               <span key={k} className="mini-chip" title={UPGRADES[k]?.name}>{UPGRADES[k]?.icon}{n > 1 ? ` ×${n}` : ''}</span>
             ))}
@@ -216,8 +217,8 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
 
       <div className="top-right-hud">
         <div className="sys-btns">
-          <button type="button" className="rpg-icon-btn" onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>{muted ? '🔇' : '🔊'}</button>
-          <button type="button" className="rpg-icon-btn" onClick={onLeave} aria-label="Back to town" title="Back to town">🏠</button>
+          <button type="button" className="rpg-icon-btn" onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>{muted ? <SpeakerSlash size={18} weight="bold" /> : <SpeakerHigh size={18} weight="bold" />}</button>
+          <button type="button" className="rpg-icon-btn" onClick={onLeave} aria-label="Back to town" title="Back to town"><House size={18} weight="bold" /></button>
         </div>
         <div className="minimap-wrap dungeon-panel">
           <div className="zone-banner"><span className="zone-dot" />{BIOME_THEMES[state.biome]?.name || 'Dungeon'}</div>
@@ -228,7 +229,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
 
       {boss && (
         <div className="boss-bar">
-          <span>{boss.hp < boss.maxHp / 2 ? '😡 Enraged Warlord' : '👑 Warlord'}</span>
+          <span>{boss.hp < boss.maxHp / 2 ? 'Enraged Warlord' : 'Warlord'}</span>
           <Bar value={boss.hp} max={boss.maxHp} className="boss" />
         </div>
       )}

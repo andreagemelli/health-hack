@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { Hero } from './Hero.jsx';
+import { BeerStein, FlowerLotus, Sword } from '@phosphor-icons/react';
 
 // ---------- Procedural Canvas Textures (Zero external assets, painterly MMORPG feel) ----------
 export function makeGrassTexture() {
@@ -601,7 +602,7 @@ function GusNpc({ onTalk }) {
       <mesh position={[0, 1.18, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#ffe0c7" roughness={0.55} /></mesh>
       <mesh position={[0, 1.42, 0]} castShadow><cylinderGeometry args={[0.24, 0.26, 0.28, 12]} /><meshStandardMaterial color="#ffffff" roughness={0.85} /></mesh>
       <Html zIndexRange={[3, 0]} position={[0, 1.95, 0]} center>
-        <div className="world-tag npc-tag" onClick={() => onTalk?.()}>🍺 Gus · Innkeeper</div>
+        <div className="world-tag npc-tag" onClick={() => onTalk?.()}><BeerStein size={13} weight="fill" /> Gus · Innkeeper</div>
       </Html>
     </group>
   );
@@ -664,7 +665,7 @@ function DungeonPortal({ onEnter }) {
       ))}
       <pointLight position={[0, 1.7, 0.9]} color="#a855f7" intensity={7} distance={10} />
       <Html zIndexRange={[3, 0]} position={[0, 3.75, 0]} center>
-        <div className="world-tag portal-tag" onClick={() => onEnter?.()}>⚔️ Arcane Dungeon Gate</div>
+        <div className="world-tag portal-tag" onClick={() => onEnter?.()}><Sword size={13} weight="fill" /> Arcane Dungeon Gate</div>
       </Html>
     </group>
   );
@@ -709,7 +710,7 @@ function SageSanctuary() {
       <mesh position={[0, 1.15, 0.18]}><coneGeometry args={[0.16, 0.42, 12]} /><meshStandardMaterial color="#f8fafc" roughness={0.8} /></mesh>
       <pointLight position={[0, 2.2, 0]} color="#a78bfa" intensity={3.5} distance={7} />
       <Html zIndexRange={[3, 0]} position={[0, 2.15, 0]} center>
-        <div className="world-tag sage-tag">🧘 Sage · Meditation Sanctuary</div>
+        <div className="world-tag sage-tag"><FlowerLotus size={13} weight="fill" /> Sage · Meditation Sanctuary</div>
       </Html>
     </group>
   );

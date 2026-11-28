@@ -2,15 +2,15 @@ import { useEffect, useState } from 'react';
 import { TOWN_RADIUS } from '../server/collision.js';
 
 export const WORLD_POIS = [
-  { id: 'plaza', name: 'Heartstone Plaza', x: 0, z: 0, icon: '⛲', color: '#38bdf8' },
-  { id: 'tavern', name: 'Hearth & Kettle Tavern', x: 0, z: -7, icon: '🍺', color: '#f59e0b' },
-  { id: 'dungeon', name: 'Arcane Dungeon Gate', x: 7.5, z: -3.5, icon: '⚔️', color: '#a855f7' },
-  { id: 'sage', name: 'Whispering Sanctuary', x: -6, z: 2, icon: '🧘', color: '#818cf8' },
-  { id: 'market', name: 'Sunspire Watch & Market', x: -14, z: -12, icon: '🏰', color: '#f472b6' },
-  { id: 'forge', name: 'Ember Forge & Yard', x: 21, z: 7, icon: '⚒️', color: '#fb923c' },
-  { id: 'bridge', name: 'Azure River Bridge', x: 0, z: 18, icon: '🌉', color: '#2dd4bf' },
-  { id: 'ruins', name: 'Moonstone Ruins', x: 24, z: 24, icon: '💎', color: '#22d3ee' },
-  { id: 'camp', name: 'Campfire Glade', x: -24, z: 14, icon: '🔥', color: '#fbbf24' },
+  { id: 'plaza', name: 'Heartstone Plaza', x: 0, z: 0, color: '#38bdf8' },
+  { id: 'tavern', name: 'Hearth & Kettle Tavern', x: 0, z: -7, color: '#f59e0b' },
+  { id: 'dungeon', name: 'Arcane Dungeon Gate', x: 7.5, z: -3.5, color: '#a855f7' },
+  { id: 'sage', name: 'Whispering Sanctuary', x: -6, z: 2, color: '#818cf8' },
+  { id: 'market', name: 'Sunspire Watch & Market', x: -14, z: -12, color: '#f472b6' },
+  { id: 'forge', name: 'Ember Forge & Yard', x: 21, z: 7, color: '#fb923c' },
+  { id: 'bridge', name: 'Azure River Bridge', x: 0, z: 18, color: '#2dd4bf' },
+  { id: 'ruins', name: 'Moonstone Ruins', x: 24, z: 24, color: '#22d3ee' },
+  { id: 'camp', name: 'Campfire Glade', x: -24, z: 14, color: '#fbbf24' },
 ];
 
 export function getZoneName(x, z) {
