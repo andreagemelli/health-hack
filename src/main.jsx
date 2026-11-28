@@ -8,6 +8,7 @@ import { GEAR, TUNICS, isUnlocked } from '../server/gear.js';
 import { ATTRIBUTES } from '../server/hero.js';
 import { Hero } from './Hero.jsx';
 import { HeroMenu } from './HeroMenu.jsx';
+import { DemoModal } from './DemoModal.jsx';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = TUNICS;
@@ -836,6 +837,7 @@ function App() {
           </div>
           <QuestHud heroName={name || 'Hero'} />
           <button className="dungeon-btn" onClick={enterDungeon}>⚔️ Enter Co-op Dungeon</button>
+          <DemoModal />
           <Npc />
           <TownQuiz code={code} />
         </>
