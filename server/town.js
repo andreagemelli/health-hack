@@ -66,6 +66,11 @@ export class TownRoom extends Room {
     for (const [code, id] of this.codes) if (id === client.sessionId) this.codes.delete(code);
   }
 
+  heroByCode(code) {
+    const id = this.codes.get(code);
+    return id ? this.state.heroes.get(id) : undefined;
+  }
+
   // A day summary arrived for this code: the Hero mirrors it. New steps walk the Hero along the ring.
   applySummary(code, day, { silent = false } = {}) {
     const id = this.codes.get(code);
