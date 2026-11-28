@@ -190,7 +190,7 @@ function HeroPreviewStage({ hero, onRandomize, showRandomize }) {
 
       <Canvas
         shadows
-        dpr={[1, 2]}
+        dpr={[1, 1.5]}
         camera={{ position: [0, 0.9, 6.3], fov: 31 }}
         gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
       >

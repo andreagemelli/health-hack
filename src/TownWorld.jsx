@@ -448,7 +448,7 @@ function GrandFountain() {
 }
 
 // ---------- Medieval Wrought-Iron Lantern Post ----------
-export function LanternPost({ position }) {
+export function LanternPost({ position, mobile = false }) {
   return (
     <group position={position}>
       <mesh position={[0, 0.14, 0]} castShadow>
@@ -471,7 +471,7 @@ export function LanternPost({ position }) {
         <coneGeometry args={[0.18, 0.14, 6]} />
         <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.4} />
       </mesh>
-      <pointLight position={[0.4, 2.2, 0]} color="#fde047" intensity={3.2} distance={8} />
+      {!mobile && <pointLight position={[0.4, 2.2, 0]} color="#fde047" intensity={3.2} distance={8} />}
     </group>
   );
 }
@@ -585,7 +585,7 @@ function HearthTavern() {
 }
 
 // ---------- Arcane Dungeon Portal (Runic Arch + Orbiting Shards + Braziers) ----------
-function DungeonPortal({ onEnter, highlighted = false }) {
+function DungeonPortal({ onEnter, highlighted = false, mobile = false }) {
   const ring = useRef();
   const shards = useRef();
   useFrame(({ clock }) => {
@@ -639,7 +639,7 @@ function DungeonPortal({ onEnter, highlighted = false }) {
           <mesh position={[0, 0.98, 0]}><dodecahedronGeometry args={[0.2, 0]} /><meshBasicMaterial color="#f97316" /></mesh>
         </group>
       ))}
-      <pointLight position={[0, 1.7, 0.9]} color="#a855f7" intensity={7} distance={10} />
+      {!mobile && <pointLight position={[0, 1.7, 0.9]} color="#a855f7" intensity={7} distance={10} />}
       {highlighted && <QuestMarker3D y={4.45} />}
       <Html zIndexRange={[3, 0]} position={[0, 3.75, 0]} center>
         <div className={`world-tag portal-tag${highlighted ? ' quest-highlight' : ''}`} onClick={() => onEnter?.()}>
@@ -1073,7 +1073,7 @@ const FLOWER_PATCHES = [
   [1.5, 25.5, '#c084fc'], [10.5, 25.5, '#c084fc'], [18.5, 24, '#facc15'], [29.5, 24, '#f472b6'],
 ];
 
-export function TownWorld({ heroes, npcs, myId, myPosRef, onEnterDungeon, onTalkNpc, yawRef, localControl, introStep = -1 }) {
+export function TownWorld({ heroes, npcs, myId, myPosRef, onEnterDungeon, onTalkNpc, yawRef, localControl, introStep = -1, mobile = false }) {
   const grassTex = useMemo(() => makeGrassTexture(), []);
   const cobbleTex = useMemo(() => makeCobbleTexture(), []);
   const dirtTex = useMemo(() => makeDirtTexture(), []);
@@ -1087,7 +1087,7 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onEnterDungeon, onTalk
         intensity={2.1}
         color="#ffe9c4"
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={mobile ? [512, 512] : [2048, 2048]}
         shadow-camera-left={-44}
         shadow-camera-right={44}
         shadow-camera-top={44}
@@ -1135,11 +1135,11 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onEnterDungeon, onTalk
       {/* Landmarks & Districts */}
       <GrandFountain />
       {[[-4.5, 3.2], [4.5, 3.2], [-4.5, -3.2], [4.5, -3.2]].map(([lx, lz], i) => (
-        <LanternPost key={i} position={[lx, 0, lz]} />
+        <LanternPost key={i} position={[lx, 0, lz]} mobile={mobile} />
       ))}
       <HearthTavern />
       <ParisianStreetFurniture />
-      <DungeonPortal onEnter={onEnterDungeon} highlighted={introStep === 2} />
+      <DungeonPortal onEnter={onEnterDungeon} highlighted={introStep === 2} mobile={mobile} />
       <MarketStalls />
       <AzureRiverAndBridge />
       <MoonstoneRuins />

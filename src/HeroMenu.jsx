@@ -40,7 +40,7 @@ export function HeroMenu({ hero, code, onClose }) {
           <Canvas
             shadows
             camera={{ position: [0, 0.45, 5.4], fov: 32 }}
-            dpr={[1, 2]}
+            dpr={[1, 1.5]}
             gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
           >
             {/* Soft 3-point RPG studio lighting */}
