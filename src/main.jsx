@@ -474,6 +474,7 @@ function Npc() {
   const ask = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
+    document.activeElement?.blur?.(); // give the keyboard back to the game
     setReply('…');
     try {
       const r = await fetch('/api/npc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) });
@@ -524,6 +525,8 @@ function ChatBox({ room }) {
     e.preventDefault();
     if (text.trim()) room.send('chat', { text });
     setText('');
+    // give the keyboard back to the game so WASD/Space work without a click
+    document.activeElement?.blur?.();
   };
   return (
     <form className="chat" onSubmit={send}>
