@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, Barbell, BookOpenText, DeviceMobile, Heartbeat, LinkSimple, MoonStars, Mountains, PersonSimpleRun, QrCode, Scales, Sword, UsersThree,
+  ArrowRight, Barbell, BookOpenText, DeviceMobile, HandHeart, Heartbeat, LinkSimple, MoonStars, Mountains, PersonSimpleRun, QrCode, Scales, ShieldCheck, Sword, TrendUp, UsersThree,
 } from '@phosphor-icons/react';
 
 // Where the live world and the Companion download live. Set at build time on Qovery (see site/README.md).
@@ -55,8 +55,10 @@ function Nav() {
       <a className="brand" href="#top"><span className="mark"><Mountains size={18} weight="fill" aria-hidden /></span>Health Hack Town</a>
       <nav aria-label="Sections">
         <a href="#together">Together</a>
+        <a href="#loop">How it works</a>
         <a href="#quest">Daily quest</a>
         <a href="#hero">Your Hero</a>
+        <a href="#care">Care rules</a>
         <a href="#app">Companion</a>
       </nav>
       <Cta href={WORLD_URL}>Enter the world</Cta>
@@ -68,6 +70,7 @@ function HeroSection() {
   return (
     <section className="hero wrap" id="top">
       <div className="hero-copy">
+        <p className="eyebrow">Health prevention, as a multiplayer game</p>
         <h1>Healthy habits, played together.</h1>
         <p className="lead">Bring your own Hero into a shared 3D town where real sleep, walks and water level you up.</p>
         <div className="actions">
@@ -121,6 +124,32 @@ function Community() {
   );
 }
 
+const LOOP = [
+  { n: '1', title: 'Live your day', text: 'Sleep, walk, drink water, train, read, see friends. The Companion on your phone counts it.' },
+  { n: '2', title: 'Your Hero grows', text: 'Each habit feeds one attribute. Steps become Dexterity, a good night becomes Wisdom, water becomes Mana.' },
+  { n: '3', title: 'Play it with friends', text: 'Take that strength into the Catacombs, alone or with up to eight Heroes. Friends make the party stronger.' },
+];
+
+function LoopSection() {
+  return (
+    <section className="wrap loop" id="loop">
+      <Reveal>
+        <h2>The only way to level up is outside the game.</h2>
+        <p className="sub">No grinding, no shop for stats. The game is the reward, your day is the controller.</p>
+      </Reveal>
+      <ol className="loop-grid">
+        {LOOP.map(({ n, title, text }, i) => (
+          <Reveal as="li" key={n} delay={i * 90}>
+            <span className="loop-n" aria-hidden>{n}</span>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </Reveal>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 const QUESTS = {
   rested: { label: 'Slept well', tier: 'Bold', title: 'Grow Dexterity', text: 'A brisk walk or a light run, a little further than usual.', note: 'You woke up ready, so today stretches you a bit.' },
   okay: { label: 'So-so night', tier: 'Normal', title: 'Grow Constitution', text: 'A usual session, at your own pace.', note: 'A steady day. Walk, swim or do yoga, whatever you enjoy.' },
@@ -156,12 +185,12 @@ function QuestSection() {
 }
 
 const ATTRS = [
-  { id: 'wisdom', Icon: MoonStars, name: 'Wisdom', from: 'A good night of sleep, or a yoga session.', gain: '+1 WIS', cls: 'a-accent c3' },
-  { id: 'strength', Icon: Barbell, name: 'Strength', from: 'Gym and strength training.', gain: '+1 STR', cls: 'a-soft c3' },
-  { id: 'dexterity', Icon: PersonSimpleRun, name: 'Dexterity', from: 'Running, cycling and brisk walks.', gain: '+1 DEX', cls: 'a-stage c2' },
-  { id: 'constitution', Icon: Heartbeat, name: 'Constitution', from: 'Any sport, swimming included.', gain: '+1 CON', cls: 'a-plain c2' },
-  { id: 'charisma', Icon: UsersThree, name: 'Charisma', from: 'Doing any of it with others.', gain: '+1 CHA', cls: 'a-soft c2' },
-  { id: 'intelligence', Icon: BookOpenText, name: 'Intelligence', from: 'Meditation, reading and the town quiz. Never lost, never reset.', gain: '+1 INT', cls: 'a-dots c6' },
+  { id: 'wisdom', Icon: MoonStars, name: 'Wisdom', from: 'A good night of sleep, or yoga. In the dungeon it becomes your shield.', gain: 'Sleep', cls: 'a-accent c3' },
+  { id: 'strength', Icon: Barbell, name: 'Strength', from: 'Gym and strength training. It becomes your attack.', gain: 'Gym', cls: 'a-soft c3' },
+  { id: 'dexterity', Icon: PersonSimpleRun, name: 'Dexterity', from: 'Running, cycling, brisk walks. It becomes your speed.', gain: 'Steps', cls: 'a-stage c2' },
+  { id: 'constitution', Icon: Heartbeat, name: 'Constitution', from: 'Any sport you enjoy, swimming included. It becomes your health.', gain: 'Any sport', cls: 'a-plain c2' },
+  { id: 'charisma', Icon: UsersThree, name: 'Charisma', from: 'Doing any of it with others. It heals and revives your party.', gain: 'Together', cls: 'a-soft c2' },
+  { id: 'intelligence', Icon: BookOpenText, name: 'Intelligence', from: 'Meditation, reading and the town quiz. It sharpens your critical hits.', gain: 'Calm and learning', cls: 'a-dots c6' },
 ];
 
 function Attributes() {
@@ -169,7 +198,7 @@ function Attributes() {
     <section className="wrap attrs">
       <Reveal>
         <h2>Six attributes, built by real habits.</h2>
-        <p className="sub">Nothing ever drops. Showing up always adds something.</p>
+        <p className="sub">Each one turns into a real power in the dungeon. Nothing ever drops, and showing up always adds something.</p>
       </Reveal>
       <div className="bento">
         {ATTRS.map(({ id, Icon, name, from, gain, cls }, i) => (
@@ -197,6 +226,50 @@ function GearSection() {
           <p>Every habit turns into a live power and new gear. Equip it on the phone and watch it appear in town.</p>
           <Cta href={WORLD_URL}>Enter the world</Cta>
         </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function DungeonSection() {
+  return (
+    <section className="wrap gear flip" id="dungeons">
+      <Reveal className="gear-copy">
+        <h2>Then spend it with friends.</h2>
+        <p>Four dungeons under the Catacombs, from a sunlit meadow to a floating citadel. Go solo or bring up to eight Heroes. A party of friends hits harder, so the best strategy is to move together.</p>
+        <Cta href={WORLD_URL}>Enter the world</Cta>
+      </Reveal>
+      <Reveal className="gear-shot" delay={120}>
+        <img src="/img/dungeons.jpg" width="1600" height="1000" loading="lazy" alt="The dungeon picker: Whispering Meadow, Shadow Crypt, Ember Caldera and Astral Citadel, with a party code to play with friends." />
+      </Reveal>
+    </section>
+  );
+}
+
+const CARE = [
+  { Icon: HandHeart, title: 'Rest is a valid answer', text: 'A rough night makes the quest smaller, with the same reward. Your streak stays safe.' },
+  { Icon: TrendUp, title: 'Consistency beats volume', text: 'Daily rewards are capped. Go past the cap and the game says: "That counts for today already. Rest is progress too."' },
+  { Icon: Sword, title: 'No shame, no loss', text: 'Attributes never drop. Your quest is sized against your own 14-day baseline, never against anyone else.' },
+  { Icon: ShieldCheck, title: 'A game, not a doctor', text: 'No diagnosis and no medical advice. These rules are enforced in code, never left to a prompt.' },
+];
+
+function CareSection() {
+  return (
+    <section className="band" id="care">
+      <div className="wrap">
+        <Reveal>
+          <h2>Kind by design.</h2>
+          <p className="sub">Most health games reward whoever pushes hardest. This one is built so it can never push someone who is run down.</p>
+        </Reveal>
+        <div className="care-grid">
+          {CARE.map(({ Icon, title, text }, i) => (
+            <Reveal key={title} className="care-item" delay={i * 70}>
+              <span className="step-icon"><Icon size={26} weight="duotone" aria-hidden /></span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </Reveal>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -253,10 +326,13 @@ export default function App() {
       <Nav />
       <main id="main">
         <HeroSection />
-        <Community />
+BOTH
+
         <QuestSection />
         <Attributes />
         <GearSection />
+        <DungeonSection />
+        <CareSection />
         <AppSection />
         <Finale />
       </main>

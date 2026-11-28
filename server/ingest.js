@@ -33,8 +33,14 @@ export function parseSummary(body) {
     sleepMinutes: num(body.sleepMinutes, 24 * 60),
     restingHr: num(body.restingHr, 250),
     checkin: body.checkin === 'water' ? 'water' : undefined,
+    // Finished workouts from any source: [{ id, type: 'Running' | 'soccer' | ..., withOthers? }], at most 10 per call.
+    workouts: Array.isArray(body.workouts)
+      ? body.workouts.slice(0, 10).filter((w) => w && w.id && w.type)
+        .map((w) => ({ id: String(w.id).slice(0, 64), type: String(w.type).slice(0, 40), withOthers: w.withOthers === true }))
+      : undefined,
   };
-  return s.steps === undefined && s.sleepMinutes === undefined && s.restingHr === undefined && !s.checkin ? null : s;
+  if (!s.workouts?.length) delete s.workouts;
+  return s.steps === undefined && s.sleepMinutes === undefined && s.restingHr === undefined && !s.checkin && !s.workouts ? null : s;
 }
 
 // Merges a summary into the code's running day. Steps are day totals (never go down); water counts Check-ins.

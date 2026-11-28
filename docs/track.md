@@ -38,7 +38,7 @@ Terms are defined in `GLOSSARY.md`; the big decisions are in `docs/adr/` (0002 s
 **Lead topic: Just-Right Challenge.** The pitch opens with it. Fair Play survives in how Parties are matched. Player stats becomes Check-ins.
 
 **Core loop.** Real life grows the Hero, and the game spends what real life earned:
-- **Attributes:** Strength from the gym, Dexterity from cardio, Constitution from any sport, Wisdom from Long Rest, Intelligence from mind Check-ins, Charisma from doing things with others.
+- **Attributes:** Strength from the gym, Dexterity from cardio, Constitution from any sport, Wisdom from Long Rest and yoga, Intelligence from meditation and mind Check-ins, Charisma from doing things with others. Each one does something in the Catacombs (`ATTRIBUTE_INFO` in `server/hero.js`).
 - **Profession:** Cooking grows from healthy-meal Check-ins and is optional.
 - **Mana:** filled by water Check-ins. Only water counts; alcohol is never tracked.
 
@@ -58,7 +58,8 @@ Terms are defined in `GLOSSARY.md`; the big decisions are in `docs/adr/` (0002 s
 - A shared real-time 3D town. Synthetic Heroes, driven by Thryve profiles, live alongside real players.
 - When the player is away, their Hero mirrors their day: it walks when they walk and camps when they sleep. The player can also take control.
 - **Dungeons** are pure play with friends, with no health task inside. The mechanic is survivors-like: waves come in, Heroes attack automatically, and each Hero has a class Ability the player triggers at the right moment. The difficulty scales with the Party's progression.
-- **NPCs** are villagers the player can talk to. Claude voices them, and code filters what they say against the care rules. Claude does nothing else in production.
+- **NPCs** live in a fantasy Paris (Lutèce), one per landmark, each walking a routine and owning one habit best done together (ADR 0004). Claude voices them, and code filters what they say against the care rules. Claude does nothing else in production.
+- **Écus**, the town's coin, come from the Catacombs and from doing habits together, and buy cosmetic gear at the Louvre Boutique or gifts for a Hero standing next to you.
 
 **Joining.**
 - Anyone can join from a QR code on the web, with a nickname only.
@@ -69,7 +70,6 @@ Terms are defined in `GLOSSARY.md`; the big decisions are in `docs/adr/` (0002 s
 
 **Data.** The Thryve dataset is loaded into the app's database at runtime by a seed script run from a laptop. It never goes into git or the Docker image. The database is wiped after the event.
 
-**Open:**
-- How the Companion is built: which platform first, and whether data goes direct from the health store, through the Thryve SDK, or through a no-code push app. Research is running.
-- The demo script, parked.
-- The name.
+**Built since** (see `README.md` for the full tour): the Companion runs in Expo Go on iPhone and Android (steps from the phone's sensor, Apple Watch through an iOS Shortcut), the town became Lutèce with habit-owning townsfolk and Écus (ADR 0004), Heroes are rigged KayKit characters, and co-op dungeons, friends and chat are in.
+
+**Open:** the demo script; the final name ("Health Hack Town" for now).

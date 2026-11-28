@@ -58,6 +58,12 @@ export function Headgear({ item }) {
         <mesh position={[0, 1.34, 0]}><cylinderGeometry args={[0.38, 0.38, 0.03, 20]} /><Mat item={item} /></mesh>
       </>
     );
+    case 'beret': return ( // a Parisian beret, tilted, with its little stalk
+      <group position={[0.04, 1.4, 0]} rotation={[0.1, 0, -0.22]}>
+        <mesh castShadow scale={[1, 0.32, 1]}><sphereGeometry args={[0.3, 16, 10]} /><Mat item={item} metal={0} rough={0.9} /></mesh>
+        <mesh position={[0, 0.1, 0]}><cylinderGeometry args={[0.015, 0.015, 0.06, 6]} /><Mat item={item} metal={0} rough={0.9} /></mesh>
+      </group>
+    );
     case 'laurel': return (<mesh position={[0, 1.34, 0]} rotation={[Math.PI / 2, 0, 0]}><torusGeometry args={[0.27, 0.035, 6, 20]} /><Mat item={item} /></mesh>);
     case 'crown': return (
       <group position={[0, 1.42, 0]}>

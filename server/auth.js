@@ -1,4 +1,14 @@
 import crypto from 'node:crypto';
+import { MODELS } from './profile.js';
+
+const STARTER_HEADS = new Set(['', 'leather_cap']);
+const STARTER_CAPES = new Set(['', 'traveler']);
+const ACTIVITIES_PACE = new Set(['light', 'moderate', 'high']);
+
+const safeModel = (m) => (MODELS.includes(m) ? m : MODELS[0]);
+const safeHead = (h) => (STARTER_HEADS.has(h) ? h : '');
+const safeCape = (c) => (STARTER_CAPES.has(c) ? c : 'traveler');
+const safeActivity = (a) => (ACTIVITIES_PACE.has(a) ? a : 'moderate');
 
 const SECRET = process.env.AUTH_SECRET;
 if (!SECRET) throw new Error('AUTH_SECRET is not set: refusing to start without a token signing secret.');
@@ -41,8 +51,36 @@ export function verifyToken(token) {
   }
 }
 
-export function createAuthStore() {
+export function createAuthStore({ onSave } = {}) {
   const users = new Map();
+
+  function load(rows = []) {
+    for (const r of rows) {
+      if (!r?.username || !r?.password_hash) continue;
+      users.set(String(r.username).trim().toLowerCase(), {
+        username: r.username,
+        passwordHash: r.password_hash,
+        color: r.color || '#6fa8dc',
+        focus: r.focus || 'cardio',
+        sleep: r.sleep || 'steady',
+        activity: safeActivity(r.activity),
+        model: safeModel(r.model),
+        head: safeHead(r.head),
+        cape: safeCape(r.cape),
+      });
+    }
+  }
+
+  const publicUser = (u) => ({
+    username: u.username,
+    color: u.color,
+    focus: u.focus,
+    sleep: u.sleep,
+    activity: u.activity,
+    model: u.model,
+    head: u.head,
+    cape: u.cape,
+  });
 
   function register(username, password, profile = {}) {
     const u = String(username || '').trim();
@@ -62,12 +100,17 @@ export function createAuthStore() {
       color: profile.color || '#6fa8dc',
       focus: profile.focus || 'cardio',
       sleep: profile.sleep || 'steady',
+      activity: safeActivity(profile.activity),
+      model: safeModel(profile.model),
+      head: safeHead(profile.head),
+      cape: safeCape(profile.cape),
     };
     users.set(key, user);
+    onSave?.(user);
     return {
       ok: true,
       token: signToken(u),
-      user: { username: u, color: user.color, focus: user.focus, sleep: user.sleep },
+      user: publicUser(user),
     };
   }
 
@@ -80,15 +123,15 @@ export function createAuthStore() {
     return {
       ok: true,
       token: signToken(user.username),
-      user: { username: user.username, color: user.color, focus: user.focus, sleep: user.sleep },
+      user: publicUser(user),
     };
   }
 
   function getUser(username) {
     const user = users.get(String(username || '').trim().toLowerCase());
     if (!user) return null;
-    return { username: user.username, color: user.color, focus: user.focus, sleep: user.sleep };
+    return publicUser(user);
   }
 
-  return { register, login, getUser };
+  return { register, login, getUser, load };
 }

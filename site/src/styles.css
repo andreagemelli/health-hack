@@ -72,6 +72,8 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 .hero-quest { position: absolute; left: -9%; bottom: -9%; width: 36%; border-radius: var(--r-card); overflow: hidden;
   border: 1px solid var(--line); box-shadow: 0 28px 56px -20px rgb(var(--shadow) / 0.55); background: var(--surface); }
 .hero-quest img { display: block; width: 100%; height: auto; }
+.eyebrow { font-size: 0.85rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
+.sub { margin-top: 14px; }
 
 /* Community: stacked, image then three plain columns */
 .community-head p { margin-top: 16px; }
@@ -81,6 +83,19 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 .pillars { margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
 .pillars > * { display: grid; align-content: start; gap: 10px; }
 .pillars p { font-size: 1rem; }
+
+/* The loop: three numbered steps on one hairline */
+.loop-grid { list-style: none; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(20px, 3vw, 40px); }
+.loop-grid li { border-top: 2px solid var(--ink); padding-top: 18px; }
+.loop-n { display: block; font-size: 3rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--accent); margin-bottom: 12px; }
+.loop-grid p { margin-top: 6px; font-size: 1rem; }
+
+/* Care rules */
+.care-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.care-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 24px; }
+.care-item h3 { margin-top: 16px; }
+.care-item p { margin-top: 6px; font-size: 1rem; }
+.gear.flip { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 
 /* Daily quest: tinted band, interactive */
 .band { background: var(--stage); }
@@ -100,7 +115,6 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 .quest-note { margin-top: 10px; }
 
 /* Attributes: bento, six cells with real variation */
-.attrs .sub { margin-top: 14px; }
 .bento { margin-top: 44px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
 .cell { border-radius: var(--r-card); padding: 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 220px; border: 1px solid var(--line);
   transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease); }
@@ -117,7 +131,7 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 
 /* Gear: image + text split */
 .gear { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(28px, 5vw, 80px); align-items: center; }
-.gear-shot { justify-self: center; max-width: 560px; border-radius: var(--r-card); overflow: hidden; box-shadow: 0 40px 80px -32px rgb(var(--shadow) / 0.5); }
+.gear-shot { justify-self: center; max-width: 560px; border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 80px -32px rgb(var(--shadow) / 0.5); }
 .gear-copy p { margin: 18px 0 30px; }
 
 /* Companion */
@@ -156,10 +170,13 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 @keyframes swap { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .quest-out { animation: none; } }
 
+/* Six section links (Together + How it works after the merge with main) only fit one line on wide screens */
+@media (max-width: 1100px) { .nav nav { display: none; } }
 /* Mobile: every multi-column layout collapses to one column below 768px */
 @media (max-width: 900px) {
   .nav nav { display: none; }
-  .hero, .quest-grid, .gear, .app { grid-template-columns: 1fr; }
+  .hero, .quest-grid, .gear, .gear.flip, .app, .loop-grid { grid-template-columns: 1fr; }
+  .care-grid { grid-template-columns: repeat(2, 1fr); }
   .phones { max-width: 460px; }
   .hero { padding-bottom: 72px; }
   .hero-quest { left: 4%; bottom: -12%; width: 46%; }
@@ -176,7 +193,8 @@ section { padding-block: clamp(64px, 9vw, 120px); }
   .brand { font-size: 1rem; gap: 8px; }
   .nav .btn { padding: 9px 14px; font-size: 0.9rem; }
   .nav .btn svg { display: none; }
-  .bento { grid-template-columns: 1fr; }
+  .bento, .care-grid { grid-template-columns: 1fr; }
+
   .c3, .c2, .c6 { grid-column: span 1; }
   .cell { min-height: 0; }
   .actions .btn { flex: 1 1 100%; justify-content: center; }
