@@ -1,17 +1,13 @@
-import { useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
 import { ATTRIBUTES, XP_PER_LEVEL } from '../server/hero.js';
 import { GEAR, GEAR_BY_ID, SLOTS, isUnlocked, progress } from '../server/gear.js';
 import { Hero } from './Hero.jsx';
 
 const ICONS = { constitution: '❤️', strength: '💪', dexterity: '🏃', wisdom: '🌙', intelligence: '📖', charisma: '🎶' };
 const SLOT_LABEL = { weapon: 'Weapon', shield: 'Shield', head: 'Head', cape: 'Cape' };
-
-function Spin({ children }) {
-  const ref = useRef();
-  useFrame((_, dt) => { if (ref.current) ref.current.rotation.y += dt * 0.6; });
-  return <group ref={ref}>{children}</group>;
-}
+const SLOT_EMPTY = { weapon: '⚔️', shield: '🛡️', head: '👑', cape: '🧣' };
 
 // Read-only Hero sheet for the world: stats, gear, what to earn next. Customizing happens on the phone.
 export function HeroMenu({ hero, code, onClose }) {
@@ -29,19 +25,39 @@ export function HeroMenu({ hero, code, onClose }) {
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close hero menu">×</button>
 
         <div className="menu-stage">
-          <Canvas camera={{ position: [0, 0.35, 4.7], fov: 36 }} dpr={[1, 2]}>
-            <hemisphereLight args={['#ffffff', '#3a4a7a', 1.2]} />
-            <directionalLight position={[3, 5, 4]} intensity={1.6} />
-            <pointLight position={[-3, 1.5, -2]} intensity={14} color="#7aa2ff" />
-            <group position={[0, -0.92, 0]}>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
-                <circleGeometry args={[0.95, 40]} /><meshStandardMaterial color="#2a3558" metalness={0.5} roughness={0.35} />
+          <Canvas
+            shadows
+            camera={{ position: [0, 0.45, 5.4], fov: 32 }}
+            dpr={[1, 2]}
+            gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
+          >
+            {/* Soft 3-point RPG studio lighting */}
+            <hemisphereLight args={['#dbeafe', '#1e293b', 0.95]} />
+            <directionalLight position={[3.5, 5.5, 4.5]} intensity={1.7} color="#fff7e6" castShadow shadow-mapSize={[512, 512]} />
+            <directionalLight position={[-4, 2.5, -3]} intensity={0.9} color="#818cf8" />
+            <directionalLight position={[0, 3, -5]} intensity={0.65} color="#ffd166" />
+
+            <group position={[0, -0.95, 0]}>
+              {/* Stone & gold RPG inspect pedestal */}
+              <mesh position={[0, -0.09, 0]} receiveShadow>
+                <cylinderGeometry args={[0.88, 0.98, 0.16, 32]} />
+                <meshStandardMaterial color="#1e2948" metalness={0.45} roughness={0.38} />
               </mesh>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-                <ringGeometry args={[0.95, 1.02, 40]} /><meshBasicMaterial color="#ffd166" />
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]}>
+                <ringGeometry args={[0.82, 0.89, 40]} />
+                <meshStandardMaterial color="#ffd166" emissive="#f59e0b" emissiveIntensity={0.65} />
               </mesh>
-              <Spin><Hero hero={{ ...hero, x: 0, z: 0, mana: 0, steps: 0 }} preview /></Spin>
+              <Hero hero={{ ...hero, x: 0, z: 0, mana: 0, steps: 0 }} preview />
             </group>
+
+            <OrbitControls
+              enablePan={false}
+              enableZoom={false}
+              autoRotate
+              autoRotateSpeed={1.6}
+              minPolarAngle={Math.PI / 2.6}
+              maxPolarAngle={Math.PI / 1.95}
+            />
           </Canvas>
           <div className="menu-id">
             <strong>{hero.name}</strong>
@@ -73,7 +89,7 @@ export function HeroMenu({ hero, code, onClose }) {
               const item = GEAR_BY_ID[hero[s]];
               return (
                 <div key={s} className={`slot ${item ? item.rarity : 'empty'}`}>
-                  <span className="slot-icon">{item?.icon ?? '·'}</span>
+                  <span className="slot-icon">{item?.icon ?? SLOT_EMPTY[s]}</span>
                   <small>{SLOT_LABEL[s]}</small>
                   <b>{item?.name ?? 'Empty'}</b>
                 </div>
