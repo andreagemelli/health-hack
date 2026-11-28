@@ -53,3 +53,13 @@ test('a Hero can bind to a code made on the phone, and the phone data shows up',
   assert.equal(room.heroByCode('BBBBB'), hero);
   assert.equal(room.bind('a', 'nope'), false);
 });
+
+test('a code held by another live Hero cannot be taken over, but a gone Hero frees it', () => {
+  const room = town();
+  join(room, 'a', { code: 'AAAAA' });
+  join(room, 'b', { code: 'BBBBB' });
+  assert.equal(room.bind('b', 'AAAAA'), false);
+  assert.equal(room.heroByCode('AAAAA'), room.state.heroes.get('a'));
+  room.forget('a');
+  assert.equal(room.bind('b', 'AAAAA'), true);
+});

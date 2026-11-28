@@ -4,13 +4,18 @@ import crypto from 'node:crypto';
 export const CODE = /^[A-HJ-NP-Z2-9]{5}$/; // no 0/O/1/I to keep codes readable
 export const WATER_CAP = 20; // glasses per day that still count
 
-export const issued = new Set(); // codes handed to an app that has no Hero in town yet
+export const issued = new Map(); // code -> issued at (ms): handed to an app that has no Hero in town yet
+export const MAX_ISSUED = 1000;
+export const ISSUED_TTL_MS = 24 * 60 * 60 * 1000;
 const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // A code for the app-first flow: the phone creates it, the world binds to it later. Pass one to re-issue it after a restart.
-export function issueCode(want) {
+// Unused codes (not bound, no data) expire after ISSUED_TTL_MS; returns null when MAX_ISSUED live codes are out.
+export function issueCode(want, { isBound = () => false, now = Date.now() } = {}) {
+  for (const [c, at] of issued) if (now - at > ISSUED_TTL_MS && !latest.has(c) && !isBound(c)) issued.delete(c);
   let code = String(want || '').toUpperCase();
   if (!CODE.test(code)) do code = Array.from(crypto.randomBytes(5), (b) => CHARS[b % CHARS.length]).join(''); while (issued.has(code) || latest.has(code));
-  issued.add(code);
+  if (!issued.has(code) && issued.size >= MAX_ISSUED) return null;
+  issued.set(code, now);
   return code;
 }
 

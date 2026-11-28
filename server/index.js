@@ -152,7 +152,11 @@ app.get('/api/companion/:code', (req, res) => {
 });
 
 // Phone-first pairing: the app asks for a code (or re-registers the one it remembered), then the world binds to it.
-app.post('/api/companion/new', (req, res) => res.json({ code: issueCode(req.body?.code) }));
+app.post('/api/companion/new', (req, res) => {
+  const code = issueCode(req.body?.code, { isBound: (c) => !!town?.heroByCode(c) });
+  if (!code) return res.status(503).json({ error: 'too many unused codes, try later' });
+  res.json({ code });
+});
 
 // Dev (`npm run dev`): Vite runs inside this server, one port, hot reload. Prod serves the built dist/.
 if (process.env.NODE_ENV === 'production') {

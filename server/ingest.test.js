@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSummary, merge, latest, issueCode, CODE, WATER_CAP } from './ingest.js';
+import { parseSummary, merge, latest, issueCode, issued, MAX_ISSUED, ISSUED_TTL_MS, CODE, WATER_CAP } from './ingest.js';
 
 test('rejects bad codes and empty payloads', () => {
   assert.equal(parseSummary({ code: 'abc', steps: 10 }), null);
@@ -27,4 +27,21 @@ test('issueCode makes valid unique codes and re-issues a remembered one', () => 
   assert.match(a, CODE);
   assert.notEqual(a, b);
   assert.equal(issueCode('abcde'), 'ABCDE');
+});
+
+test('issued codes are capped and unused ones expire', () => {
+  issued.clear();
+  const t0 = 1000;
+  const first = issueCode(undefined, { now: t0 });
+  for (let i = 1; i < MAX_ISSUED; i++) issueCode(undefined, { now: t0 });
+  assert.equal(issued.size, MAX_ISSUED);
+  assert.equal(issueCode(undefined, { now: t0 }), null); // full
+  assert.equal(issueCode(first, { now: t0 }), first); // re-issuing a known code still works
+  latest.set(first, { steps: 1, water: 0 });
+  const later = t0 + ISSUED_TTL_MS + 1;
+  assert.match(issueCode(undefined, { now: later }), CODE); // expired ones made room
+  assert.ok(issued.has(first)); // has data: kept
+  assert.equal(issued.size, 2);
+  latest.delete(first);
+  issued.clear();
 });

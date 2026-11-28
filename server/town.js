@@ -88,9 +88,9 @@ export class TownRoom extends Room {
   // Point a session's Hero at a Companion code (the phone's data then drives it). Unbinds its previous code.
   bind(id, code) {
     if (!CODE.test(code) || !this.state.heroes.has(id)) return false;
-    for (const [old, sid] of this.codes) if (sid === id) this.codes.delete(old);
     const prev = this.codes.get(code);
-    if (prev && prev !== id) this.state.heroes.get(prev).linked = false; // the code moved to a newer Hero
+    if (prev && prev !== id) return false; // held by another live Hero (forget() frees a gone Hero's codes)
+    for (const [old, sid] of this.codes) if (sid === id) this.codes.delete(old);
     this.codes.set(code, id);
     const hero = this.state.heroes.get(id);
     hero.linked = false;
