@@ -4,7 +4,7 @@ import {
 } from '@phosphor-icons/react';
 
 // Where the live world and the Companion download live. Set at build time on Qovery (see site/README.md).
-const WORLD_URL = import.meta.env.VITE_WORLD_URL || 'https://http-z54c94066-z1d34a311-gtw.z3bfa4a28.rustrocks.me';
+const WORLD_URL = import.meta.env.VITE_WORLD_URL || 'http://localhost:8080';
 const APP_URL = import.meta.env.VITE_COMPANION_URL || '#app';
 
 // Real captures of the running app, rendered at 3x and exported as WebP at several widths: name -> [width, height, widths].

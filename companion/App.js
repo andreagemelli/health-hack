@@ -13,7 +13,7 @@ import {
   ArrowRight, Gear, Warning,
 } from 'phosphor-react-native';
 
-const DEFAULT_SERVER = 'https://http-z54c94066-z1d34a311-gtw.z3bfa4a28.rustrocks.me';
+const DEFAULT_SERVER = 'http://localhost:8080';
 const STORE_KEY = 'companion-link';
 
 

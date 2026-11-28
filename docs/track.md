@@ -19,13 +19,16 @@ Source: the organizers' challenge sheet and kickoff decks (Alan, Qovery, Thryve)
 3. Fun: would a player come back tomorrow?
 4. Care: no pushing people who are run down, no shaming, no medical advice.
 
+## Result
+Third place on the main track, the Alan **Play** challenge and the Qovery **Claude in Production** challenge.
+
 ## Main track and side challenges
 - **Main track** (every project): "Build a product that helps people stay healthy." Prizes €2,000 / €1,000 / €500.
 - **Alan side challenges** (€200 each, winner drawn among teams that complete it): Play (ours); Mo (a companion that remembers, acts, speaks first); Spot it early (find an early health pattern in Thryve's wearable data and help the person act; must use Thryve's dataset).
 - **Qovery side challenges** (do all three, winner drawn at random):
-  - [ ] **Live on Qovery:** public URL the jury can open; checked automatically, must work at 18:00.
-  - [ ] **Claude in production:** the deployed app calls Claude through the hackathon gateway: Anthropic SDK, base URL `HACKATHON_AI_BASE_URL`, key `HACKATHON_AI_KEY` (set on the Qovery service, key as a secret), model `claude-sonnet` (per the Qovery prompt). Show the feature in the demo.
-  - [ ] **Ship like a team:** preview environments on, and at least one pull request with its own preview URL.
+  - [x] **Live on Qovery:** public URL the jury can open; checked automatically, must work at 18:00.
+  - [x] **Claude in production:** the deployed app calls Claude through the hackathon gateway: Anthropic SDK, base URL `HACKATHON_AI_BASE_URL`, key `HACKATHON_AI_KEY` (set on the Qovery service, key as a secret), model `claude-sonnet` (per the Qovery prompt). Show the feature in the demo.
+  - [x] **Ship like a team:** preview environments on, and at least one pull request with its own preview URL.
 - Prompts for each step: team space at https://hackathon2026.qovery.com/.
 
 ## Deadlines

@@ -6,7 +6,15 @@ Walk, sleep well, drink water, cook a healthy meal, meditate or train with frien
 
 Built at **AI Health Hack #2 (Alan × Qovery × AWS)**, Play track: *"make health prevention a game people want to play"*. The lead topic is the **Just-Right Challenge**: today's Quest is sized to how you slept and how rested you are. See `docs/track.md`.
 
-**Live:** https://http-z54c94066-z1d34a311-gtw.z3bfa4a28.rustrocks.me (the world). The landing site runs as a second Qovery service (`site/`).
+## 🏆 Awards
+
+At AI Health Hack #2 (Paris, 28 November 2026) Heroes of Lumière won three prizes:
+
+- 🥉 **Third place**, main track
+- 🎮 **Play challenge**, by Alan
+- 🚀 **Claude in Production challenge**, by Qovery
+
+> **Archived.** The hackathon is over and this repo stays up as a record of what we built on the day. The Qovery deployment and the hackathon Claude gateway were shut down by the organizers, so there is no live URL. Everything still runs locally (see below): without the gateway, the townsfolk and the quiz use their built-in lines and questions.
 
 ## What's in it
 
@@ -47,7 +55,7 @@ Only daily totals and what you log leave the phone. Pair it with a game account 
 
 ## Run it locally
 
-Requirements: Node 22+, npm. Optional: Postgres (accounts live in memory without it), the hackathon Claude key (built-in lines and questions are used without it).
+Requirements: Node 22+, npm. Optional: Postgres (accounts live in memory without it). The hackathon Claude gateway is closed, so the built-in lines and questions are used.
 
 ```bash
 npm install
@@ -62,7 +70,7 @@ Production build: `npm run build && NODE_ENV=production AUTH_SECRET=... npm star
 | `PORT` | no | default `8080` |
 | `DATABASE_URL` | no | Postgres for accounts and Heroes (on Qovery, an alias to the `postgres` service) |
 | `HACKATHON_AI_BASE_URL`, `HACKATHON_AI_KEY` | no | Claude through the hackathon gateway (NPC lines, quiz questions). The key is a secret, never in the repo |
-| `WEARABLE_DATA_DIR` | no | folder with the wearable dataset that drives Synthetic Heroes (default `context/data/thryve`, local only) |
+| `WEARABLE_DATA_DIR` | no | folder with the wearable dataset that drives Synthetic Heroes (default `context/data/thryve`, local only; the dataset was licensed for the hackathon only and is not part of this repo) |
 | `SEED_TOKEN` | no | protects `POST /api/seed/synthetic` |
 
 **Companion on your phone**: `cd companion && npm install && npx expo start` (add `--tunnel` on venue Wi-Fi), scan the QR code with Expo Go, and set the server address to your laptop (`http://<laptop-ip>:8080`) on the link screen. Details and the Android APK build are in `companion/README.md`.
@@ -79,7 +87,7 @@ Production build: `npm run build && NODE_ENV=production AUTH_SECRET=... npm star
 
 ## Deploy
 
-Qovery, project `team-Formaggini`, environment `production`: the `town` app (this repo's `Dockerfile`), the `site` app (`site/Dockerfile`) and a `postgres` database. Every pull request gets its own preview environment and URL: auto-preview is on for the `town` and `site` services, and Qovery posts the URL on the PR. Pushes to `main` don't deploy by themselves: redeploy `town` from the Qovery Console or with the Qovery CLI (`qovery application deploy`).
+During the hackathon it ran on Qovery (now shut down): the `town` app (this repo's `Dockerfile`), the `site` app (`site/Dockerfile`) and a `postgres` database, with a preview environment and URL for every pull request. Both Dockerfiles still build and run anywhere that hosts a container; set `AUTH_SECRET` (and optionally `DATABASE_URL`).
 
 ## Repo map
 
