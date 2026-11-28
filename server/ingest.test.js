@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSummary, merge, latest, WATER_CAP } from './ingest.js';
+import { parseSummary, merge, latest, issueCode, CODE, WATER_CAP } from './ingest.js';
 
 test('rejects bad codes and empty payloads', () => {
   assert.equal(parseSummary({ code: 'abc', steps: 10 }), null);
@@ -20,4 +20,11 @@ test('steps never go down, water is capped', () => {
   assert.equal(merge('ABCDE', { steps: 300 }).next.steps, 500);
   for (let i = 0; i < WATER_CAP + 5; i++) merge('ABCDE', { checkin: 'water' });
   assert.equal(latest.get('ABCDE').water, WATER_CAP);
+});
+
+test('issueCode makes valid unique codes and re-issues a remembered one', () => {
+  const a = issueCode(), b = issueCode();
+  assert.match(a, CODE);
+  assert.notEqual(a, b);
+  assert.equal(issueCode('abcde'), 'ABCDE');
 });

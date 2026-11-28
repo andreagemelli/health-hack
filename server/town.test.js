@@ -5,6 +5,7 @@ import { MapSchema } from '@colyseus/schema';
 // town.js loads auth.js, which refuses to load without a secret.
 process.env.AUTH_SECRET ??= 'test-only-secret';
 const { TownRoom } = await import('./town.js');
+const { latest } = await import('./ingest.js');
 
 const town = () => {
   const room = new TownRoom();
@@ -39,4 +40,16 @@ test('a reload replaces only its own stale Hero, never a live one', () => {
   join(room, 'a3', { name: 'Ana', player: 'browser-a' });
   assert.deepEqual([...room.state.heroes.keys()].sort(), ['a2', 'a3', 'b']);
   assert.equal(room.players.has('a1'), false);
+});
+
+test('a Hero can bind to a code made on the phone, and the phone data shows up', () => {
+  const room = town();
+  join(room, 'a', { code: 'AAAAA' });
+  latest.set('BBBBB', { steps: 500, water: 2 });
+  assert.equal(room.bind('a', 'BBBBB'), true);
+  const hero = room.state.heroes.get('a');
+  assert.deepEqual([hero.steps, hero.mana, hero.linked], [500, 2, true]);
+  assert.equal(room.heroByCode('AAAAA'), undefined); // old code released
+  assert.equal(room.heroByCode('BBBBB'), hero);
+  assert.equal(room.bind('a', 'nope'), false);
 });

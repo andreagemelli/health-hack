@@ -1,7 +1,18 @@
 // What a Companion (or the web Check-in button) sends. Daily summaries only: no raw samples, no location.
 // ponytail: in-memory and keyed by a 5-char pairing code anyone could guess; per-hero tokens + DB if this outlives the demo.
+import crypto from 'node:crypto';
 export const CODE = /^[A-HJ-NP-Z2-9]{5}$/; // no 0/O/1/I to keep codes readable
 export const WATER_CAP = 20; // glasses per day that still count
+
+export const issued = new Set(); // codes handed to an app that has no Hero in town yet
+const CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// A code for the app-first flow: the phone creates it, the world binds to it later. Pass one to re-issue it after a restart.
+export function issueCode(want) {
+  let code = String(want || '').toUpperCase();
+  if (!CODE.test(code)) do code = Array.from(crypto.randomBytes(5), (b) => CHARS[b % CHARS.length]).join(''); while (issued.has(code) || latest.has(code));
+  issued.add(code);
+  return code;
+}
 
 export const latest = new Map(); // code -> { steps, water, sleepMinutes, restingHr, at }
 

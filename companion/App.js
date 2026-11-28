@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, SafeAreaView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Pedometer } from 'expo-sensors';
+import * as SecureStore from 'expo-secure-store';
 
-// ponytail: server URL and code live in memory; add expo-secure-store if re-typing the code after a restart hurts.
+const KEY = 'companion'; // { server, code, created }: remembered so the app reconnects by itself
 const DEFAULT_SERVER = 'https://http-z54c94066-z1d34a311-gtw.z3bfa4a28.rustrocks.me';
 const SEND_EVERY_MS = 3000; // live enough to watch the Hero walk, light on the server
 
@@ -17,24 +18,45 @@ export default function App() {
   const [water, setWater] = useState(0);
   const [status, setStatus] = useState('');
   const sent = useRef(-1);
+  const created = useRef(false); // the code was made here (phone-first), so it can be re-registered after a server restart
+
+  const api = (path, body) =>
+    fetch(`${server}/api/companion${path}`, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
   const post = (body) =>
     fetch(`${server}/api/ingest`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, ...body }) })
       .then((r) => r.json());
 
-  const link = async () => {
+  // Link with a code from the game, or (make = true) create the code here and bind the world to it later.
+  const link = async (make = false, saved = { server, code, created: created.current }) => {
     setStatus('Linking…');
     try {
-      const r = await fetch(`${server}/api/companion/${code}`);
+      let { code: c, created: mine } = saved;
+      if (make) { c = (await (await api('/new', {})).json()).code; mine = true; }
+      let r = await fetch(`${saved.server}/api/companion/${c}`);
+      if (r.status === 404 && mine) { await api('/new', { code: c }); r = await fetch(`${saved.server}/api/companion/${c}`); }
       if (!r.ok) return setStatus('No Hero with that code is in town. Open the game and check the code.');
       const hero = await r.json();
+      created.current = mine;
+      setServer(saved.server);
+      setCode(c);
       setLinked(hero);
       setWater(hero.mana);
       setStatus('');
+      SecureStore.setItemAsync(KEY, JSON.stringify({ server: saved.server, code: c, created: mine })).catch(() => {});
     } catch {
       setStatus('Could not reach the town. Check the server address.');
     }
   };
+  const unlink = () => { SecureStore.deleteItemAsync(KEY).catch(() => {}); setLinked(null); setCode(''); sent.current = -1; };
+
+  // Remember me: reconnect to the saved Hero on launch.
+  useEffect(() => {
+    SecureStore.getItemAsync(KEY).then((v) => {
+      const saved = v && JSON.parse(v);
+      if (saved) { setServer(saved.server); setCode(saved.code); link(false, saved); }
+    }).catch(() => {});
+  }, []);
 
   // Live steps from the iPhone's motion sensor: today's total so far, plus every step while the app is open.
   useEffect(() => {
@@ -79,8 +101,12 @@ export default function App() {
         <Text style={s.muted}>Open the game, then type the Companion code shown under your Hero.</Text>
         <TextInput style={s.input} value={code} onChangeText={(t) => setCode(t.toUpperCase().slice(0, 5))}
           placeholder="CODE" autoCapitalize="characters" autoCorrect={false} maxLength={5} />
-        <Pressable style={[s.button, code.length !== 5 && s.disabled]} disabled={code.length !== 5} onPress={link}>
+        <Pressable style={[s.button, code.length !== 5 && s.disabled]} disabled={code.length !== 5} onPress={() => link()}>
           <Text style={s.buttonText}>Link my Hero</Text>
+        </Pressable>
+        <Text style={s.muted}>or</Text>
+        <Pressable style={s.button} onPress={() => link(true)}>
+          <Text style={s.buttonText}>Create my Hero here</Text>
         </Pressable>
         <TextInput style={[s.input, s.small]} value={server} onChangeText={setServer} autoCapitalize="none" autoCorrect={false} />
         {!!status && <Text style={s.muted}>{status}</Text>}
@@ -103,6 +129,8 @@ export default function App() {
         <Text style={s.stat}>💧 {water}{'\n'}<Text style={s.muted}>Mana</Text></Text>
       </View>
       <Pressable style={s.button} onPress={drink}><Text style={s.buttonText}>I drank a glass of water</Text></Pressable>
+      <Text style={s.muted}>Companion code <Text style={{ fontWeight: '700' }}>{code}</Text>{linked.online ? '' : '. In the game, type it under "Code from your app" and press Bind.'}</Text>
+      <Pressable onPress={unlink}><Text style={s.muted}>Unlink this phone</Text></Pressable>
       <Text style={s.muted}>Only today's step total and your Check-ins leave this phone.</Text>
       {!!status && <Text style={s.muted}>{status}</Text>}
     </SafeAreaView>

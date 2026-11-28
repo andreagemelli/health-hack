@@ -9,7 +9,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom } from './town.js';
 import { DungeonRoom } from './dungeonRoom.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
-import { parseSummary, merge } from './ingest.js';
+import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
@@ -140,10 +140,19 @@ app.post('/api/ingest', (req, res) => {
 
 // The Companion checks its code before streaming: which Hero is it, and is it in town?
 app.get('/api/companion/:code', (req, res) => {
-  const hero = town?.heroByCode(String(req.params.code).toUpperCase());
-  if (!hero) return res.status(404).json({ error: 'no Hero with that code is in town' });
-  res.json({ name: hero.name, color: hero.color, steps: hero.steps, mana: hero.mana, online: true });
+  const code = String(req.params.code).toUpperCase();
+  const hero = town?.heroByCode(code);
+  if (hero) return res.json({ name: hero.name, color: hero.color, steps: hero.steps, mana: hero.mana, online: true });
+  // Phone-first: the code exists, the world has not bound to it yet.
+  if (issued.has(code) || latest.has(code)) {
+    const day = latest.get(code);
+    return res.json({ name: 'Your Hero', color: '#6fa8dc', steps: day?.steps ?? 0, mana: day?.water ?? 0, online: false });
+  }
+  res.status(404).json({ error: 'no Hero with that code' });
 });
+
+// Phone-first pairing: the app asks for a code (or re-registers the one it remembered), then the world binds to it.
+app.post('/api/companion/new', (req, res) => res.json({ code: issueCode(req.body?.code) }));
 
 // Dev (`npm run dev`): Vite runs inside this server, one port, hot reload. Prod serves the built dist/.
 if (process.env.NODE_ENV === 'production') {
