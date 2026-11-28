@@ -605,6 +605,13 @@ function App() {
   const [dungeonRoom, setDungeonRoom] = useState(null);
   const [dungeonState, setDungeonState] = useState(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [emote, setEmote] = useState('');
+  useEffect(() => {
+    if (!emote) return;
+    const t = setTimeout(() => setEmote(''), 2000);
+    return () => clearTimeout(t);
+  }, [emote]);
+  const dungeonYawRef = useRef(0);
   const [authMode, setAuthMode] = useState('register');
   const [name, setName] = useState(saved?.name || '');
   const [password, setPassword] = useState('');
@@ -640,9 +647,17 @@ function App() {
     const onKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       const k = e.key.toLowerCase();
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' '].includes(k)) {
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'e'].includes(k)) {
         if (k === ' ') e.preventDefault();
         keys.add(k);
+      } else if (k === '1') {
+        setEmote('👋 Hey!');
+      } else if (k === '2') {
+        setEmote('🎉 Let\'s go!');
+      } else if (k === '3') {
+        setEmote('❤️ GG!');
+      } else if (k === '4') {
+        setEmote('💤 Resting');
       }
     };
     const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
@@ -669,13 +684,23 @@ function App() {
     if (!dungeonRoom) return;
     const keys = new Set();
     const sendInput = () => {
-      let dx = 0;
-      let dz = 0;
-      if (keys.has('w') || keys.has('arrowup')) dz -= 1;
-      if (keys.has('s') || keys.has('arrowdown')) dz += 1;
-      if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
-      if (keys.has('d') || keys.has('arrowright')) dx += 1;
-      dungeonRoom.send('input', { dx, dz });
+      let fwd = 0;
+      let right = 0;
+      if (keys.has('w') || keys.has('arrowup')) fwd += 1;
+      if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
+      if (keys.has('a') || keys.has('arrowleft')) right -= 1;
+      if (keys.has('d') || keys.has('arrowright')) right += 1;
+      if (fwd === 0 && right === 0) {
+        dungeonRoom.send('input', { dx: 0, dz: 0 });
+      } else {
+        const yaw = dungeonYawRef.current || 0;
+        const mag = Math.hypot(fwd, right);
+        const nf = fwd / mag;
+        const nr = right / mag;
+        const dx = -Math.sin(yaw) * nf + Math.cos(yaw) * nr;
+        const dz = -Math.cos(yaw) * nf - Math.sin(yaw) * nr;
+        dungeonRoom.send('input', { dx, dz });
+      }
     };
     const onKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
@@ -685,6 +710,8 @@ function App() {
       } else if (k === ' ' || k === '1') {
         e.preventDefault();
         dungeonRoom.send('ability');
+      } else if (k === 'shift' || k === 'e') {
+        dungeonRoom.send('dash');
       }
     };
     const onKeyUp = (e) => {
@@ -823,7 +850,7 @@ function App() {
           <DungeonArena
             state={dungeonState}
             myId={dungeonRoom.sessionId}
-            onPointerMoveDir={(dx, dz) => dungeonRoom.send('input', { dx, dz })}
+            yawRef={dungeonYawRef}
           />
         ) : (
           <Town
@@ -908,9 +935,26 @@ function App() {
           {menu && mine && <HeroMenu hero={mine} code={code} onClose={() => setMenu(false)} />}
           {toast && <div className="toast">{toast}</div>}
           <div className="hud">
-            Tap the ground to walk · {Object.keys(heroes).length} heroes in town
-            {starterHero ? ` · ${starterHero.heroClass} (${starterHero.ability})` : ''}
+            WASD move · Shift sprint · Space double-jump · E dash · Drag rotate · {Object.keys(heroes).length} in town
+            {starterHero ? ` · ${starterHero.heroClass}` : ''}
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.removeItem('health_hack_token');
+                localStorage.removeItem('health_hack_hero');
+                room?.leave();
+                setRoom(null);
+              }}
+              style={{ marginLeft: 10, padding: '2px 10px', fontSize: '0.75rem', background: 'var(--soft)', color: 'var(--ink)' }}
+            >
+              Logout
+            </button>
           </div>
+          {emote && (
+            <div className="panel" style={{ bottom: 80, top: 'auto', width: 'auto', padding: '8px 16px', fontWeight: 700, pointerEvents: 'none' }}>
+              {emote}
+            </div>
+          )}
           <div className="panel sheet">
             <div><strong>{mine?.name}</strong> <span className={`pill${mine?.linked ? ' on' : ''}`}>Companion code <b>{code}</b>{mine?.linked ? ' · linked' : ''}</span></div>
             <div className="row stats">
