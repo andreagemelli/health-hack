@@ -1,4 +1,4 @@
-import { Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -269,10 +269,20 @@ export function RegistrationFlow({
   setActivity,
   error,
   setError,
+  submitting = false,
   onSubmit,
 }) {
   const [step, setStep] = useState(0);
   const [showPass, setShowPass] = useState(false);
+  const nameInputRef = useRef(null);
+  const isNameTaken = authMode === 'register' && /already taken/i.test(error || '');
+
+  useEffect(() => {
+    if (isNameTaken && step === 2) {
+      nameInputRef.current?.focus();
+      nameInputRef.current?.select();
+    }
+  }, [isNameTaken, step]);
 
   const selectedFocus = FOCUS_OPTIONS.find((f) => f.id === focus) || FOCUS_OPTIONS[0];
 
@@ -571,7 +581,10 @@ export function RegistrationFlow({
                         </span>
                       </div>
                       <input
+                        ref={nameInputRef}
                         id="forge-name"
+                        className={isNameTaken ? 'is-error' : ''}
+                        aria-invalid={isNameTaken ? 'true' : undefined}
                         value={name}
                         onChange={(e) => { setName(e.target.value); if (error) setError(''); }}
                         placeholder="Choose a name (2–20 chars)"
@@ -609,14 +622,27 @@ export function RegistrationFlow({
                       </div>
                     </div>
 
-                    {error && <p className="forge-error" role="alert">{error}</p>}
+                    {error && (
+                      <div className="forge-error" role="alert">
+                        <span>{error}</span>
+                        {isNameTaken && (
+                          <button
+                            type="button"
+                            className="forge-error-action"
+                            onClick={() => switchMode('login')}
+                          >
+                            Sign in instead
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
               <div className="forge-foot">
                 {step > 0 ? (
-                  <button type="button" className="forge-btn-ghost" onClick={() => setStep((s) => s - 1)}>
+                  <button type="button" className="forge-btn-ghost" disabled={submitting} onClick={() => setStep((s) => s - 1)}>
                     <Icon name="arrowLeft" size={16} />
                     <span>Back</span>
                   </button>
@@ -630,8 +656,8 @@ export function RegistrationFlow({
                     <Icon name="arrowRight" size={16} />
                   </button>
                 ) : (
-                  <button type="submit" className="forge-btn-primary" disabled={!canSubmitRegister}>
-                    <span>Enter Lutèce</span>
+                  <button type="submit" className="forge-btn-primary" disabled={!canSubmitRegister || submitting}>
+                    <span>{submitting ? 'Creating Hero…' : 'Enter Lutèce'}</span>
                     <Icon name="arrowRight" size={16} />
                   </button>
                 )}
@@ -684,8 +710,8 @@ export function RegistrationFlow({
 
               {error && <p className="forge-error" role="alert">{error}</p>}
 
-              <button type="submit" className="forge-btn-primary full" disabled={!canSubmitLogin}>
-                <span>Enter the Realm</span>
+              <button type="submit" className="forge-btn-primary full" disabled={!canSubmitLogin || submitting}>
+                <span>{submitting ? 'Signing in…' : 'Enter the Realm'}</span>
                 <Icon name="arrowRight" size={16} />
               </button>
 

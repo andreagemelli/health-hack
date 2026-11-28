@@ -140,3 +140,56 @@ test('joining with customized model, starter gear, and playstyle applies them to
   assert.equal(hero.wisdom, 1);
   assert.equal(hero.constitution, 1);
 });
+
+test("Gus introduces real Heroes at his café once per pair, and the town hears it", () => {
+  const room = town();
+  const chats = [];
+  room.broadcast = (type, m) => type === 'chat' && chats.push(m);
+  const met = [];
+  room.onMeet = (a, b) => met.push([a, b].sort().join('+'));
+  join(room, 'a', { name: 'Ana', code: 'AAAAA' });
+  join(room, 'b', { name: 'Ben', code: 'BBBBB' });
+  for (const id of ['a', 'b']) Object.assign(room.state.heroes.get(id), { x: 0.5, z: -7 }); // on the terrace
+  room.introduce();
+  room.introduce(); // the same pair is introduced once a day
+  assert.deepEqual(met, ['AAAAA+BBBBB']);
+  assert.equal(chats.length, 1);
+  assert.match(chats[0].text, /Ana, meet Ben/);
+});
+
+test('live push-ups swell the Hero and it settles back; a cheer reaches everyone', () => {
+  const room = town();
+  const sent = [];
+  room.broadcast = (type, m) => sent.push([type, m]);
+  room.setSimulationInterval = () => {};
+  join(room, 'p', { name: 'Pia', code: 'PPPPP' });
+  room.pump('PPPPP', 5);
+  assert.ok(room.state.heroes.get('p').pump > 0.3);
+  room.cheer('PPPPP', { text: '5 push-ups', kind: 'rep' });
+  assert.deepEqual(sent.at(-1), ['cheer', { id: 'p', text: '5 push-ups', kind: 'rep' }]);
+});
+
+test('stats grow only from real life: no in-game checkin mana, no CHA for cheering', async () => {
+  assert.equal(town().messages.checkin, undefined); // the water checkin message is gone
+  // index.js starts the server on import, so read the cheer handler as text.
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  const cheer = src.slice(src.indexOf("'/api/friends/cheer'"), src.indexOf("'/api/friends/invite'"));
+  assert.ok(cheer.length > 0);
+  assert.doesNotMatch(cheer, /reward\(/);
+});
+
+test('the Hero walks to where its player is: the café for the quiz, Notre-Dame for calm, wandering with real steps', () => {
+  const room = town();
+  join(room, 'g', { name: 'Goer', code: 'GGGGG' });
+  assert.equal(room.goTo('GGGGG', 'cafe'), true);
+  const t = room.targets.get('g');
+  assert.ok(Math.hypot(t.x - 0, t.z - -7) <= 2.01); // around Gus's café
+  room.setGathering('GGGGG', 'meditate');
+  assert.equal(room.goTo('GGGGG', 'cafe'), false); // sitting in the breath circle: stays there
+  room.setGathering('GGGGG', '');
+  const h = room.state.heroes.get('g');
+  room.applySummary('GGGGG', { steps: 300, water: 0 });
+  const w = room.targets.get('g');
+  assert.ok(Math.hypot(w.x - h.x, w.z - h.z) > 1); // real steps: the Hero sets off on its own
+});

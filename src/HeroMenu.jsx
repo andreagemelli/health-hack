@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
@@ -10,8 +11,9 @@ import { ATTR_ICON, GearIcon, SLOT_ICON } from './icons.jsx';
 
 const SLOT_LABEL = { weapon: 'Weapon', shield: 'Shield', head: 'Head', cape: 'Cape' };
 
-// Read-only Hero sheet for the world: stats, gear, what to earn next. Customizing happens on the phone.
+// Clean 2-tab Hero sheet: Stats (attributes & powers) and Gear (equipped & next unlocks).
 export function HeroMenu({ hero, code, onClose }) {
+  const [tab, setTab] = useState('stats'); // stats | gear
   const sheet = { level: hero.level, attributes: Object.fromEntries(ATTRIBUTES.map((a) => [a, hero[a]])) };
   const xpInto = hero.xp % XP_PER_LEVEL;
   const next = GEAR.filter((g) => !g.price && !isUnlocked(g, sheet)) // Boutique pieces are bought, not unlocked
@@ -22,11 +24,11 @@ export function HeroMenu({ hero, code, onClose }) {
   const derived = deriveHeroStats(hero);
   const attrEffect = {
     constitution: `${derived.maxHp} HP`,
-    strength: `${derived.damage} ATK · +${derived.jumpBoostPct}% Jump`,
-    dexterity: `+${derived.speedBoostPct}% Spd · ${derived.townDashCd}s Dash`,
-    wisdom: `${derived.abilityCd}s Nova · +${derived.novaShield} Shield`,
-    intelligence: `${Math.round(derived.crit * 100)}% Crit${derived.pierce ? ' · Pierce' : ''}`,
-    charisma: `${derived.reviveRate}× Revive · +${derived.novaHeal} Heal`,
+    strength: `${derived.damage} ATK`,
+    dexterity: `+${derived.speedBoostPct}% Spd`,
+    wisdom: `${derived.abilityCd}s Nova`,
+    intelligence: `${Math.round(derived.crit * 100)}% Crit`,
+    charisma: `${derived.reviveRate}× Revive`,
   };
 
   return (
@@ -81,61 +83,73 @@ export function HeroMenu({ hero, code, onClose }) {
             <div className="gauge xp lg"><i style={{ width: `${xpInto}%` }} /><em>{xpInto} / {XP_PER_LEVEL} XP</em></div>
           </div>
 
-          <h3>Attributes &amp; Live Powers <small><Coins size={13} weight="fill" /> {hero.ecus ?? 0} Écus</small></h3>
-          <div className="tiles">
-            {ATTRIBUTES.map((a) => (
-              <div key={a} className="tile" title={`${ATTRIBUTE_INFO[a].sport} → ${attrEffect[a]}`}>
-                <span className="tile-ico">{(() => { const I = ATTR_ICON[a]; return <I size={22} weight="fill" />; })()}</span>
-                <b>{hero[a]}</b>
-                <small>{a.slice(0, 3).toUpperCase()}</small>
-                <div className="bar"><i style={{ width: `${Math.min(100, hero[a] * 10)}%` }} /></div>
+          <div className="friends-tabs" role="tablist" style={{ gridTemplateColumns: '1fr 1fr', marginTop: 4 }}>
+            <button type="button" role="tab" aria-selected={tab === 'stats'} className={tab === 'stats' ? 'on' : ''} onClick={() => setTab('stats')}>
+              Stats
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'gear'} className={tab === 'gear' ? 'on' : ''} onClick={() => setTab('gear')}>
+              Gear ({owned}/{GEAR.filter((g) => !g.price).length})
+            </button>
+          </div>
+
+          {tab === 'stats' ? (
+            <>
+              <div className="tiles">
+                {ATTRIBUTES.map((a) => (
+                  <div key={a} className="tile" title={`${ATTRIBUTE_INFO[a].sport} → ${attrEffect[a]}`}>
+                    <span className="tile-ico">{(() => { const I = ATTR_ICON[a]; return <I size={20} weight="fill" />; })()}</span>
+                    <b>{hero[a]}</b>
+                    <small>{a.slice(0, 3).toUpperCase()}</small>
+                    <span className="tile-eff">{attrEffect[a]}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <ul className="attr-why">
-            {ATTRIBUTES.map((a) => (
-              <li key={a}><b>{ATTRIBUTE_INFO[a].short}</b> {ATTRIBUTE_INFO[a].sport} <span>→ {attrEffect[a]}</span></li>
-            ))}
-          </ul>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.76rem', fontWeight: 700, marginTop: 4 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#e3f2ff', border: '1px solid #b9dcff', color: '#1b4f8a', borderRadius: 14, padding: '4px 10px' }}>
-              <Drop size={14} weight="fill" /> Mana {derived.mana}: +{derived.startShield} Start Shield · {derived.novaShots}-way Nova
-            </span>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#fff1dd', border: '1px solid #ffd7a3', color: '#8a4212', borderRadius: 14, padding: '4px 10px' }}>
-              <CookingPot size={14} weight="fill" /> Cooking {derived.cooking}: +{derived.healOrb} Heal Orbs · +{derived.waveHealBonus} Wave Heal
-            </span>
-          </div>
-
-          <h3>Equipped</h3>
-          <div className="slots">
-            {SLOTS.map((s) => {
-              const item = GEAR_BY_ID[hero[s]];
-              return (
-                <div key={s} className={`slot ${item ? item.rarity : 'empty'}`}>
-                  <span className="slot-icon">{item ? <GearIcon name={item.icon} size={26} /> : (() => { const I = SLOT_ICON[s]; return <I size={26} />; })()}</span>
-                  <small>{SLOT_LABEL[s]}</small>
-                  <b>{item?.name ?? 'Empty'}</b>
-                </div>
-              );
-            })}
-          </div>
-
-          <h3>Next unlocks <small>{owned}/{GEAR.filter((g) => !g.price).length} collected</small></h3>
-          <div className="next">
-            {next.map(({ g, p }) => (
-              <div key={g.id} className={`next-row ${g.rarity}`}>
-                <span className="slot-icon"><GearIcon name={g.icon} size={24} /></span>
-                <div>
-                  <b>{g.name}</b>
-                  <div className="bar"><i style={{ width: `${(p.have / p.need) * 100}%` }} /></div>
-                </div>
-                <small>{p.label}<br />{p.have}/{p.need}</small>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: '0.76rem', fontWeight: 700, marginTop: 6 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#e3f2ff', border: '1px solid #b9dcff', color: '#1b4f8a', borderRadius: 12, padding: '5px 10px' }}>
+                  <Drop size={14} weight="fill" /> Mana {derived.mana} · +{derived.startShield} Shield
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#fff1dd', border: '1px solid #ffd7a3', color: '#8a4212', borderRadius: 12, padding: '5px 10px' }}>
+                  <CookingPot size={14} weight="fill" /> Cooking {derived.cooking} · +{derived.healOrb} Orbs
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#f3efff', border: '1px solid #ddd6fe', color: '#4c44e0', borderRadius: 12, padding: '5px 10px' }}>
+                  <Coins size={14} weight="fill" /> {hero.ecus ?? 0} Écus
+                </span>
               </div>
-            ))}
-            {next.length === 0 && <p>Every piece collected. Legend.</p>}
-          </div>
+            </>
+          ) : (
+            <>
+              <h3>Equipped</h3>
+              <div className="slots">
+                {SLOTS.map((s) => {
+                  const item = GEAR_BY_ID[hero[s]];
+                  return (
+                    <div key={s} className={`slot ${item ? item.rarity : 'empty'}`}>
+                      <span className="slot-icon">{item ? <GearIcon name={item.icon} size={24} /> : (() => { const I = SLOT_ICON[s]; return <I size={24} />; })()}</span>
+                      <small>{SLOT_LABEL[s]}</small>
+                      <b>{item?.name ?? 'Empty'}</b>
+                    </div>
+                  );
+                })}
+              </div>
 
-          <p className="menu-foot">Dress your Hero and log activities on the Companion app{code ? <> · code <b>{code}</b></> : null}</p>
+              <h3>Next unlocks</h3>
+              <div className="next">
+                {next.map(({ g, p }) => (
+                  <div key={g.id} className={`next-row ${g.rarity}`}>
+                    <span className="slot-icon"><GearIcon name={g.icon} size={22} /></span>
+                    <div>
+                      <b>{g.name}</b>
+                      <div className="bar"><i style={{ width: `${(p.have / p.need) * 100}%` }} /></div>
+                    </div>
+                    <small>{p.label} · {p.have}/{p.need}</small>
+                  </div>
+                ))}
+                {next.length === 0 && <p>Every piece collected. Legend.</p>}
+              </div>
+            </>
+          )}
+
+          <p className="menu-foot">Real-life habits grow your Hero on the Companion app{code ? <> · <b>{code}</b></> : null}</p>
         </div>
       </div>
     </div>

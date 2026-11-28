@@ -7,18 +7,20 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom, codeByUser } from './town.js';
-import { DungeonRoom } from './dungeonRoom.js';
+import { setupProfiles, loadProfiles, makeFlusher, FLUSH_MS } from './persist.js';
+import { DungeonRoom, activeDungeons } from './dungeonRoom.js';
 import { careSafe } from './care.js';
 import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
-import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view, sportActivity } from './profile.js';
+import { createFriendsStore } from './friends.js';
+import { profiles, getProfile, logActivity, editEntry, deleteEntry, equip, setLook, todaysQuest, view, sportActivity } from './profile.js';
 import { NPCS, GATHERINGS } from './paris.js';
 import { buy, give } from './shop.js';
 import { createQuiz } from './quiz.js';
-import { createCircle, stepMilestones } from './meditation.js';
-import { buildSyntheticHeroes, loadSyntheticFromDir, parseWearableProfiles } from './synthetic.js';
+import { createCircle, stepMilestones, strides } from './meditation.js';
+import { buildSyntheticHeroes, loadSyntheticFromDir, parseWearableProfiles, seedAuth } from './synthetic.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -60,6 +62,16 @@ if (db) {
   authStore.load(rows);
 }
 
+// Hero progress (Level, XP, Attributes, gear, Écus, look) survives redeploys: loaded now, saved every few seconds.
+const flushProfiles = db ? makeFlusher(db, { profiles, codeByUser }) : null;
+if (db) {
+  await setupProfiles(db);
+  const n = await loadProfiles(db, { profiles, codeByUser });
+  flushProfiles.markSaved();
+  console.log(`db: ${n} Heroes restored`);
+  setInterval(() => flushProfiles().catch((e) => console.error('db: flush failed', e.message)), FLUSH_MS).unref();
+}
+
 app.post('/api/auth/register', (req, res) => {
   const { username, password, color, focus, sleep, activity, model, head, cape } = req.body || {};
   const result = authStore.register(username, password, { color, focus, sleep, activity, model, head, cape });
@@ -87,6 +99,117 @@ app.get('/api/auth/me', (req, res) => {
   res.json({ user });
 });
 
+// ---------- In-Game Friends Flows (requests, live presence, cheers, dungeon invites) ----------
+const friendsStore = createFriendsStore();
+const CHEER_LINES = [
+  'sent you a warm cheer — keep going at your own pace!',
+  'reminds you to grab a glass of water and stretch!',
+  'cheers you on — consistency beats everything!',
+];
+
+function friendPresence(username) {
+  const key = String(username || '').trim().toLowerCase();
+  const inTown = town?.heroByName(username);
+  let dungeon = null;
+  for (const r of activeDungeons) {
+    if (!r.state?.heroes || r.state.status === 'gameover') continue;
+    r.state.heroes.forEach((h) => {
+      if (h.name.toLowerCase() === key) {
+        dungeon = { biome: r.state.biome, partyCode: r.partyCode || '', wave: r.state.wave };
+      }
+    });
+    if (dungeon) break;
+  }
+  const acct = authStore.getUser(username);
+  return {
+    username: inTown?.name || acct?.username || username,
+    color: inTown?.color || acct?.color || '#6fa8dc',
+    level: inTown?.level ?? 1,
+    heroClass: inTown?.heroClass || 'Adventurer',
+    online: Boolean(inTown || dungeon),
+    inTown: Boolean(inTown),
+    dungeon,
+  };
+}
+
+app.get('/api/friends', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const raw = friendsStore.list(user.username);
+  res.json({
+    friends: raw.friends.map(friendPresence),
+    incoming: raw.incoming.map(friendPresence),
+    outgoing: raw.outgoing.map(friendPresence),
+  });
+});
+
+app.post('/api/friends/request', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const target = String(req.body?.username || '').trim();
+  const existing = authStore.getUser(target) || town?.heroByName(target);
+  if (!existing) return res.status(404).json({ error: `No Hero named "${target}" found.` });
+  const targetName = existing.username || existing.name;
+  const r = friendsStore.sendRequest(user.username, targetName);
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  if (r.status === 'accepted') {
+    town?.notifyUser(targetName, 'friend_event', { kind: 'accepted', from: user.username });
+  } else {
+    town?.notifyUser(targetName, 'friend_event', { kind: 'request', from: user.username });
+  }
+  res.json({ ok: true, status: r.status, username: targetName });
+});
+
+app.post('/api/friends/accept', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const from = String(req.body?.username || '').trim();
+  const r = friendsStore.acceptRequest(user.username, from);
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  town?.notifyUser(from, 'friend_event', { kind: 'accepted', from: user.username });
+  res.json({ ok: true, username: r.username });
+});
+
+app.post('/api/friends/decline', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const r = friendsStore.declineRequest(user.username, String(req.body?.username || ''));
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  res.json({ ok: true });
+});
+
+app.post('/api/friends/remove', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  friendsStore.removeFriend(user.username, String(req.body?.username || ''));
+  res.json({ ok: true });
+});
+
+app.post('/api/friends/cheer', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const target = String(req.body?.username || '').trim();
+  if (!friendsStore.areFriends(user.username, target)) {
+    return res.status(403).json({ error: 'You can only cheer friends.' });
+  }
+  const line = CHEER_LINES[Math.floor(Math.random() * CHEER_LINES.length)];
+  const delivered = town?.notifyUser(target, 'friend_event', { kind: 'cheer', from: user.username, text: line }) ?? false;
+  res.json({ ok: true, delivered, text: line });
+});
+
+app.post('/api/friends/invite', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const target = String(req.body?.username || '').trim();
+  const biome = String(req.body?.biome || 'meadow');
+  const partyCode = String(req.body?.partyCode || '').toUpperCase().slice(0, 12);
+  if (!friendsStore.areFriends(user.username, target)) {
+    return res.status(403).json({ error: 'You can only invite friends.' });
+  }
+  const delivered = town?.notifyUser(target, 'dungeon_invite', { from: user.username, biome, partyCode }) ?? false;
+  res.json({ ok: true, delivered, biome, partyCode });
+});
+
 app.post('/api/hero/:name/starter', (req, res) => {
   const user = authUser(req);
   if (!user) return res.status(401).json({ error: 'unauthorized' });
@@ -98,6 +221,26 @@ app.post('/api/hero/:name/starter', (req, res) => {
 
 const dungeonStore = new Map();
 let nextDungeonId = 1;
+
+app.get('/api/dungeon/open', (_req, res) => {
+  const runs = [];
+  for (const r of activeDungeons) {
+    if (!r.state?.heroes || r.state.heroes.size === 0 || r.state.status === 'gameover') continue;
+    const players = [];
+    r.state.heroes.forEach((h) => players.push(h.name));
+    runs.push({
+      biome: r.state.biome,
+      partyCode: r.partyCode || '',
+      wave: r.state.wave,
+      status: r.state.status,
+      players,
+      count: players.length,
+      maxClients: r.maxClients || 8,
+    });
+  }
+  runs.sort((a, b) => b.count - a.count || a.wave - b.wave);
+  res.json({ runs });
+});
 
 app.post('/api/dungeon/start', (req, res) => {
   const pool = Array.isArray(req.body?.pool) ? req.body.pool : [{ id: 'hero-1', level: 1 }];
@@ -203,6 +346,12 @@ app.post('/api/gift', (req, res) => {
 
 // Companion -> world. Daily summaries and Check-ins; the Hero updates live if it's in town.
 let town = null;
+// Everyone in town sees a Hero react when something real lands for it (Hero.jsx: jump, bubble, sound).
+const cheer = (code, r, kind = 'grow') => {
+  if (r?.counted && r.entry) town?.cheer(code, { text: r.entry.label, gains: r.entry.gains, kind: r.entry.together ? 'together' : kind });
+  return r;
+};
+
 app.post('/api/ingest', (req, res) => {
   const s = parseSummary(req.body);
   if (!s) return res.status(400).json({ error: 'expected { code, steps? | sleepMinutes? | restingHr? | checkin: "water" }' });
@@ -212,15 +361,17 @@ app.post('/api/ingest', (req, res) => {
   const p = profileFor(s.code);
   const grown = [];
   if (p) for (let i = 0; i < stepMilestones(prev.steps || 0, next.steps || 0); i++) {
-    const r = logActivity(p, { type: 'steps' });
+    const r = cheer(s.code, logActivity(p, { type: 'steps' }));
     if (r.counted) grown.push(r.entry);
   }
+  // ...and every 250 steps gives a little XP and a cheer, so walking shows in town as it happens (capped per day).
+  if (p) for (let i = 0; i < strides(prev.steps || 0, next.steps || 0); i++) cheer(s.code, logActivity(p, { type: 'stride' }), 'stride');
   // Workouts from a wearable or another app (any sport name, see sportActivity), each counted once by its id.
   if (p) for (const w of s.workouts || []) {
     p.seenWorkouts ??= [];
     if (p.seenWorkouts.includes(w.id)) continue;
     p.seenWorkouts = [w.id, ...p.seenWorkouts].slice(0, 50);
-    const r = logActivity(p, { type: sportActivity(w.type), withOthers: w.withOthers });
+    const r = cheer(s.code, logActivity(p, { type: sportActivity(w.type), withOthers: w.withOthers }));
     if (r.counted) grown.push(r.entry);
   }
   if (grown.length) town?.refresh(s.code);
@@ -279,10 +430,19 @@ const sheet = (req) => {
 
 app.get('/api/companion/:code', companion, (req, res) => res.json(sheet(req)));
 
+// Where each kind of real-life activity happens in Lutèce: the Hero walks there when its player does it.
+const PLACE_FOR = {
+  quiz: 'cafe', mind: 'cafe', social: 'cafe', cooking: 'cafe', water: 'plaza', meditate: 'parvis',
+  gym: 'arc', pushups: 'arc', run: 'champDeMars', walk: 'champDeMars', cycling: 'champDeMars', team: 'champDeMars',
+  swim: 'plaza', yoga: 'parvis', sleep: 'alanHq',
+};
+
 app.post('/api/companion/:code/activity', companion, (req, res) => {
   const type = String(req.body?.type);
-  const r = logActivity(req.profile, { type, withOthers: req.body?.withOthers === true });
+  const { withOthers, minutes, note } = req.body || {};
+  const r = cheer(req.code, logActivity(req.profile, { type, withOthers: withOthers === true, minutes, note, source: 'manual' }));
   if (r.error) return res.status(400).json(r);
+  if (r.counted) town?.goTo(req.code, PLACE_FOR[type]);
   if (type === 'water' && r.counted) town?.applySummary(req.code, merge(req.code, { checkin: 'water' }).next);
   town?.refresh(req.code);
   res.json({ ...r, sheet: sheet(req) });
@@ -292,19 +452,49 @@ app.post('/api/companion/:code/activity', companion, (req, res) => {
 const reward = (code, type, withOthers = false) => {
   const p = profileFor(code);
   if (!p) return null;
-  const r = logActivity(p, { type, withOthers });
+  const r = cheer(code, logActivity(p, { type, withOthers }));
   town?.refresh(code);
   return r;
 };
+
+// Live push-ups from the phone's nose-tap counter: every rep swells the Hero in town, every 10 is a set (+1 STR).
+app.post('/api/companion/:code/pushups', companion, (req, res) => {
+  const reps = Math.max(1, Math.min(20, Math.round(Number(req.body?.reps) || 1)));
+  const p = req.profile;
+  const day = Math.floor(Date.now() / 86_400_000);
+  if (p.pushDay !== day) { p.pushDay = day; p.pushups = 0; }
+  const before = p.pushups;
+  p.pushups += reps;
+  town?.pump(req.code, reps);
+  if (before === 0 || p.pushups % 10 === 1) town?.goTo(req.code, 'arc'); // Maître Bastien's strength yard
+  town?.cheer(req.code, { text: `${p.pushups} push-up${p.pushups === 1 ? '' : 's'}`, kind: 'rep' });
+  let set = null;
+  for (let i = 0; i < Math.floor(p.pushups / 10) - Math.floor(before / 10); i++) set = reward(req.code, 'pushups');
+  res.json({ today: p.pushups, set, sheet: sheet(req) });
+});
 const quiz = createQuiz({ claude, onCorrect: (code) => reward(code, 'quiz') });
 const codeOf = (v) => { const c = String(v || '').toUpperCase(); return /^[A-HJ-NP-Z2-9]{5}$/.test(c) ? c : null; };
 app.get('/api/quiz', (req, res) => {
   const code = codeOf(req.query.code);
   res.json({ ...quiz.current(), mine: code ? quiz.myAnswer(code) ?? null : null });
 });
+// Edit or delete something the player logged themselves (What grew your Hero today).
+app.post('/api/companion/:code/log/:id', companion, (req, res) => {
+  const e = editEntry(req.profile, String(req.params.id), req.body || {});
+  if (!e) return res.status(404).json({ error: 'only entries you logged yourself can be edited' });
+  res.json({ entry: e, sheet: sheet(req) });
+});
+app.post('/api/companion/:code/log/:id/delete', companion, (req, res) => {
+  const e = deleteEntry(req.profile, String(req.params.id));
+  if (!e) return res.status(404).json({ error: 'only entries you logged yourself can be deleted' });
+  town?.refresh(req.code);
+  res.json({ removed: e, sheet: sheet(req) });
+});
+
 app.post('/api/quiz/answer', (req, res) => {
   const code = codeOf(req.body?.code);
   if (!code || !profileFor(code)) return res.status(404).json({ error: 'no Hero with that code' });
+  town?.goTo(code, 'cafe'); // quiz night is at Gus's café
   res.json(quiz.answer(code, String(req.body?.id), Number(req.body?.choice)));
 });
 
@@ -371,11 +561,8 @@ const seedSummary = () => ({
 
 app.get('/api/seed/synthetic', (_req, res) => res.json(seedSummary()));
 app.post('/api/seed/synthetic', express.json({ limit: '2mb' }), (req, res) => {
-  const expected = process.env.SEED_TOKEN || '';
-  if (expected) {
-    const auth = String(req.headers.authorization || '');
-    if (auth !== `Bearer ${expected}`) return res.status(401).json({ error: 'unauthorized' });
-  }
+  const auth = seedAuth(req.headers.authorization, process.env.SEED_TOKEN);
+  if (auth !== 'ok') return res.status(auth === 'disabled' ? 503 : 401).json({ error: auth === 'disabled' ? 'seeding disabled: SEED_TOKEN not set' : 'unauthorized' });
   const raw = req.body?.profiles ?? req.body?.csv ?? req.body;
   const parsed = parseWearableProfiles(raw);
   if (parsed.length === 0) return res.status(400).json({ error: 'no wearable profiles found in payload' });
@@ -400,11 +587,14 @@ gameServer.define('town', TownRoom).on('create', (room) => {
   town = room;
   room.loadSyntheticHeroes(syntheticState.heroes);
   room.npcReply = async (npc, text) => (await npcReply(npc, text)).reply;
+  room.onMeet = (a, b) => { reward(a, 'meet', true); reward(b, 'meet', true); }; // Gus introduced them at his café
   room.onHeroJoined = (name, color) =>
     db?.query('insert into heroes (name, color) values ($1, $2) on conflict (name) do nothing', [name, color])
       .catch((e) => console.error('db: hero insert failed', e.message));
 });
 DungeonRoom.prototype.onEarn = (code) => town?.refresh(code); // Écus from the Catacombs show in town at once
 gameServer.define('dungeon', DungeonRoom).filterBy(['biome', 'partyCode']);
+// Qovery stops the old container with SIGTERM on redeploy: save the last few seconds of progress first.
+if (flushProfiles) gameServer.onShutdown(() => flushProfiles());
 await gameServer.listen(PORT);
 console.log(`listening on :${PORT}`);

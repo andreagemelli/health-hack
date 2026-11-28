@@ -547,6 +547,10 @@ function ArenaHero({ id, h, look, me, myPosRef, predict }) {
       )}
       {!h.alive && (
         <>
+          <mesh position={[0, 2.2, 0]}>
+            <cylinderGeometry args={[0.18, 0.45, 4.4, 12, 1, true]} />
+            <meshBasicMaterial color="#fbbf24" transparent opacity={0.18} side={2} depthWrite={false} />
+          </mesh>
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
             <ringGeometry args={[1.25, 1.4, 40]} />
             <meshBasicMaterial color="#fbbf24" transparent opacity={0.35} />

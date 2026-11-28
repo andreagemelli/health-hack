@@ -1,6 +1,7 @@
 // Drives wandering Synthetic Heroes from real wearable datasets (loaded at runtime from disk or POST /api/seed/synthetic).
 // Zero licensed dataset rows live in this repo: when no runtime dataset is present, generated fixtures keep the town alive
 // through the exact same progression pipeline (server/hero.js applyDay + computeBaseline + pickQuestDifficulty).
+import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyDay, computeBaseline, createHero, pickQuestDifficulty } from './hero.js';
@@ -332,4 +333,12 @@ export function loadSyntheticFromDir(dirPath, maxHeroes = 8) {
     }
   }
   return { source: 'generated-fixture', heroes: buildSyntheticHeroes(DEFAULT_SYNTHETIC_PROFILES, maxHeroes) };
+}
+
+// POST /api/seed/synthetic replaces every Synthetic Hero, so it is closed unless SEED_TOKEN is set.
+export function seedAuth(header, token) {
+  if (!token) return 'disabled';
+  const got = Buffer.from(String(header || ''));
+  const want = Buffer.from(`Bearer ${token}`);
+  return got.length === want.length && timingSafeEqual(got, want) ? 'ok' : 'unauthorized';
 }

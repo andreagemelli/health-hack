@@ -204,7 +204,24 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .forge-pass-wrap input { width: 100%; padding-right: 44px; box-sizing: border-box; }
 .forge-pass-toggle { position: absolute; right: 6px; width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: transparent; color: var(--ink-dim); }
 .forge-pass-toggle:hover { color: var(--accent); background: var(--soft); }
-.forge-error { margin: 0; padding: 10px 14px; border-radius: 14px; background: #fde8e0; color: var(--warn); font-size: 0.82rem; font-weight: 700; }
+.forge-error {
+  margin: 0; padding: 10px 14px; border-radius: 14px;
+  background: #fde8e0; color: var(--warn);
+  font-size: 0.82rem; font-weight: 700;
+  border: 1px solid rgba(209, 67, 46, 0.25);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+}
+.forge-error-action {
+  padding: 5px 10px; border-radius: 10px; flex: none;
+  background: #fff; color: var(--accent);
+  font-size: 0.78rem; font-weight: 800;
+  border: 1px solid rgba(76, 68, 224, 0.22);
+}
+.forge-error-action:hover { background: var(--soft); }
+.forge-field input.is-error {
+  border-color: var(--warn);
+  box-shadow: 0 0 0 3px rgba(209, 67, 46, 0.14);
+}
 
 /* Footer & Buttons */
 .forge-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -431,6 +448,10 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 }
 .gain.steps { color: #86efac; }
 .gain.mana { color: #7dd3fc; }
+.gain.grow, .gain.stride, .gain.rep { color: #fff; background: var(--accent); padding: 3px 10px; border-radius: 999px; text-shadow: none; font-size: 12px; }
+.gain.together { color: #fff; background: linear-gradient(90deg, #7c74ff, #c084fc); padding: 4px 12px; border-radius: 999px; text-shadow: none; font-size: 13px; }
+.gain.rep { background: #2e2b55; }
+.label.calm.together { background: linear-gradient(90deg, #7c74ff, #c084fc); color: #fff; border-color: transparent; }
 @keyframes rise { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-40px); opacity: 0; } }
 
 /* ---------- Unified Dark-Fantasy RPG Modals ---------- */
@@ -548,17 +569,6 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .picker-head > div { display: flex; flex-direction: column; gap: 2px; }
 .picker-head strong { font-size: 1.3rem; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
 .picker-head small { color: var(--ink-dim); font-size: 0.84rem; line-height: 1.35; }
-
-.picker-party {
-  display: flex; align-items: center; gap: 10px;
-  background: var(--tint); border: 1.5px solid var(--line); border-radius: 16px; padding: 4px 12px;
-  color: var(--accent);
-}
-.picker-party:focus-within { border-color: var(--accent); background: #fff; }
-.picker-party input {
-  flex: 1; border: 0; background: transparent; padding: 8px 0; font-size: 0.86rem; color: var(--ink);
-}
-.picker-party input:focus { outline: none; }
 
 .biomes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .biome {
@@ -895,6 +905,208 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 .intro-actions { display: flex; gap: 8px; margin-top: 2px; }
 .intro-actions button { flex: 1; padding: 8px 12px; font-size: 0.8rem; }
 .intro-npc-callout { background: #fef9e7; border-left-color: #f59e0b; color: var(--ink); font-size: 0.84rem; line-height: 1.4; }
+/* ---------- Co-op Dungeon Lobby & In-Run Invite ---------- */
+.coop-box {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 13px; border-radius: 16px;
+  background: rgba(76, 68, 224, 0.08);
+  border: 1px solid rgba(76, 68, 224, 0.22);
+}
+.coop-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 0.82rem; font-weight: 800;
+}
+.coop-head span { display: inline-flex; align-items: center; gap: 6px; color: #4c44e0; }
+.coop-head small { font-weight: 600; opacity: 0.72; }
+.open-runs { display: flex; flex-direction: column; gap: 6px; }
+.open-run-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(76, 68, 224, 0.18);
+  color: #1d1b3a;
+}
+.open-run-row > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.open-run-row strong { font-size: 0.84rem; }
+.open-run-row small { font-size: 0.73rem; color: #5f5c7b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.join-run-btn {
+  flex: none; padding: 6px 14px; border-radius: 999px;
+  background: #4c44e0; color: #fff; font-size: 0.78rem; font-weight: 800;
+}
+.coop-controls { display: flex; gap: 6px; align-items: stretch; }
+.coop-controls input { flex: 1; min-width: 0; padding: 8px 11px; font-size: 0.82rem; }
+.coop-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  padding: 8px 12px; border-radius: 11px;
+  background: rgba(29, 27, 58, 0.08); color: #1d1b3a;
+  font-size: 0.78rem; font-weight: 800; white-space: nowrap;
+}
+.coop-btn.accent { background: #4c44e0; color: #fff; }
+
+.dungeon-invite-btn {
+  width: 100%; margin-top: 2px; padding: 5px 8px; border-radius: 9px;
+  background: rgba(76, 68, 224, 0.14); color: #4c44e0;
+  border: 1px solid rgba(76, 68, 224, 0.28);
+  font-size: 0.72rem; font-weight: 800; white-space: nowrap;
+}
+.dungeon-invite-btn:hover { background: #4c44e0; color: #fff; }
+
+/* ---------- In-Game Friends Modal & Live Invite Banner ---------- */
+.hb-dot {
+  position: absolute; top: -4px; left: -4px;
+  min-width: 18px; height: 18px; border-radius: 999px;
+  background: #ef4444; color: #fff; font-size: 0.65rem; font-weight: 900;
+  display: grid; place-items: center; padding: 0 4px;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.5);
+}
+.friends-modal { width: min(520px, 100%); }
+.friends-tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  background: rgba(76, 68, 224, 0.08); border-radius: 12px; padding: 4px;
+}
+.friends-tabs button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  background: transparent; color: #5f5c7b; padding: 7px 10px; border-radius: 9px;
+  font-size: 0.82rem; font-weight: 800;
+}
+.friends-tabs button.on {
+  background: #ffffff; color: #1d1b3a;
+  box-shadow: 0 2px 8px rgba(29, 27, 58, 0.08);
+}
+.req-badge {
+  background: #ef4444; color: #fff; font-size: 0.68rem; font-weight: 800;
+  border-radius: 999px; padding: 1px 6px;
+}
+.friends-list { display: flex; flex-direction: column; gap: 8px; }
+.friends-subhead { margin: 6px 0 0; font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.65; }
+.friends-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 22px 12px; text-align: center; opacity: 0.85;
+}
+.friends-empty p { margin: 0; font-size: 0.88rem; }
+.friend-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 11px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(76, 68, 224, 0.14);
+}
+.friend-avatar {
+  position: relative; width: 34px; height: 34px; border-radius: 50%; flex: none;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+}
+.presence-dot {
+  position: absolute; right: -2px; bottom: -2px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #94a3b8; border: 2px solid #fff;
+}
+.presence-dot.on { background: #22c55e; }
+.presence-dot.raid { background: #f59e0b; }
+.friend-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.friend-meta strong { font-size: 0.88rem; color: #1d1b3a; }
+.friend-meta small { font-size: 0.74rem; color: #5f5c7b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.friend-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+.friend-act {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 6px 10px; border-radius: 9px;
+  background: rgba(29, 27, 58, 0.08); color: #1d1b3a;
+  font-size: 0.75rem; font-weight: 800;
+}
+.friend-act.accent { background: #4c44e0; color: #fff; }
+.friend-act.icon { padding: 6px 7px; }
+
+.invite-banner {
+  position: fixed; top: 76px; left: 50%; transform: translateX(-50%); z-index: 30;
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  width: min(460px, calc(100vw - 24px)); box-sizing: border-box;
+  padding: 12px 14px; border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96); color: #1d1b3a;
+  border: 2px solid #4c44e0; box-shadow: 0 16px 40px rgba(29, 27, 58, 0.25);
+  animation: toastin 0.25s ease-out;
+}
+.invite-banner > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.invite-banner strong { font-size: 0.88rem; }
+.invite-banner small { font-size: 0.75rem; color: #5f5c7b; }
+.invite-banner-btns { display: flex; gap: 6px; flex: none; }
+
+.minimap-river { left: -8%; width: 116%; transform: rotate(8.5deg); }
+/* ---------- GUI Audit Polish (viewport bounds, range inputs, contrast) ---------- */
+.menu { max-height: calc(100vh - 32px); }
+.demo-range { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.shop-item button:disabled { background: rgba(29, 27, 58, 0.1); color: #475569; opacity: 1; }
+
+/* ---------- Sleek Collapsible Town Chat & Decluttered Hero Tiles ---------- */
+.chat-fab {
+  position: fixed; left: 16px; bottom: 16px; z-index: 22;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 15px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(12px);
+  color: #1d1b3a; border: 1px solid rgba(76, 68, 224, 0.2);
+  box-shadow: 0 8px 24px rgba(29, 27, 58, 0.14);
+  font-size: 0.82rem; font-weight: 800;
+}
+.chat-unread {
+  min-width: 18px; height: 18px; border-radius: 999px;
+  background: #4c44e0; color: #fff; font-size: 0.68rem; font-weight: 800;
+  display: grid; place-items: center; padding: 0 4px;
+}
+.chat-card {
+  position: fixed; left: 16px; bottom: 16px; z-index: 22;
+  width: min(276px, calc(100vw - 32px));
+  display: flex; flex-direction: column;
+  background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(14px);
+  border: 1px solid rgba(76, 68, 224, 0.16);
+  border-radius: 18px; overflow: hidden;
+  box-shadow: 0 12px 32px rgba(29, 27, 58, 0.14);
+}
+@media (max-width: 1120px) {
+  .chat-card, .chat-fab { bottom: 116px; }
+}
+.chat-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 7px 10px 6px 12px;
+  border-bottom: 1px solid rgba(29, 27, 58, 0.06);
+  font-size: 0.72rem; font-weight: 800; color: #5f5c7b; letter-spacing: 0.02em;
+}
+.chat-head span { display: inline-flex; align-items: center; gap: 5px; }
+.chat-min {
+  width: 24px; height: 24px; padding: 0; border-radius: 8px;
+  display: grid; place-items: center;
+  background: transparent; color: #5f5c7b;
+}
+.chat-min:hover { background: rgba(29, 27, 58, 0.08); color: #1d1b3a; }
+.chat-feed {
+  max-height: 124px; overflow-y: auto;
+  padding: 8px 11px 4px;
+  display: flex; flex-direction: column; gap: 5px;
+}
+.chat-line {
+  font-size: 0.78rem; line-height: 1.35; color: #1d1b3a; word-break: break-word;
+}
+.chat-line b { margin-right: 5px; font-weight: 800; color: #334155; }
+.chat-line.me b { color: #4c44e0; }
+.chat-line.npc b { color: #b45309; }
+.chat-line.sys { color: #b91c1c; font-style: italic; }
+.chat-input-row {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 7px 7px 10px;
+}
+.chat-input-row input {
+  flex: 1; min-width: 0; padding: 6px 8px;
+  border: 0; border-radius: 10px;
+  background: rgba(29, 27, 58, 0.05); color: #1d1b3a;
+  font-size: 0.8rem;
+}
+.chat-input-row input:focus { background: rgba(76, 68, 224, 0.08); outline: none; }
+.chat-send {
+  width: 30px; height: 30px; padding: 0; border-radius: 10px; flex: none;
+  display: grid; place-items: center;
+  background: #4c44e0; color: #fff;
+}
+.chat-send:disabled { opacity: 0.35; }
+.tile-eff {
+  font-size: 0.67rem; font-weight: 700; color: #5f5c7b; margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
 
 /* ---------- Smartphone Touch Controls & Full Mobile Responsiveness ---------- */
 .town-joy {
@@ -928,9 +1140,9 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 .touch-btn.secondary {
   background: var(--surface); color: var(--ink); border: 1.5px solid var(--line);
 }
-.chat.mobile-open {
-  left: 10px; right: 10px; width: auto;
-  bottom: max(254px, calc(246px + env(safe-area-inset-bottom))); z-index: 12;
+/* On phones the town chat sits above the joystick and the Jump/Dash buttons. */
+.chat-card.mobile, .chat-fab.mobile {
+  left: 10px; bottom: max(204px, calc(196px + env(safe-area-inset-bottom)));
 }
 
 @media (max-width: 760px) {

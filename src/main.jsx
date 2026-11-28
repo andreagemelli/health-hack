@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { Client } from '@colyseus/sdk';
-import { resolveCollision } from '../server/collision.js';
 import { DungeonArena, BIOME_THEMES } from './DungeonArena.jsx';
 import { StatsModal, DungeonPickerModal } from './StatsModal.jsx';
 import { GEAR, TUNICS, isUnlocked } from '../server/gear.js';
@@ -15,8 +14,9 @@ import { TownWorld } from './TownWorld.jsx';
 import { WorldMinimap } from './WorldMinimap.jsx';
 import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
-import { fxBus, isMuted, playFxSounds, setMuted, sfx } from './fx.js';
-import { ArrowUp, BeerStein, Brain, ChartBar, ChatCircleDots, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree, Wind } from '@phosphor-icons/react';
+import { FriendsModal } from './FriendsModal.jsx';
+import { fxBus, isMuted, playFxSounds, setMuted, sfx, cheerBus } from './fx.js';
+import { ArrowUp, BeerStein, Brain, ChartBar, ChatCircleDots, Coins, DeviceMobile, Drop, FlowerLotus, House, Minus, Moon, PaperPlaneTilt, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree, Wind } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = TUNICS;
@@ -118,20 +118,20 @@ function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
           <strong><Target size={20} weight="fill" /> Today&apos;s Real-Life Quest</strong>
           <small>Stats grow strictly from real-life habits synced via your Companion phone</small>
         </div>
-        <div className="rpg-callout" style={{ borderLeftColor: 'var(--ok)' }}>
-          <div style={{ fontWeight: 800, color: 'var(--ink)' }}>Just-Right Tier: {tier}</div>
-          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-dim)' }}>{tierCopy}</p>
+        <div className="rpg-callout" style={{ borderLeftColor: '#34d399' }}>
+          <div style={{ fontWeight: 700 }}>Just-Right Tier: {tier}</div>
+          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', opacity: 0.85 }}>{tierCopy}</p>
         </div>
-        <div className="rpg-stat-card" style={{ background: '#fff' }}>
-          <div className="rpg-stat-top" style={{ alignItems: 'center' }}>
-            <span>📱 Companion Pairing Code</span>
-            <b className="npc-power-badge" style={{ fontSize: '0.92rem', letterSpacing: '0.14em' }}>{code}</b>
+        <div className="rpg-stat-card">
+          <div className="rpg-stat-top">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><DeviceMobile size={15} weight="fill" /> Companion Pairing Code</span>
+            <b style={{ color: 'var(--accent)', letterSpacing: '0.12em' }}>{code}</b>
           </div>
           <small>Log real workouts (STR/DEX/CON), sleep (WIS), hydration (Mana), and meals (Cooking) on the Companion app — then spend your power in the Catacombs!</small>
         </div>
         <div className="row">
-          <button type="button" onClick={onOpenCompanion}>Link / Switch Phone Code</button>
-          <button type="button" className="ghost" onClick={onClose}>Back to Lutèce</button>
+          <button type="button" onClick={onOpenCompanion}>Companion Code</button>
+          <button type="button" className="coop-btn" onClick={onClose} style={{ justifyContent: 'center' }}>Back to Lutèce</button>
         </div>
       </div>
     </div>
@@ -198,7 +198,7 @@ function useIsMobile() {
 }
 
 // Virtual thumbstick + Jump/Dash buttons for smartphones in Town.
-function TownTouchControls({ touchMoveRef, onJump, onDash, onToggleChat, chatOpen }) {
+function TownTouchControls({ touchMoveRef, onJump, onDash }) {
   const pad = useRef(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const move = (e) => {
@@ -229,10 +229,6 @@ function TownTouchControls({ touchMoveRef, onJump, onDash, onToggleChat, chatOpe
         <div className="joy-knob" style={{ transform: `translate(${knob.x * 30}px, ${knob.y * 30}px)` }} />
       </div>
       <div className="touch-actions">
-        <button type="button" className="touch-btn secondary" onPointerDown={(e) => { e.preventDefault(); onToggleChat(); }} aria-label="Toggle chat">
-          <ChatCircleDots size={20} weight="fill" />
-          <span>{chatOpen ? 'Hide' : 'Chat'}</span>
-        </button>
         <button type="button" className="touch-btn secondary" onPointerDown={(e) => { e.preventDefault(); onDash(); }} aria-label="Dash">
           <Wind size={20} weight="bold" />
           <span>Dash</span>
@@ -246,26 +242,80 @@ function TownTouchControls({ touchMoveRef, onJump, onDash, onToggleChat, chatOpe
   );
 }
 
-// Town chat: talk to other players; name a townsperson (Gus, Anselme, Margaux, Bastien, Colette, Mo) and they answer.
-function ChatBox({ room, mobile = false, open = true, onClose }) {
+// Town chat: sleek collapsible glass card. Name a townsperson (Gus, Anselme, Margaux, Bastien, Colette, Mo) to chat with them.
+// On phones it starts collapsed and folds away after sending, so it never covers the touch controls.
+function ChatBox({ room, mobile = false }) {
   const [lines, setLines] = useState([]);
   const [text, setText] = useState('');
-  useEffect(() => room.onMessage('chat', (m) => setLines((l) => [...l.slice(-7), { ...m, k: Math.random() }])), [room]);
+  const [open, setOpen] = useState(!mobile);
+  const [unread, setUnread] = useState(0);
+  const logRef = useRef(null);
+
+  useEffect(() => room.onMessage('chat', (m) => {
+    setLines((l) => [...l.slice(-14), { ...m, k: Math.random() }]);
+    setOpen((isOpen) => {
+      if (!isOpen) setUnread((u) => u + 1);
+      return isOpen;
+    });
+  }), [room]);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [lines, open]);
+
   const send = (e) => {
     e.preventDefault();
     if (text.trim()) room.send('chat', { text });
     setText('');
-    // give the keyboard back to the game so WASD/Space work without a click
     document.activeElement?.blur?.();
-    if (mobile) onClose?.();
+    if (mobile) setOpen(false);
   };
-  if (mobile && !open) return null;
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className={`chat-fab${mobile ? ' mobile' : ''}`}
+        onClick={() => { setOpen(true); setUnread(0); }}
+        aria-label="Open town chat"
+      >
+        <ChatCircleDots size={18} weight="fill" />
+        <span>Chat</span>
+        {unread > 0 && <span className="chat-unread">{unread}</span>}
+      </button>
+    );
+  }
+
   return (
-    <form className={`chat${mobile ? ' mobile-open' : ''}`} onSubmit={send}>
-      <div className="chat-log">
-        {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
+    <form className={`chat-card${mobile ? ' mobile' : ''}`} onSubmit={send}>
+      <div className="chat-head">
+        <span><ChatCircleDots size={14} weight="fill" /> Town Chat</span>
+        <button type="button" className="chat-min" onClick={() => setOpen(false)} aria-label="Minimize chat" title="Minimize chat">
+          <Minus size={14} weight="bold" />
+        </button>
       </div>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Chat, or name Gus, Margaux, Colette…" maxLength={140} aria-label="Chat" />
+      {lines.length > 0 && (
+        <div className="chat-feed" ref={logRef}>
+          {lines.map((l) => (
+            <div key={l.k} className={`chat-line${l.system ? ' sys' : l.npc ? ' npc' : l.id === room.sessionId ? ' me' : ''}`}>
+              <b>{l.name}</b>
+              <span>{l.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="chat-input-row">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Say hi, or name Gus…"
+          maxLength={140}
+          aria-label="Chat"
+        />
+        <button type="submit" className="chat-send" disabled={!text.trim()} aria-label="Send message">
+          <PaperPlaneTilt size={14} weight="fill" />
+        </button>
+      </div>
     </form>
   );
 }
@@ -316,8 +366,11 @@ function App() {
   const mine = room && heroes[room.sessionId];
   const toast = useProgressToast(mine);
   const [entering, setEntering] = useState(null);
-  const [connecting, setConnecting] = useState(hasStoredToken);
+  const [autoConnecting, setAutoConnecting] = useState(hasStoredToken);
+  const [submitting, setSubmitting] = useState(false);
   const [flashMsg, setFlashMsg] = useState('');
+  const [friendReqCount, setFriendReqCount] = useState(0);
+  const [liveInvite, setLiveInvite] = useState(null); // { from, biome, partyCode }
   const [muted, setMutedState] = useState(isMuted);
   const toggleMute = () => { setMuted(!muted); setMutedState(!muted); };
 
@@ -353,7 +406,6 @@ function App() {
   const touchJumpRef = useRef(false);
   const touchDashRef = useRef(false);
   const isMobile = useIsMobile();
-  const [mobileChatOpen, setMobileChatOpen] = useState(false);
 
   useEffect(() => {
     if (!room || dungeonRoom) return;
@@ -370,6 +422,7 @@ function App() {
       if (k === 'c') { setActiveModal((m) => (m === 'hero' ? null : 'hero')); return; }
       if (k === 'm') { setActiveModal((m) => (m === 'dungeon' ? null : 'dungeon')); return; }
       if (k === 'q') { setActiveModal((m) => (m === 'quest' ? null : 'quest')); return; }
+      if (k === 'f') { setActiveModal((m) => (m === 'friends' ? null : 'friends')); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'e'].includes(k)) {
         if (k === ' ') {
           e.preventDefault();
@@ -529,7 +582,7 @@ function App() {
         s.loot?.forEach((l, id) => {
           nextLoot[id] = { kind: l.kind, x: l.x, z: l.z };
         });
-        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, countdown: s.countdown, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
+        setDungeonState({ biome: s.biome, partyCode: s.partyCode || '', wave: s.wave, score: s.score, status: s.status, countdown: s.countdown, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
       });
       dr.onLeave(() => {
         setDungeonRoom((cur) => (cur === dr ? null : cur));
@@ -572,7 +625,8 @@ function App() {
     if (joining.current) return;
     joining.current = true;
     setError('');
-    setConnecting(true);
+    if (e) setSubmitting(true);
+    else setAutoConnecting(true);
     try {
       let heroName = name || 'Hero';
       let heroColor = color;
@@ -601,9 +655,13 @@ function App() {
             activity,
           }),
         });
-        const adata = await ar.json();
+        const adata = await ar.json().catch(() => ({}));
         if (!ar.ok) {
-          setError(adata.error || 'Authentication failed.');
+          if (ar.status === 409 && authMode === 'register') {
+            setError(`"${heroName.trim()}" is already taken. Choose another Hero name or sign in instead.`);
+          } else {
+            setError(adata.error || 'Authentication failed.');
+          }
           return;
         }
         token = adata.token;
@@ -646,6 +704,7 @@ function App() {
         code,
         player,
       });
+      r.onMessage('cheer', (m) => cheerBus.emit(m)); // any Hero in town: jump, bubble, sound (Hero.jsx)
       r.onMessage('code', (c) => { // an account's own Hero code (e.g. created on the phone) wins over this browser's
         setCode(c);
         try { localStorage.setItem('pairingCode', c); } catch {}
@@ -679,20 +738,62 @@ function App() {
       console.error(err);
     } finally {
       joining.current = false;
-      setConnecting(false);
+      setSubmitting(false);
+      setAutoConnecting(false);
     }
   };
+
+  const pendingInviteRef = useRef((() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      const biome = q.get('dungeon');
+      const party = (q.get('party') || '').toUpperCase().slice(0, 12);
+      return biome && BIOME_THEMES[biome] ? { biome, party } : null;
+    } catch { return null; }
+  })());
 
   useEffect(() => {
     if (hasStoredToken && !room) join();
   }, []);
   useEffect(() => () => room?.leave(), [room]);
 
-  const walkTo = (point) => {
-    const target = resolveCollision(point.x, point.z);
-    clickTargetRef.current = target;
-    room?.send('move', target);
-  };
+  // Real-time friend notifications (requests, cheers, dungeon invites) while in town.
+  useEffect(() => {
+    if (!room) return;
+    const refreshCount = () => {
+      const token = localStorage.getItem('health_hack_token') || '';
+      if (!token) return;
+      fetch('/api/friends', { headers: { Authorization: `Bearer ${token}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d?.incoming) setFriendReqCount(d.incoming.length); })
+        .catch(() => {});
+    };
+    refreshCount();
+    const offFriend = room.onMessage('friend_event', (ev) => {
+      if (ev.kind === 'request') {
+        setFlashMsg(`${ev.from} sent you a friend request!`);
+        refreshCount();
+      } else if (ev.kind === 'accepted') {
+        setFlashMsg(`${ev.from} accepted your friend request!`);
+        refreshCount();
+      } else if (ev.kind === 'cheer') {
+        setFlashMsg(`${ev.from} ${ev.text || 'cheered you on!'}`);
+      }
+    });
+    const offInvite = room.onMessage('dungeon_invite', (inv) => {
+      setLiveInvite(inv);
+    });
+    return () => { offFriend?.(); offInvite?.(); };
+  }, [room]);
+
+  // If opened from a friend's shared dungeon invite link, drop straight into their run once in town!
+  useEffect(() => {
+    const inv = pendingInviteRef.current;
+    if (!room || !inv || dungeonRoom) return;
+    pendingInviteRef.current = null;
+    try { history.replaceState(null, '', location.pathname); } catch {}
+    enterDungeon(inv.biome, inv.party);
+  }, [room, dungeonRoom]);
 
   const finishIntro = (celebrate = false) => {
     setIntroStep(-1);
@@ -745,11 +846,9 @@ function App() {
           />
         )}
       </Canvas>
-      {room && !inDungeon && (
-        <ChatBox room={room} mobile={isMobile} open={mobileChatOpen} onClose={() => setMobileChatOpen(false)} />
-      )}
+      {room && !inDungeon && <ChatBox room={room} mobile={isMobile} />}
       {!room ? (
-        connecting ? (
+        autoConnecting ? (
           <div className="login-overlay">
             <div className="rpg-login loading-card">
               <div className="spinner" />
@@ -780,6 +879,7 @@ function App() {
             setActivity={setActivity}
             error={error}
             setError={setError}
+            submitting={submitting}
             onSubmit={join}
           />
         )
@@ -878,6 +978,9 @@ function App() {
               <button type="button" className="rpg-icon-btn" onClick={() => { sfx('ui'); setIntroStep(0); }} aria-label="Replay welcome tour" title="Welcome guide">
                 <Question size={18} weight="bold" />
               </button>
+              <button type="button" className="rpg-icon-btn" onClick={() => { sfx('ui'); openModal('demo'); }} aria-label="Health-Prevention Simulator" title="Health-Prevention Simulator">
+                <ChartBar size={18} weight="bold" />
+              </button>
               <button type="button" className="rpg-icon-btn" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
                 {muted ? <SpeakerSlash size={18} weight="bold" /> : <SpeakerHigh size={18} weight="bold" />}
               </button>
@@ -904,15 +1007,13 @@ function App() {
               touchMoveRef={touchMoveRef}
               onJump={() => { touchJumpRef.current = true; }}
               onDash={() => { touchDashRef.current = true; }}
-              onToggleChat={() => setMobileChatOpen((o) => !o)}
-              chatOpen={mobileChatOpen}
             />
           )}
 
           {/* Bottom-Center MMORPG Action Hotbar */}
           <div className="hotbar-wrap">
             <div className="controls-strip">
-              WASD Move · Shift Sprint · Space Double-Jump · E Dash · Drag Orbit · 1-4 Emotes
+              WASD Move · Space Jump · Drag Orbit
             </div>
             <nav className="hotbar" aria-label="Realm actions">
               <button type="button" className={`hb-btn${activeModal === 'hero' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('hero'); }}>
@@ -930,9 +1031,11 @@ function App() {
                 <span className="hb-lbl">Quests</span>
                 <kbd>Q</kbd>
               </button>
-              <button type="button" className={`hb-btn${activeModal === 'stats' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('stats'); }}>
+              <button type="button" className={`hb-btn${activeModal === 'friends' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('friends'); setFriendReqCount(0); }}>
                 <span className="hb-icon"><UsersThree size={22} weight="fill" /></span>
-                <span className="hb-lbl">Roster</span>
+                <span className="hb-lbl">Friends</span>
+                <kbd>F</kbd>
+                {friendReqCount > 0 && <span className="hb-dot">{friendReqCount}</span>}
               </button>
               <button type="button" className={`hb-btn${activeModal === 'shop' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('shop'); }}>
                 <span className="hb-icon"><Storefront size={22} weight="fill" /></span>
@@ -942,16 +1045,20 @@ function App() {
                 <span className="hb-icon"><Brain size={22} weight="fill" /></span>
                 <span className="hb-lbl">Quiz</span>
               </button>
-              <button type="button" className={`hb-btn${activeModal === 'demo' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('demo'); }}>
-                <span className="hb-icon"><ChartBar size={22} weight="fill" /></span>
-                <span className="hb-lbl">Engine</span>
-              </button>
             </nav>
           </div>
 
           {/* Unified Modals (only one open at a time, Escape closes any) */}
           {activeModal === 'hero' && mine && <HeroMenu hero={mine} code={code} onClose={() => setActiveModal(null)} />}
           <DungeonPickerModal open={activeModal === 'dungeon'} level={mine?.level || 1} onClose={() => setActiveModal(null)} onJoin={enterDungeon} />
+          <FriendsModal
+            open={activeModal === 'friends'}
+            onClose={() => setActiveModal(null)}
+            myName={mine?.name || name}
+            heroes={heroes}
+            onJoinDungeon={enterDungeon}
+            onFlash={setFlashMsg}
+          />
           <QuestModal open={activeModal === 'quest'} onClose={() => setActiveModal(null)} hero={mine} code={code} onOpenCompanion={() => setActiveModal('companion')} />
           <StatsModal open={activeModal === 'stats'} onClose={() => setActiveModal(null)} profile={profile} heroes={heroes} />
           <DemoModal open={activeModal === 'demo'} onClose={() => setActiveModal(null)} />
@@ -987,6 +1094,28 @@ function App() {
             </div>
           )}
         </>
+      )}
+      {liveInvite && !inDungeon && (
+        <div className="invite-banner" role="alert">
+          <div>
+            <strong>{liveInvite.from} invited you to {BIOME_THEMES[liveInvite.biome]?.name || liveInvite.biome}</strong>
+            <small>{liveInvite.partyCode ? `Party Code ${liveInvite.partyCode}` : 'Co-op Dungeon Run (+15% ATK)'}</small>
+          </div>
+          <div className="invite-banner-btns">
+            <button
+              type="button"
+              className="join-run-btn"
+              onClick={() => {
+                const { biome, partyCode } = liveInvite;
+                setLiveInvite(null);
+                enterDungeon(biome, partyCode);
+              }}
+            >
+              Join Now
+            </button>
+            <button type="button" className="coop-btn" onClick={() => setLiveInvite(null)}>Dismiss</button>
+          </div>
+        </div>
       )}
       {flashMsg && <div className="toast">{flashMsg}</div>}
     </>

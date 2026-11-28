@@ -3,6 +3,13 @@
 
 const listeners = new Set();
 
+// Town cheers from the server: { id, text, gains, kind } when something real lands for a Hero (index.js cheer()).
+const cheerListeners = new Set();
+export const cheerBus = {
+  on(fn) { cheerListeners.add(fn); return () => cheerListeners.delete(fn); },
+  emit(m) { for (const fn of cheerListeners) fn(m); },
+};
+
 export const fxBus = {
   on(fn) {
     listeners.add(fn);
@@ -103,6 +110,11 @@ const SOUNDS = {
   pick: [150, () => { tone({ freq: 784, dur: 0.1, vol: 0.15 }); tone({ freq: 1175, dur: 0.22, vol: 0.13, delay: 0.08 }); }],
   over: [800, () => [523, 440, 349, 262].forEach((f, i) => tone({ freq: f, dur: 0.3, type: 'triangle', vol: 0.15, delay: i * 0.18 }))],
   ui: [50, () => tone({ freq: 660, to: 880, dur: 0.06, type: 'triangle', vol: 0.08 })],
+  // Town cheers: real life landing on a Hero, heard by everyone in town
+  cheer: [120, () => [523, 659, 784].forEach((f, i) => tone({ freq: f, dur: 0.14, type: 'triangle', vol: 0.12, delay: i * 0.07 }))],
+  stride: [120, () => tone({ freq: 587, to: 784, dur: 0.1, type: 'triangle', vol: 0.08 })],
+  rep: [60, () => tone({ freq: 392, to: 523, dur: 0.07, type: 'square', vol: 0.06 })],
+  together: [300, () => [392, 494, 587, 784].forEach((f) => tone({ freq: f, dur: 0.9, type: 'sine', vol: 0.07 }))],
 };
 
 export function sfx(name) {

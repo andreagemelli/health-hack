@@ -298,33 +298,31 @@ export function AlanHq({ position = [-16, 0, -15] }) {
   );
 }
 
-// Canal Saint-Martin beside Alan HQ, with its green iron footbridge and stone lock basins at both ends.
+// Canal Saint-Martin beside Alan HQ: flows from the northern horizon, under its green iron footbridge (z -15),
+// and enters a Parisian vaulted limestone canal tunnel (Voûte du Canal) at z -6 so no water ends abruptly in grass.
 export function Canal() {
-  const water = <meshStandardMaterial color="#3f88b8" metalness={0.3} roughness={0.15} />;
+  const water = <meshStandardMaterial color="#2f93a8" metalness={0.2} roughness={0.18} />;
   return (
     <group position={[-22.5, 0, 0]}>
-      <mesh position={[0, 0.03, -23]}><boxGeometry args={[2, 0.05, 14]} />{water}</mesh>
-      <mesh position={[0, 0.03, -10]}><boxGeometry args={[2, 0.05, 8]} />{water}</mesh>
-      {[-1.1, 1.1].map((x) => (
-        <mesh key={x} position={[x, 0.08, -18]}><boxGeometry args={[0.22, 0.16, 24]} /><meshStandardMaterial color="#cfc6b4" /></mesh>
+      {/* Continuous water from north horizon (z=-120) to footbridge (z=-16) and lock tunnel (z=-6) */}
+      <mesh position={[0, 0.03, -68]}><boxGeometry args={[2.2, 0.05, 104]} />{water}</mesh>
+      <mesh position={[0, 0.03, -10]}><boxGeometry args={[2.2, 0.05, 8]} />{water}</mesh>
+      {/* Continuous limestone canal embankments */}
+      {[-1.2, 1.2].map((x) => (
+        <mesh key={x} position={[x, 0.09, -63]}><boxGeometry args={[0.26, 0.18, 114]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
       ))}
-      {/* Stone lock gate end-caps & bollards so the canal terminates cleanly */}
-      {[-30, -6].map((ez) => (
-        <group key={ez} position={[0, 0, ez]}>
-          <mesh position={[0, 0.22, 0]} castShadow receiveShadow><boxGeometry args={[2.5, 0.44, 0.45]} /><meshStandardMaterial color="#cfc6b4" roughness={0.88} /></mesh>
-          <mesh position={[0, 0.18, ez === -30 ? 0.26 : -0.26]}><boxGeometry args={[1.9, 0.34, 0.12]} /><meshStandardMaterial color="#3f4f44" roughness={0.75} /></mesh>
-          {[-1.1, 1.1].map((px) => (
-            <group key={px} position={[px, 0, 0]}>
-              <mesh position={[0, 0.48, 0]} castShadow><cylinderGeometry args={[0.16, 0.2, 0.95, 8]} /><meshStandardMaterial color="#d8cdb6" /></mesh>
-              <mesh position={[0, 1.08, 0]}><sphereGeometry args={[0.13, 8, 8]} /><meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.2} /></mesh>
-            </group>
-          ))}
-        </group>
-      ))}
-      <mesh position={[0, 0.06, -15]}><boxGeometry args={[2.6, 0.1, 2]} /><meshStandardMaterial color="#8a7458" /></mesh>
+      {/* Green iron Parisian footbridge at z = -15 */}
+      <mesh position={[0, 0.07, -15]}><boxGeometry args={[2.8, 0.12, 2.2]} /><meshStandardMaterial color="#dfd4be" roughness={0.88} /></mesh>
       {[-1, 1].map((z) => (
-        <mesh key={z} position={[0, 0.2, -15 + z * 0.95]}><torusGeometry args={[1.5, 0.06, 6, 16, Math.PI]} /><meshStandardMaterial color="#2f6b4f" /></mesh>
+        <mesh key={z} position={[0, 0.22, -15 + z * 1.0]}><torusGeometry args={[1.5, 0.06, 6, 16, Math.PI]} /><meshStandardMaterial color="#1f4d3a" /></mesh>
       ))}
+      {/* Voûte du Canal Saint-Martin: vaulted stone tunnel portal where the canal passes underground */}
+      <group position={[0, 0, -5.8]}>
+        <mesh position={[-1.35, 0.9, 0]} castShadow><boxGeometry args={[0.55, 1.8, 1.2]} /><meshStandardMaterial color="#cfc3ab" roughness={0.9} /></mesh>
+        <mesh position={[1.35, 0.9, 0]} castShadow><boxGeometry args={[0.55, 1.8, 1.2]} /><meshStandardMaterial color="#cfc3ab" roughness={0.9} /></mesh>
+        <mesh position={[0, 1.65, 0]} castShadow><boxGeometry args={[3.3, 0.55, 1.25]} /><meshStandardMaterial color="#d8cdb6" roughness={0.88} /></mesh>
+        <mesh position={[0, 0.72, 0.1]}><boxGeometry args={[2.2, 1.4, 0.4]} /><meshStandardMaterial color="#0f172a" roughness={0.95} /></mesh>
+      </group>
     </group>
   );
 }
