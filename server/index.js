@@ -8,6 +8,7 @@ import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom } from './town.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
+import { createHero, generateQuest, applyDay } from './hero.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -29,6 +30,41 @@ never comment on weight, food quantities or anyone's body, never shame. Resting 
 
 const app = express();
 app.use(express.json({ limit: '4kb' }));
+
+const heroStore = new Map();
+function getHeroRecord(name) {
+  if (!heroStore.has(name)) {
+    heroStore.set(name, { hero: createHero(), history: [] });
+  }
+  return heroStore.get(name);
+}
+
+app.get('/api/hero/:name', (req, res) => {
+  const name = String(req.params.name || '').trim().slice(0, 64);
+  if (!name) return res.status(400).json({ error: 'missing hero name' });
+  res.json(getHeroRecord(name));
+});
+
+app.post('/api/hero/:name/quest', (req, res) => {
+  const name = String(req.params.name || '').trim().slice(0, 64);
+  if (!name) return res.status(400).json({ error: 'missing hero name' });
+  const record = getHeroRecord(name);
+  const day = req.body?.day || {};
+  const history = Array.isArray(req.body?.history) ? req.body.history : record.history;
+  res.json(generateQuest(record.hero, day, history));
+});
+
+app.post('/api/hero/:name/day', (req, res) => {
+  const name = String(req.params.name || '').trim().slice(0, 64);
+  if (!name) return res.status(400).json({ error: 'missing hero name' });
+  const record = getHeroRecord(name);
+  const day = req.body?.day || req.body || {};
+  const questCompleted = req.body?.questCompleted !== false;
+  const result = applyDay(record.hero, day, record.history, questCompleted);
+  record.hero = result.hero;
+  record.history = [...record.history, day].slice(-14);
+  res.json(result);
+});
 
 app.get('/health', async (_req, res) => {
   let database = 'none';
