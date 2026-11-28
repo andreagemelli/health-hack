@@ -138,7 +138,9 @@ function GameOver({ state, myId, best, onRestart, onLeave }) {
   );
 }
 
-export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute }) {
+// Laid out like the town HUD (unit frame top-left, system buttons top-right, controls strip at the bottom) so a run
+// feels like part of the same game.
+export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, onDir, heroClass = 'Adventurer' }) {
   const me = state.heroes[myId];
   const [banner, setBanner] = useState(null);
   const [flash, setFlash] = useState(0);
@@ -187,15 +189,40 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute }) 
       {lowHp && <div className="vignette low" />}
       {flash > 0 && <div key={flash} className="vignette hit" />}
 
-      <div className="dhud-top">
-        <div className="dhud-chip">
-          <span className="dhud-biome">{BIOME_THEMES[state.biome]?.name || 'Dungeon'}</span>
-          <span><b>Wave {state.wave}</b> · {state.status === 'active' ? `${enemiesLeft} left` : state.status === 'intermission' ? 'cleared' : 'ended'}</span>
+      <div className="unit-frame">
+        <div className="unit-crest" style={{ '--tunic': me?.color || '#6366f1' }} title="Your Hero">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 2L4 5.5v6.2c0 5.1 3.4 9.5 8 10.8 4.6-1.3 8-5.7 8-10.8V5.5L12 2z" fill="rgba(255,255,255,0.22)" stroke="#ffd166" strokeWidth="1.8" />
+            <path d="M12 6.8l1.4 2.9 3.2.5-2.3 2.2.5 3.2L12 14.1l-2.8 1.5.5-3.2-2.3-2.2 3.2-.5L12 6.8z" fill="#ffd166" />
+          </svg>
+          <b>{me?.level ?? 1}</b>
         </div>
-        <div className="dhud-chip score"><span>Score</span><b>{state.score}</b></div>
-        <div className="dhud-actions">
-          <button type="button" className="icon-btn" onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'}>{muted ? '🔇' : '🔊'}</button>
-          <button type="button" className="icon-btn" onClick={onLeave} aria-label="Back to town">🏠</button>
+        <div className="unit-info">
+          <div className="unit-name-row">
+            <strong>{me?.name || 'Hero'}</strong>
+            <span className="unit-class">{heroClass}</span>
+          </div>
+          <Bar value={me?.hp ?? 0} max={me?.maxHp ?? 1} className={`hp${lowHp ? ' low' : ''}`} />
+          {me?.shield > 0 && <Bar value={me.shield} max={60} className="shield" />}
+          <div className="unit-stats">
+            <span>❤️ {Math.ceil(me?.hp ?? 0)} / {me?.maxHp ?? 0}</span>
+            {me?.shield > 0 && <span>🛡 {Math.ceil(me.shield)}</span>}
+            {Object.entries(owned).map(([k, n]) => (
+              <span key={k} className="mini-chip" title={UPGRADES[k]?.name}>{UPGRADES[k]?.icon}{n > 1 ? ` ×${n}` : ''}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="top-right-hud">
+        <div className="sys-btns">
+          <button type="button" className="rpg-icon-btn" onClick={onToggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>{muted ? '🔇' : '🔊'}</button>
+          <button type="button" className="rpg-icon-btn" onClick={onLeave} aria-label="Back to town" title="Back to town">🏠</button>
+        </div>
+        <div className="minimap-wrap dungeon-panel">
+          <div className="zone-banner"><span className="zone-dot" />{BIOME_THEMES[state.biome]?.name || 'Dungeon'}</div>
+          <div className="dungeon-wave"><b>Wave {state.wave}</b><span>{state.status === 'active' ? `${enemiesLeft} left` : state.status === 'intermission' ? 'cleared' : 'ended'}</span></div>
+          <div className="dungeon-score"><span>Score</span><b>{state.score}</b></div>
         </div>
       </div>
 
@@ -207,7 +234,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute }) 
       )}
 
       {party.length > 1 && (
-        <div className="party">
+        <div className="party" style={{ top: me?.shield > 0 ? 104 : 96 }}>
           {party.map(([id, h]) => (
             <div key={id} className={`party-row${h.alive ? '' : ' down'}`}>
               <i style={{ background: h.color }} />
@@ -232,34 +259,15 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute }) 
         <div className="next-wave">Next wave in <b>{Math.ceil(state.countdown)}</b></div>
       )}
 
-      {me && (
-        <div className="dhud-bottom">
-          <div className="me-card">
-            <div className="me-row">
-              <b>{me.name}</b>
-              <span>{Math.ceil(me.hp)} / {me.maxHp}{me.shield > 0 ? ` · 🛡 ${Math.ceil(me.shield)}` : ''}</span>
-            </div>
-            <div className="me-hp">
-              <Bar value={me.hp} max={me.maxHp} className={`hp${lowHp ? ' low' : ''}`} />
-              {me.shield > 0 && <Bar value={me.shield} max={60} className="shield" />}
-            </div>
-            {Object.keys(owned).length > 0 && (
-              <div className="owned">
-                {Object.entries(owned).map(([k, n]) => (
-                  <span key={k} title={UPGRADES[k]?.name}>{UPGRADES[k]?.icon}{n > 1 ? <sub>{n}</sub> : null}</span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       <AbilityButton me={me} onCast={() => room.send('ability')} />
-      {isTouch && <Joystick onDir={(dx, dz) => room.send('input', { dx, dz })} />}
+      {isTouch && <Joystick onDir={(dx, dy) => (onDir ? onDir(-dy, dx) : room.send('input', { dx, dz: dy }))} />}
 
-      {hint && state.status !== 'gameover' && (
-        <div className="controls-hint">
-          {isTouch ? 'Drag the pad to dodge · let go to shoot · tap Nova to heal & blast' : 'WASD / arrows to dodge · stand still to auto-shoot · Space for Nova'}
+      {state.status !== 'gameover' && (
+        <div className="hotbar-wrap">
+          {hint && <div className="dungeon-tip">{isTouch ? 'Let go of the pad to shoot' : 'Stand still to auto-shoot'}</div>}
+          <div className="controls-strip">
+            {isTouch ? 'Pad Move · Nova heals & blasts · Drag Orbit' : 'WASD Move · E Dash · Space Nova · Stand still to shoot · Drag Orbit'}
+          </div>
         </div>
       )}
 

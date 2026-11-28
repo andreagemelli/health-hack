@@ -5,7 +5,7 @@ import { Html, OrbitControls } from '@react-three/drei';
 import { Hero } from './Hero.jsx';
 
 // ---------- Procedural Canvas Textures (Zero external assets, painterly MMORPG feel) ----------
-function makeGrassTexture() {
+export function makeGrassTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
@@ -44,7 +44,7 @@ function makeGrassTexture() {
   return tex;
 }
 
-function makeCobbleTexture() {
+export function makeCobbleTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
@@ -74,7 +74,7 @@ function makeCobbleTexture() {
   return tex;
 }
 
-function makeDirtTexture() {
+export function makeDirtTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
@@ -116,7 +116,7 @@ function makeSkyTexture() {
 }
 
 // ---------- Camera Rig (Cinematic Idle Orbit on Login -> Smooth Follow In-Game) ----------
-function CameraRig({ posRef, active, yawRef }) {
+export function CameraRig({ posRef, active, yawRef }) {
   const ctrlRef = useRef();
   const prev = useRef(null);
 
@@ -172,7 +172,7 @@ function CameraRig({ posRef, active, yawRef }) {
 }
 
 // ---------- Sky, Sun, Clouds, Mountains & Floating Isles ----------
-function SkyAndVista() {
+export function SkyAndVista({ tint = '#ffffff' } = {}) {
   const skyTex = useMemo(() => makeSkyTexture(), []);
   const mountains = useMemo(() => {
     const list = [];
@@ -217,7 +217,7 @@ function SkyAndVista() {
       {/* Sky dome */}
       <mesh>
         <sphereGeometry args={[185, 24, 16]} />
-        <meshBasicMaterial map={skyTex} side={THREE.BackSide} fog={false} />
+        <meshBasicMaterial map={skyTex} color={tint} side={THREE.BackSide} fog={false} />
       </mesh>
 
       {/* Sun disc + warm halo */}
@@ -286,7 +286,7 @@ function FloatingIsle({ position, scale = 1 }) {
   );
 }
 
-function Cloud({ startX, y, z, scale = 1, speed = 0.35 }) {
+export function Cloud({ startX, y, z, scale = 1, speed = 0.35 }) {
   const ref = useRef();
   useFrame(({ clock }) => {
     if (!ref.current) return;
@@ -303,7 +303,7 @@ function Cloud({ startX, y, z, scale = 1, speed = 0.35 }) {
 }
 
 // ---------- Stylized Nature: Conifers, Broad-Leaf Oaks, Cherry Blossoms, Boulders ----------
-function StylizedTree({ position, scale = 1, kind = 'pine' }) {
+export function StylizedTree({ position, scale = 1, kind = 'pine' }) {
   if (kind === 'oak') {
     return (
       <group position={position} scale={scale}>
@@ -370,7 +370,7 @@ function StylizedTree({ position, scale = 1, kind = 'pine' }) {
   );
 }
 
-function Boulder({ position, scale = 1 }) {
+export function Boulder({ position, scale = 1 }) {
   return (
     <group position={position} scale={scale}>
       <mesh position={[0, 0.45, 0]} rotation={[0.2, 0.6, 0.1]} castShadow receiveShadow>
@@ -443,7 +443,7 @@ function GrandFountain() {
 }
 
 // ---------- Medieval Wrought-Iron Lantern Post ----------
-function LanternPost({ position }) {
+export function LanternPost({ position }) {
   return (
     <group position={position}>
       <mesh position={[0, 0.14, 0]} castShadow>

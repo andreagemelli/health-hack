@@ -70,7 +70,7 @@ export function KayKitBody({ hero, motion }) {
 
   useFrame(() => {
     const m = motion.current;
-    const next = hero.meditating ? 'Sit_Floor_Idle' : m.air ? 'Jump_Full_Short' : m.speed > 6 ? 'Running_A' : m.speed > 0.25 ? 'Walking_A' : 'Idle';
+    const next = m.down || hero.meditating ? 'Sit_Floor_Idle' : m.hitT > 0 ? 'Hit_A' : m.air ? 'Jump_Full_Short' : m.speed > 6 ? 'Running_A' : m.speed > 0.25 ? 'Walking_A' : 'Idle';
     if (playing.current === next || !actions[next]) return;
     const first = playing.current === null; // first pose shows at once, no fade from the T-pose
     actions[playing.current]?.fadeOut(0.2);
