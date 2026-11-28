@@ -15,7 +15,7 @@ import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
 import { createFriendsStore } from './friends.js';
-import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view, sportActivity } from './profile.js';
+import { profiles, getProfile, logActivity, editEntry, deleteEntry, equip, setLook, todaysQuest, view, sportActivity } from './profile.js';
 import { NPCS, GATHERINGS } from './paris.js';
 import { buy, give } from './shop.js';
 import { createQuiz } from './quiz.js';
@@ -430,10 +430,19 @@ const sheet = (req) => {
 
 app.get('/api/companion/:code', companion, (req, res) => res.json(sheet(req)));
 
+// Where each kind of real-life activity happens in Lutèce: the Hero walks there when its player does it.
+const PLACE_FOR = {
+  quiz: 'cafe', mind: 'cafe', social: 'cafe', cooking: 'cafe', water: 'plaza', meditate: 'parvis',
+  gym: 'arc', pushups: 'arc', run: 'champDeMars', walk: 'champDeMars', cycling: 'champDeMars', team: 'champDeMars',
+  swim: 'plaza', yoga: 'parvis', sleep: 'alanHq',
+};
+
 app.post('/api/companion/:code/activity', companion, (req, res) => {
   const type = String(req.body?.type);
-  const r = cheer(req.code, logActivity(req.profile, { type, withOthers: req.body?.withOthers === true }));
+  const { withOthers, minutes, note } = req.body || {};
+  const r = cheer(req.code, logActivity(req.profile, { type, withOthers: withOthers === true, minutes, note, source: 'manual' }));
   if (r.error) return res.status(400).json(r);
+  if (r.counted) town?.goTo(req.code, PLACE_FOR[type]);
   if (type === 'water' && r.counted) town?.applySummary(req.code, merge(req.code, { checkin: 'water' }).next);
   town?.refresh(req.code);
   res.json({ ...r, sheet: sheet(req) });
@@ -457,6 +466,7 @@ app.post('/api/companion/:code/pushups', companion, (req, res) => {
   const before = p.pushups;
   p.pushups += reps;
   town?.pump(req.code, reps);
+  if (before === 0 || p.pushups % 10 === 1) town?.goTo(req.code, 'arc'); // Maître Bastien's strength yard
   town?.cheer(req.code, { text: `${p.pushups} push-up${p.pushups === 1 ? '' : 's'}`, kind: 'rep' });
   let set = null;
   for (let i = 0; i < Math.floor(p.pushups / 10) - Math.floor(before / 10); i++) set = reward(req.code, 'pushups');
@@ -468,9 +478,23 @@ app.get('/api/quiz', (req, res) => {
   const code = codeOf(req.query.code);
   res.json({ ...quiz.current(), mine: code ? quiz.myAnswer(code) ?? null : null });
 });
+// Edit or delete something the player logged themselves (What grew your Hero today).
+app.post('/api/companion/:code/log/:id', companion, (req, res) => {
+  const e = editEntry(req.profile, String(req.params.id), req.body || {});
+  if (!e) return res.status(404).json({ error: 'only entries you logged yourself can be edited' });
+  res.json({ entry: e, sheet: sheet(req) });
+});
+app.post('/api/companion/:code/log/:id/delete', companion, (req, res) => {
+  const e = deleteEntry(req.profile, String(req.params.id));
+  if (!e) return res.status(404).json({ error: 'only entries you logged yourself can be deleted' });
+  town?.refresh(req.code);
+  res.json({ removed: e, sheet: sheet(req) });
+});
+
 app.post('/api/quiz/answer', (req, res) => {
   const code = codeOf(req.body?.code);
   if (!code || !profileFor(code)) return res.status(404).json({ error: 'no Hero with that code' });
+  town?.goTo(code, 'cafe'); // quiz night is at Gus's café
   res.json(quiz.answer(code, String(req.body?.id), Number(req.body?.choice)));
 });
 
