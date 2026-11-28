@@ -7,7 +7,7 @@ import { resolveCollision } from '../server/collision.js';
 import { DungeonArena, BIOME_THEMES } from './DungeonArena.jsx';
 import { StatsModal, DungeonPickerModal } from './StatsModal.jsx';
 import { GEAR, TUNICS, isUnlocked } from '../server/gear.js';
-import { ATTRIBUTES } from '../server/hero.js';
+import { ATTRIBUTES, XP_PER_LEVEL } from '../server/hero.js';
 import { Hero } from './Hero.jsx';
 import { HeroMenu } from './HeroMenu.jsx';
 import { DemoModal } from './DemoModal.jsx';
@@ -952,7 +952,8 @@ function App() {
             </div>
             <button type="button" onClick={() => room.send('checkin', { kind: 'water' })}>I drank a glass of water</button>
             <form className="row" onSubmit={bindCode}>
-              <input name="code" placeholder="Code from your app" maxLength={5} autoCapitalize="characters" />
+              <span className={`pill${mine?.linked ? ' on' : ''}`}>Companion <b>{code}</b>{mine?.linked ? ' · linked' : ''}</span>
+              <input name="code" placeholder="Code from app" maxLength={5} autoCapitalize="characters" />
               <button type="submit">Bind</button>
             </form>
           </div>

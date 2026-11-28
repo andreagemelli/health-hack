@@ -29,7 +29,7 @@ export function HeroMenu({ hero, code, onClose }) {
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close hero menu">×</button>
 
         <div className="menu-stage">
-          <Canvas camera={{ position: [0, 1.15, 3.4], fov: 34 }} dpr={[1, 2]}>
+          <Canvas camera={{ position: [0, 0.9, 5.4], fov: 34 }} dpr={[1, 2]}>
             <hemisphereLight args={['#ffffff', '#3a4a7a', 1.2]} />
             <directionalLight position={[3, 5, 4]} intensity={1.6} />
             <pointLight position={[-3, 1.5, -2]} intensity={14} color="#7aa2ff" />
@@ -39,7 +39,7 @@ export function HeroMenu({ hero, code, onClose }) {
             <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
               <ringGeometry args={[0.95, 1.02, 40]} /><meshBasicMaterial color="#ffd166" />
             </mesh>
-            <Spin><Hero hero={{ ...hero, x: 0, z: 0, mana: 0, steps: 0 }} preview /></Spin>
+            <Spin><group position={[0, -0.45, 0]}><Hero hero={{ ...hero, x: 0, z: 0, mana: 0, steps: 0 }} preview /></group></Spin>
           </Canvas>
           <div className="menu-id">
             <strong>{hero.name}</strong>
@@ -50,17 +50,17 @@ export function HeroMenu({ hero, code, onClose }) {
         <div className="menu-body">
           <div className="lvl">
             <span className="lvl-badge">Lv {hero.level}</span>
-            <div className="bar xp"><i style={{ width: `${xpInto}%` }} /></div>
-            <small>{xpInto} / {XP_PER_LEVEL} XP</small>
+            <div className="gauge xp lg"><i style={{ width: `${xpInto}%` }} /><em>{xpInto} / {XP_PER_LEVEL} XP</em></div>
           </div>
 
           <h3>Attributes</h3>
-          <div className="attrs">
+          <div className="tiles">
             {ATTRIBUTES.map((a) => (
-              <div key={a} className="attr">
-                <span>{ICONS[a]} {a[0].toUpperCase() + a.slice(1)}</span>
-                <div className="bar"><i style={{ width: `${Math.min(100, hero[a] * 10)}%` }} /></div>
+              <div key={a} className="tile" title={a}>
+                <span className="tile-ico">{ICONS[a]}</span>
                 <b>{hero[a]}</b>
+                <small>{a.slice(0, 3).toUpperCase()}</small>
+                <div className="bar"><i style={{ width: `${Math.min(100, hero[a] * 10)}%` }} /></div>
               </div>
             ))}
           </div>
