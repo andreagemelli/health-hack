@@ -459,9 +459,50 @@ function App() {
   const [focus, setFocus] = useState('cardio');
   const [sleep, setSleep] = useState('steady');
   const [starterHero, setStarterHero] = useState(null);
+  const [castEffect, setCastEffect] = useState(null);
   const [error, setError] = useState('');
   const [code] = useState(pairingCode);
   const mine = room && heroes[room.sessionId];
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
+
+  useEffect(() => {
+    if (!room) return;
+    const keys = new Set();
+    const onKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        keys.add(k);
+      } else if (k === '1') {
+        setCastEffect({ label: starterHero?.ability || 'Class Ability', color: '#ffd166', id: Date.now() });
+      } else if (k === '2') {
+        setCastEffect({ label: 'Sprint!', color: '#6fc3ff', id: Date.now() });
+      } else if (k === '3') {
+        setCastEffect({ label: 'Cheer!', color: '#93c47d', id: Date.now() });
+      }
+    };
+    const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    const iv = setInterval(() => {
+      if (keys.size === 0 || !mineRef.current) return;
+      let dx = 0;
+      let dz = 0;
+      if (keys.has('w') || keys.has('arrowup')) dz -= 1.8;
+      if (keys.has('s') || keys.has('arrowdown')) dz += 1.8;
+      if (keys.has('a') || keys.has('arrowleft')) dx -= 1.8;
+      if (keys.has('d') || keys.has('arrowright')) dx += 1.8;
+      if (dx !== 0 || dz !== 0) {
+        room.send('move', { x: mineRef.current.x + dx, z: mineRef.current.z + dz });
+      }
+    }, 100);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      clearInterval(iv);
+    };
+  }, [room, starterHero]);
 
   const join = async (e) => {
     e.preventDefault();
@@ -541,6 +582,22 @@ function App() {
           </div>
           <QuestHud heroName={name || 'Hero'} />
           <DungeonHud />
+          <div className="skill-bar">
+            <button type="button" onClick={() => setCastEffect({ label: starterHero?.ability || 'Ability', color: '#ffd166', id: Date.now() })}>
+              [1] {starterHero?.ability || 'Ability'}
+            </button>
+            <button type="button" onClick={() => setCastEffect({ label: 'Sprint!', color: '#6fc3ff', id: Date.now() })}>
+              [2] Sprint
+            </button>
+            <button type="button" onClick={() => setCastEffect({ label: 'Cheer!', color: '#93c47d', id: Date.now() })}>
+              [3] Cheer
+            </button>
+          </div>
+          {castEffect && (
+            <div key={castEffect.id} className="cast-toast" style={{ borderColor: castEffect.color }}>
+              ✨ {castEffect.label}
+            </div>
+          )}
           <Npc />
         </>
       )}
