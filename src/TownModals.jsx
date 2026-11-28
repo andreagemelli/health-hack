@@ -149,11 +149,11 @@ export function NpcModal({ id, live, hero, code, isIntro = false, onClose, onOpe
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
           {history.map((m, i) => (
-            <p key={i} className="rpg-callout" style={{ borderLeftColor: m.who === 'me' ? '#6366f1' : def.color, opacity: m.who === 'me' ? 0.85 : 1, padding: '8px 11px', fontSize: '0.86rem' }}>
+            <p key={i} className="rpg-callout" style={{ borderLeftColor: m.who === 'me' ? '#6366f1' : def.color, background: m.who === 'me' ? 'var(--soft)' : 'var(--tint)', padding: '8px 11px', fontSize: '0.86rem' }}>
               {m.who === 'me' ? <><b>You:</b> {m.text}</> : m.text}
             </p>
           ))}
-          {loading && <p className="rpg-callout" style={{ borderLeftColor: def.color, padding: '8px 11px', opacity: 0.7 }}>…</p>}
+          {loading && <p className="rpg-callout" style={{ borderLeftColor: def.color, padding: '8px 11px', color: 'var(--ink-dim)' }}>…</p>}
         </div>
 
         <div className="row">
@@ -234,7 +234,7 @@ export function ShopModal({ code, heroes, myId, onClose }) {
                     <span className="slot-icon"><GearIcon name={x.icon} size={24} /></span>
                     <b>{x.name}</b>
                     {x.owned
-                      ? <button type="button" disabled={worn} onClick={() => wear(x.slot, x.id)}>{worn ? 'Wearing' : 'Wear'}</button>
+                      ? <button type="button" className={worn ? 'wearing' : ''} disabled={worn} onClick={() => wear(x.slot, x.id)}>{worn ? '✓ Wearing' : 'Wear'}</button>
                       : <button type="button" disabled={sheet.ecus < x.price} onClick={() => buy(x.id)}><Coins size={14} weight="fill" /> {x.price}</button>}
                   </div>
                 );

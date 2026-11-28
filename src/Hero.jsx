@@ -6,6 +6,7 @@ import { resolveCollision, getGroundHeight } from '../server/collision.js';
 import { deriveHeroStats } from '../server/stats.js';
 import { KayKitBody } from './KayKitBody.jsx';
 import { cheerBus, fxBus, sfx } from './fx.js';
+import { moveIntent } from './touch.js';
 import { CloudSun, Fire, Moon, Sun } from '@phosphor-icons/react';
 
 // A Hero, in town and in dungeons alike: movement, jumps, dust and labels here; the body is a rigged KayKit character (KayKitBody.jsx)
@@ -119,6 +120,19 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
     }
   }), [fxId]);
 
+  // A Jump/Dash tap queued while this Hero is not the one being driven must not fire once it is.
+  const driven = Boolean(me && localControl && !preview);
+  const touchJumpRef = localControl?.touchJumpRef;
+  const touchDashRef = localControl?.touchDashRef;
+  useEffect(() => {
+    const clear = () => {
+      if (touchJumpRef) touchJumpRef.current = false;
+      if (touchDashRef) touchDashRef.current = false;
+    };
+    clear();
+    return clear;
+  }, [driven, touchJumpRef, touchDashRef]);
+
   useFrame(({ clock }, rawDt) => {
     if (!ref.current) return;
     const dt = Math.min(rawDt, 0.05);
@@ -137,24 +151,26 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
       if (keys.has('a') || keys.has('arrowleft')) right -= 1;
       if (keys.has('d') || keys.has('arrowright')) right += 1;
-      sprinting = keys.has('shift');
+      const intent = moveIntent(fwd, right, localControl.touchMoveRef?.current);
+      sprinting = keys.has('shift') || intent.touchSprint;
       const maxSpeed = sprinting ? stats.townSprintSpeed : stats.townWalkSpeed;
 
       let targetVx = 0;
       let targetVz = 0;
-      if (fwd !== 0 || right !== 0) {
-        const mag = Math.hypot(fwd, right);
-        const nf = fwd / mag;
-        const nr = right / mag;
+      if (intent.fwd !== 0 || intent.right !== 0) {
+        const nf = intent.fwd;
+        const nr = intent.right;
         targetVx = (-Math.sin(yaw) * nf + Math.cos(yaw) * nr) * maxSpeed;
         targetVz = (-Math.cos(yaw) * nf - Math.sin(yaw) * nr) * maxSpeed;
       }
 
-      // Quick Dash (E key) — Dexterity lowers dash cooldown
+      // Quick Dash (E key or mobile Dash tap) — Dexterity lowers dash cooldown
+      const touchDash = Boolean(localControl.touchDashRef?.current);
+      if (touchDash && localControl.touchDashRef) localControl.touchDashRef.current = false;
       const eDown = keys.has('e');
       dash.current.cd = Math.max(0, dash.current.cd - dt);
       dash.current.timer = Math.max(0, dash.current.timer - dt);
-      if (eDown && !dash.current.prevE && dash.current.cd <= 0) {
+      if (((eDown && !dash.current.prevE) || touchDash) && dash.current.cd <= 0) {
         dash.current.timer = 0.18;
         dash.current.cd = stats.townDashCd;
         jump.current.squash = -0.15;
@@ -176,9 +192,11 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       const groundY = getGroundHeight(next.x, next.z, jump.current.y);
       jump.current.groundY = groundY;
 
-      // Spacebar jump + higher mid-air double-jump — Strength & Constitution boost jump power
+      // Spacebar or mobile Jump tap + higher mid-air double-jump — Strength & Constitution boost jump power
+      const touchJump = Boolean(localControl.touchJumpRef?.current);
+      if (touchJump && localControl.touchJumpRef) localControl.touchJumpRef.current = false;
       const spaceDown = keys.has(' ');
-      if (spaceDown && !jump.current.prevSpace && jump.current.count < 2) {
+      if (((spaceDown && !jump.current.prevSpace) || touchJump) && jump.current.count < 2) {
         if (jump.current.count === 0) {
           jump.current.vy = stats.jumpPower;
         } else {

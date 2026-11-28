@@ -65,8 +65,8 @@ export function DemoModal({ open, onClose }) {
 
         {tab === 'justright' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontSize: '0.85rem', opacity: 0.78 }}>
-              14-day baseline: <b>7h 30m</b> sleep · <b>60 bpm</b> resting HR
+            <div style={{ fontSize: '0.85rem', color: 'var(--ink-dim)' }}>
+              14-day baseline: <b style={{ color: 'var(--ink)' }}>7h 30m</b> sleep · <b style={{ color: 'var(--ink)' }}>60 bpm</b> resting HR
             </div>
             <label style={{ fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span>Last night&apos;s sleep: <b>{Math.floor(sleepMin / 60)}h {sleepMin % 60}m</b></span>
@@ -77,13 +77,13 @@ export function DemoModal({ open, onClose }) {
               <input type="range" className="demo-range" min={52} max={74} step={1} value={restingHr} onChange={(e) => setRestingHr(Number(e.target.value))} style={{ width: '100%', padding: 0, boxSizing: 'border-box' }} />
             </label>
             <div className="rpg-callout" style={{ borderLeftColor: info.color }}>
-              <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>Today&apos;s Quest: {difficulty} — {info.title}</div>
-              <p style={{ margin: '4px 0 0', fontSize: '0.85rem', opacity: 0.85 }}>{info.desc}</p>
+              <div style={{ fontWeight: 800, fontSize: '0.98rem', color: 'var(--ink)' }}>Today&apos;s Quest: {difficulty} — {info.title}</div>
+              <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--ink-dim)' }}>{info.desc}</p>
             </div>
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: '0.86rem' }}>
-            <div style={{ opacity: 0.78 }}>Same 3 players over 7 days — raw step volume vs. beating your own 14-day baseline:</div>
+            <div style={{ color: 'var(--ink-dim)' }}>Same 3 players over 7 days — raw step volume vs. beating your own 14-day baseline:</div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <div className="rpg-stat-card">
                 <strong>Raw Steps Ranking</strong>

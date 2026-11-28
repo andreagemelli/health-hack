@@ -16,7 +16,8 @@ import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
 import { FriendsModal } from './FriendsModal.jsx';
 import { fxBus, isMuted, playFxSounds, setMuted, sfx, cheerBus } from './fx.js';
-import { BeerStein, Brain, ChartBar, ChatCircleDots, Coins, DeviceMobile, Drop, FlowerLotus, House, Minus, Moon, PaperPlaneTilt, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
+import { stickVector } from './touch.js';
+import { ArrowUp, BeerStein, Brain, ChartBar, ChatCircleDots, Coins, DeviceMobile, Drop, FlowerLotus, House, Minus, Moon, PaperPlaneTilt, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree, Wind } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = TUNICS;
@@ -226,11 +227,72 @@ function useProgressToast(me) {
   return text;
 }
 
+// The welcome tour is remembered per Hero. Login sets this key once; the server sync and finishIntro both write it.
+const introKeyFor = (heroName) => `hh_intro_done_${String(heroName || 'hero').trim().toLowerCase()}`;
+
+function useIsMobile() {
+  const check = () => typeof window !== 'undefined' && (
+    window.innerWidth <= 820 || 'ontouchstart' in window || Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  );
+  const [mobile, setMobile] = useState(check);
+  useEffect(() => {
+    const onResize = () => setMobile(check());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return mobile;
+}
+
+// Virtual thumbstick + Jump/Dash buttons for smartphones in Town.
+function TownTouchControls({ touchMoveRef, onJump, onDash }) {
+  const pad = useRef(null);
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const move = (e) => {
+    const r = pad.current.getBoundingClientRect();
+    const { x, y, move: intent } = stickVector(
+      (e.clientX - (r.left + r.width / 2)) / (r.width / 2),
+      (e.clientY - (r.top + r.height / 2)) / (r.height / 2),
+    );
+    setKnob({ x, y });
+    touchMoveRef.current = intent;
+  };
+  const end = () => {
+    setKnob({ x: 0, y: 0 });
+    touchMoveRef.current = { fwd: 0, right: 0 };
+  };
+  return (
+    <>
+      <div
+        ref={pad}
+        className="joy town-joy"
+        aria-label="Move joystick"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
+        onPointerMove={(e) => { if (e.buttons || e.pointerType === 'touch') move(e); }}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        <div className="joy-knob" style={{ transform: `translate(${knob.x * 30}px, ${knob.y * 30}px)` }} />
+      </div>
+      <div className="touch-actions">
+        <button type="button" className="touch-btn secondary" onPointerDown={(e) => { e.preventDefault(); onDash(); }} aria-label="Dash">
+          <Wind size={20} weight="bold" />
+          <span>Dash</span>
+        </button>
+        <button type="button" className="touch-btn primary" onPointerDown={(e) => { e.preventDefault(); onJump(); }} aria-label="Jump">
+          <ArrowUp size={22} weight="bold" />
+          <span>Jump</span>
+        </button>
+      </div>
+    </>
+  );
+}
+
 // Town chat: sleek collapsible glass card. Name a townsperson (Gus, Anselme, Margaux, Bastien, Colette, Mo) to chat with them.
-function ChatBox({ room }) {
+// On phones it starts collapsed and folds away after sending, so it never covers the touch controls.
+function ChatBox({ room, mobile = false }) {
   const [lines, setLines] = useState([]);
   const [text, setText] = useState('');
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(!mobile);
   const [unread, setUnread] = useState(0);
   const logRef = useRef(null);
 
@@ -251,13 +313,14 @@ function ChatBox({ room }) {
     if (text.trim()) room.send('chat', { text });
     setText('');
     document.activeElement?.blur?.();
+    if (mobile) setOpen(false);
   };
 
   if (!open) {
     return (
       <button
         type="button"
-        className="chat-fab"
+        className={`chat-fab${mobile ? ' mobile' : ''}`}
         onClick={() => { setOpen(true); setUnread(0); }}
         aria-label="Open town chat"
       >
@@ -269,7 +332,7 @@ function ChatBox({ room }) {
   }
 
   return (
-    <form className="chat-card" onSubmit={send}>
+    <form className={`chat-card${mobile ? ' mobile' : ''}`} onSubmit={send}>
       <div className="chat-head">
         <span><ChatCircleDots size={14} weight="fill" /> Town Chat</span>
         <button type="button" className="chat-min" onClick={() => setOpen(false)} aria-label="Minimize chat" title="Minimize chat">
@@ -385,6 +448,11 @@ function App() {
   } : null;
 
   const keysRef = useRef(new Set());
+  const introKeyRef = useRef(introKeyFor(''));
+  const touchMoveRef = useRef({ fwd: 0, right: 0 });
+  const touchJumpRef = useRef(false);
+  const touchDashRef = useRef(false);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!room || dungeonRoom) return;
@@ -441,6 +509,9 @@ function App() {
   const localControl = room && !dungeonRoom ? {
     keysRef,
     yawRef,
+    touchMoveRef,
+    touchJumpRef,
+    touchDashRef,
     onSendMove: (pos) => room.send('move', pos),
   } : null;
 
@@ -691,12 +762,12 @@ function App() {
         setCode(c);
         try { localStorage.setItem('pairingCode', c); } catch {}
       });
+      introKeyRef.current = introKeyFor(heroName);
       r.onMessage('profile_meta', (meta) => {
         if (meta?.bestWaves) setBestWaves(meta.bestWaves);
-        const introKey = `hh_intro_done_${heroName.toLowerCase()}`;
         if (meta?.introDone) {
           setIntroStep(-1);
-          try { localStorage.setItem(introKey, '1'); } catch {}
+          try { localStorage.setItem(introKeyRef.current, '1'); } catch {}
         } else {
           setIntroStep(0);
         }
@@ -781,8 +852,7 @@ function App() {
   const finishIntro = (celebrate = false) => {
     setIntroStep(-1);
     room?.send('intro_done');
-    const key = (mine?.name || name || 'hero').toLowerCase();
-    try { localStorage.setItem(`hh_intro_done_${key}`, '1'); } catch {}
+    try { localStorage.setItem(introKeyRef.current, '1'); } catch {}
     if (celebrate) {
       setFlashMsg("You're all set! Explore Lutèce or dive into Les Catacombes.");
       setTimeout(() => setFlashMsg(''), 4200);
@@ -796,6 +866,14 @@ function App() {
   };
 
   const inDungeon = Boolean(dungeonRoom && dungeonState);
+  // Touch controls exist only while the local town Hero is driven. When they go away (modal, Dungeon, logout),
+  // a held stick or a queued Jump/Dash tap is dropped instead of firing later.
+  const touchOn = Boolean(isMobile && localControl && !activeModal);
+  useEffect(() => () => {
+    touchMoveRef.current = { fwd: 0, right: 0 };
+    touchJumpRef.current = false;
+    touchDashRef.current = false;
+  }, [touchOn]);
   const heroClass = mine?.heroClass || starterHero?.heroClass || 'Adventurer';
   const xpPct = ((mine?.xp ?? 0) % XP_PER_LEVEL);
 
@@ -830,7 +908,7 @@ function App() {
           />
         )}
       </Canvas>
-      {room && !inDungeon && <ChatBox room={room} />}
+      {room && !inDungeon && <ChatBox room={room} mobile={isMobile} />}
       {!room ? (
         autoConnecting ? (
           <div className="login-overlay">
@@ -984,6 +1062,15 @@ function App() {
           {/* Floating Emote Bubble */}
           {emote && <div className="emote-toast">{emote}</div>}
           {toast && <div className="toast">{toast}</div>}
+
+          {/* Smartphone Touch Controls (Virtual Joystick + Jump/Dash) */}
+          {touchOn && (
+            <TownTouchControls
+              touchMoveRef={touchMoveRef}
+              onJump={() => { touchJumpRef.current = true; }}
+              onDash={() => { touchDashRef.current = true; }}
+            />
+          )}
 
           {/* Bottom-Center MMORPG Action Hotbar */}
           <div className="hotbar-wrap">
