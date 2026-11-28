@@ -33,9 +33,15 @@ if (db) {
   await db.query(`create table if not exists users (
     username_key text primary key, username text not null, password_hash text not null,
     color text not null, focus text not null, sleep text not null,
+    activity text not null default 'moderate',
     model text not null default 'knight',
+    head text not null default '',
+    cape text not null default 'traveler',
     created_at timestamptz not null default now())`);
   await db.query(`alter table users add column if not exists model text not null default 'knight'`);
+  await db.query(`alter table users add column if not exists activity text not null default 'moderate'`);
+  await db.query(`alter table users add column if not exists head text not null default ''`);
+  await db.query(`alter table users add column if not exists cape text not null default 'traveler'`);
 }
 
 // Claude only through the hackathon gateway (CLAUDE.md). Without a key the NPC uses canned lines.
@@ -53,12 +59,12 @@ app.use(express.json({ limit: '4kb' }));
 const authStore = createAuthStore({
   onSave: (u) =>
     db?.query(
-      'insert into users (username_key, username, password_hash, color, focus, sleep, model) values ($1, $2, $3, $4, $5, $6, $7) on conflict (username_key) do nothing',
-      [u.username.toLowerCase(), u.username, u.passwordHash, u.color, u.focus, u.sleep, u.model],
+      'insert into users (username_key, username, password_hash, color, focus, sleep, activity, model, head, cape) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) on conflict (username_key) do nothing',
+      [u.username.toLowerCase(), u.username, u.passwordHash, u.color, u.focus, u.sleep, u.activity, u.model, u.head, u.cape],
     ).catch((e) => console.error('db: user insert failed', e.message)),
 });
 if (db) {
-  const { rows } = await db.query('select username, password_hash, color, focus, sleep, model from users');
+  const { rows } = await db.query('select username, password_hash, color, focus, sleep, activity, model, head, cape from users');
   authStore.load(rows);
 }
 
@@ -66,7 +72,7 @@ if (db) {
 const flushProfiles = db ? makeFlusher(db, { profiles, codeByUser }) : null;
 if (db) {
   await setupProfiles(db);
-  const n = await loadProfiles(db, { profiles, codeByUser });
+  const n = await loadProfiles(db, { profiles, codeByUser, latest });
   flushProfiles.markSaved();
   console.log(`db: ${n} Heroes restored`);
   setInterval(() => flushProfiles().catch((e) => console.error('db: flush failed', e.message)), FLUSH_MS).unref();
@@ -76,6 +82,20 @@ app.post('/api/auth/register', (req, res) => {
   const { username, password, color, focus, sleep, activity, model, head, cape } = req.body || {};
   const result = authStore.register(username, password, { color, focus, sleep, activity, model, head, cape });
   if (!result.ok) return res.status(result.status).json({ error: result.error });
+  const key = result.user.username.toLowerCase();
+  if (!codeByUser.has(key)) {
+    const code = issueCode(undefined, { isBound: (c) => !!town?.heroByCode(c) || profiles.has(c) });
+    if (code) {
+      codeByUser.set(key, code);
+      getProfile(code, {
+        hero: createStarterHero({ focus: result.user.focus, sleep: result.user.sleep, activity: result.user.activity }),
+        name: result.user.username,
+        color: result.user.color,
+        model: result.user.model,
+        loadout: { head: result.user.head, cape: result.user.cape },
+      });
+    }
+  }
   res.json({ token: result.token, user: result.user });
 });
 
@@ -359,6 +379,7 @@ app.post('/api/ingest', (req, res) => {
   const live = town?.applySummary(s.code, next) ?? false;
   // Walking grows the Hero at every 2,500 steps of the day (limited per day like any activity).
   const p = profileFor(s.code);
+  if (p) p.summary = { ...next };
   const grown = [];
   if (p) for (let i = 0; i < stepMilestones(prev.steps || 0, next.steps || 0); i++) {
     const r = cheer(s.code, logActivity(p, { type: 'steps' }));

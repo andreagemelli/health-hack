@@ -12,11 +12,12 @@ export async function setupProfiles(db) {
 }
 
 // Fills the in-memory maps from the database. Returns how many Heroes came back.
-export async function loadProfiles(db, { profiles, codeByUser }) {
+export async function loadProfiles(db, { profiles, codeByUser, latest } = {}) {
   const { rows } = await db.query('select code, username_key, data from hero_profiles order by updated_at asc');
   for (const r of rows) {
     profiles.set(r.code, r.data);
     if (r.username_key) codeByUser.set(r.username_key, r.code);
+    if (latest && r.data?.summary) latest.set(r.code, r.data.summary);
   }
   return rows.length;
 }

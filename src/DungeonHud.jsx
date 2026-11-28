@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { BIOME_THEMES } from './DungeonArena.jsx';
 import { fxBus, sfx } from './fx.js';
 import { UPGRADES } from '../server/upgrades.js';
-import { bestWave } from './progress.js';
+import { bestWave, saveBestWave } from './progress.js';
 import { Asterisk, Coins, Fire, Heart, House, Lightning, Shield, Sparkle, SpeakerHigh, SpeakerSlash, Star, Wind } from '@phosphor-icons/react';
 import { GearIcon } from './icons.jsx';
 
@@ -176,10 +176,8 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
       if (e.t === 'revive' && e.id === myId) b = { big: 'Back on your feet!', small: '', tone: 'clear' };
       if (e.t === 'hurt' && e.id === myId) setFlash((f) => f + 1);
       if (e.t === 'over') {
-        const prev = bestWave(state.biome);
-        if (e.w > prev) {
-          try { localStorage.setItem(`hh_best_${state.biome}`, String(e.w)); } catch {}
-        }
+        const prev = bestWave(state.biome, me?.name);
+        if (e.w > prev) saveBestWave(state.biome, e.w, me?.name);
         setBest(Math.max(prev, e.w));
       }
       if (b) {

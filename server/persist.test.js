@@ -50,3 +50,19 @@ test('profiles just loaded are not rewritten', async () => {
   flush.markSaved();
   assert.equal(await flush(), 0);
 });
+
+test('wearable summary, introDone, and bestWaves survive a redeploy', async () => {
+  const db = fakeDb();
+  const summary = { steps: 6400, water: 4, sleepMinutes: 460, restingHr: 60 };
+  const before = {
+    profiles: new Map([['KLMNP', { name: 'Leo', hero: { level: 3, xp: 210 }, introDone: true, bestWaves: { crypt: 4 }, summary }]]),
+    codeByUser: new Map([['leo', 'KLMNP']]),
+  };
+  await makeFlusher(db, before)();
+
+  const after = { profiles: new Map(), codeByUser: new Map(), latest: new Map() };
+  assert.equal(await loadProfiles(db, after), 1);
+  assert.equal(after.profiles.get('KLMNP').introDone, true);
+  assert.equal(after.profiles.get('KLMNP').bestWaves.crypt, 4);
+  assert.deepEqual(after.latest.get('KLMNP'), summary);
+});
