@@ -138,6 +138,7 @@ const Loot = schema({
 
 const DungeonState = schema({
   biome: t.string(),
+  partyCode: t.string(),
   wave: t.number(),
   score: t.number(),
   status: t.string(), // 'active' | 'intermission' | 'gameover'
@@ -147,6 +148,8 @@ const DungeonState = schema({
   projectiles: t.map(Projectile),
   loot: t.map(Loot),
 });
+
+export const activeDungeons = new Set();
 
 export const ARENA_HALF = 11.5;
 export const PILLARS = BIOMES.crypt.pillars;
@@ -226,7 +229,9 @@ export class DungeonRoom extends Room {
   onCreate(options = {}) {
     const biomeId = BIOMES[options.biome] ? options.biome : 'crypt';
     this.biomeCfg = BIOMES[biomeId];
+    this.partyCode = String(options.partyCode || '').trim().toUpperCase().slice(0, 12);
     this.state.biome = biomeId;
+    this.state.partyCode = this.partyCode;
     this.state.wave = 1;
     this.state.score = 0;
     this.state.status = 'active';
@@ -235,8 +240,13 @@ export class DungeonRoom extends Room {
     this.state.enemies = new MapSchema();
     this.state.projectiles = new MapSchema();
     this.state.loot = new MapSchema();
+    activeDungeons.add(this);
     this.spawnWave(1);
     this.setSimulationInterval((dt) => this.tick(dt / 1000), 50);
+  }
+
+  onDispose() {
+    activeDungeons.delete(this);
   }
 
   onAuth(_client, options = {}) {
@@ -430,9 +440,10 @@ export class DungeonRoom extends Room {
   applyEnemyDamage(eid, enemy, amount, attackerId, critBonus = 0, knockX = 0, knockZ = 0) {
     const attacker = attackerId ? this.state.heroes.get(attackerId) : null;
     const forgeMult = attacker?.biomeBuff === 'forge' ? 1.35 : 1;
+    const partyMult = this.state.heroes.size >= 2 ? 1.15 : 1;
     const critChance = Math.min(1, (attacker?.crit ?? 0.05) + critBonus);
     const crit = Math.random() < critChance;
-    const dmg = Math.max(1, Math.round(amount * forgeMult * (crit ? 1.85 : 1)));
+    const dmg = Math.max(1, Math.round(amount * forgeMult * partyMult * (crit ? 1.85 : 1)));
     enemy.hp -= dmg;
     if (attacker) attacker.dealt += dmg;
     if (knockX !== 0 || knockZ !== 0) {

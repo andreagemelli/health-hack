@@ -340,6 +340,18 @@ test('biome mechanics: Meadow Sunwell heals, Volcano Forge buffs damage, Citadel
   assert.ok(ch.x > 7, 'hero warped to east portal');
 });
 
+test('co-op party synergy grants +15% damage and syncs partyCode on DungeonState', () => {
+  const room = makeRoom({ biome: 'crypt', partyCode: 'vale7' });
+  assert.equal(room.state.partyCode, 'VALE7');
+  const h1 = join(room, 'p1');
+  join(room, 'p2');
+  h1.crit = 0;
+  const dummy = { kind: 'slime', x: 3, z: 0, hp: 100, maxHp: 100, spawn: 0 };
+  room.applyEnemyDamage('d1', dummy, 20, 'p1', 0);
+  assert.equal(dummy.hp, 77); // 20 * 1.15 = 23 damage with 2+ Heroes
+  room.onDispose();
+});
+
 test('a calm mind and a good night shape the spell, spell kills drop Écus, cleared waves pay the party', async () => {
   const { getProfile } = await import('./profile.js');
   const { createStarterHero } = await import('./party.js');

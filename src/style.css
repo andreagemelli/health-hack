@@ -771,3 +771,49 @@ button.ghost { background: transparent; border: 1px solid var(--line); color: va
   display: inline-flex; align-items: center; gap: 5px;
 }
 .pick-icon { display: grid; place-items: center; color: var(--accent); }
+
+/* ---------- Co-op Dungeon Lobby & In-Run Invite ---------- */
+.coop-box {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 13px; border-radius: 16px;
+  background: rgba(76, 68, 224, 0.08);
+  border: 1px solid rgba(76, 68, 224, 0.22);
+}
+.coop-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: 0.82rem; font-weight: 800;
+}
+.coop-head span { display: inline-flex; align-items: center; gap: 6px; color: #4c44e0; }
+.coop-head small { font-weight: 600; opacity: 0.72; }
+.open-runs { display: flex; flex-direction: column; gap: 6px; }
+.open-run-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(76, 68, 224, 0.18);
+  color: #1d1b3a;
+}
+.open-run-row > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.open-run-row strong { font-size: 0.84rem; }
+.open-run-row small { font-size: 0.73rem; color: #5f5c7b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.join-run-btn {
+  flex: none; padding: 6px 14px; border-radius: 999px;
+  background: #4c44e0; color: #fff; font-size: 0.78rem; font-weight: 800;
+}
+.coop-controls { display: flex; gap: 6px; align-items: stretch; }
+.coop-controls input { flex: 1; min-width: 0; padding: 8px 11px; font-size: 0.82rem; }
+.coop-btn {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  padding: 8px 12px; border-radius: 11px;
+  background: rgba(29, 27, 58, 0.08); color: #1d1b3a;
+  font-size: 0.78rem; font-weight: 800; white-space: nowrap;
+}
+.coop-btn.accent { background: #4c44e0; color: #fff; }
+
+.dungeon-invite-btn {
+  width: 100%; margin-top: 2px; padding: 5px 8px; border-radius: 9px;
+  background: rgba(76, 68, 224, 0.14); color: #4c44e0;
+  border: 1px solid rgba(76, 68, 224, 0.28);
+  font-size: 0.72rem; font-weight: 800; white-space: nowrap;
+}
+.dungeon-invite-btn:hover { background: #4c44e0; color: #fff; }
