@@ -695,7 +695,7 @@ function App() {
       dr.onStateChange((s) => {
         const nextHeroes = {};
         s.heroes.forEach((h, id) => {
-          nextHeroes[id] = { name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, cooldown: h.cooldown, alive: h.alive, level: h.level, damage: h.damage };
+          nextHeroes[id] = { name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, cooldown: h.cooldown, alive: h.alive, level: h.level, damage: h.damage, upgrades: h.upgrades, multishot: h.multishot };
         });
         const nextEnemies = {};
         s.enemies.forEach((e, id) => {
@@ -705,7 +705,11 @@ function App() {
         s.projectiles.forEach((p, id) => {
           nextProjectiles[id] = { x: p.x, z: p.z, fromEnemy: p.fromEnemy, color: p.color };
         });
-        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles });
+        const nextLoot = {};
+        s.loot?.forEach((item, id) => {
+          nextLoot[id] = { kind: item.kind, x: item.x, z: item.z };
+        });
+        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
       });
       setDungeonRoom(dr);
     } catch (err) {
@@ -852,8 +856,19 @@ function App() {
       ) : dungeonRoom && dungeonState ? (
         <>
           <div className="hud">
-            ⚔️ {(BIOME_THEMES[dungeonState.biome]?.name || 'Dungeon')} · Wave {dungeonState.wave} · Score {dungeonState.score} · {Object.keys(dungeonState.heroes).length} in party · DMG {dungeonState.heroes[dungeonRoom.sessionId]?.damage ?? 18} · WASD dodge, STOP to shoot
+            ⚔️ {(BIOME_THEMES[dungeonState.biome]?.name || 'Dungeon')} · Wave {dungeonState.wave} · Score {dungeonState.score} · {Object.keys(dungeonState.heroes).length} in party · DMG {dungeonState.heroes[dungeonRoom.sessionId]?.damage ?? 18} · Arrows x{dungeonState.heroes[dungeonRoom.sessionId]?.multishot ?? 1}
           </div>
+          {(dungeonState.heroes[dungeonRoom.sessionId]?.upgrades ?? 0) > 0 && (
+            <div className="panel" style={{ bottom: 84, top: 'auto', width: 'min(480px, calc(100vw - 24px))', padding: 12 }}>
+              <strong style={{ textAlign: 'center' }}>⬆️ Level Up! Choose a Dungeon Upgrade ({dungeonState.heroes[dungeonRoom.sessionId].upgrades} left)</strong>
+              <div className="row">
+                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'multishot' })}>🏹 +1 Arrow</button>
+                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'rapid' })}>⚡ Rapid Fire</button>
+                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'power' })}>⚔️ +8 DMG</button>
+                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'vitality' })}>❤️ +30 HP</button>
+              </div>
+            </div>
+          )}
           <div className="panel" style={{ bottom: 16, top: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 'auto' }}>
             <button
               type="button"
