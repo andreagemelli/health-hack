@@ -16,7 +16,7 @@ import { WorldMinimap } from './WorldMinimap.jsx';
 import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
 import { fxBus, isMuted, playFxSounds, setMuted, sfx } from './fx.js';
-import { BeerStein, Brain, ChartBar, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
+import { ArrowUp, BeerStein, Brain, ChartBar, ChatCircleDots, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree, Wind } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = TUNICS;
@@ -184,8 +184,70 @@ function useProgressToast(me) {
   return text;
 }
 
+function useIsMobile() {
+  const check = () => typeof window !== 'undefined' && (
+    window.innerWidth <= 820 || 'ontouchstart' in window || Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  );
+  const [mobile, setMobile] = useState(check);
+  useEffect(() => {
+    const onResize = () => setMobile(check());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return mobile;
+}
+
+// Virtual thumbstick + Jump/Dash buttons for smartphones in Town.
+function TownTouchControls({ touchMoveRef, onJump, onDash, onToggleChat, chatOpen }) {
+  const pad = useRef(null);
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const move = (e) => {
+    const r = pad.current.getBoundingClientRect();
+    let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
+    let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
+    const m = Math.hypot(dx, dy);
+    if (m > 1) { dx /= m; dy /= m; }
+    setKnob({ x: dx, y: dy });
+    if (m < 0.14) touchMoveRef.current = { fwd: 0, right: 0 };
+    else touchMoveRef.current = { fwd: -dy, right: dx };
+  };
+  const end = () => {
+    setKnob({ x: 0, y: 0 });
+    touchMoveRef.current = { fwd: 0, right: 0 };
+  };
+  return (
+    <>
+      <div
+        ref={pad}
+        className="joy town-joy"
+        aria-label="Move joystick"
+        onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
+        onPointerMove={(e) => { if (e.buttons || e.pointerType === 'touch') move(e); }}
+        onPointerUp={end}
+        onPointerCancel={end}
+      >
+        <div className="joy-knob" style={{ transform: `translate(${knob.x * 30}px, ${knob.y * 30}px)` }} />
+      </div>
+      <div className="touch-actions">
+        <button type="button" className="touch-btn secondary" onPointerDown={(e) => { e.preventDefault(); onToggleChat(); }} aria-label="Toggle chat">
+          <ChatCircleDots size={20} weight="fill" />
+          <span>{chatOpen ? 'Hide' : 'Chat'}</span>
+        </button>
+        <button type="button" className="touch-btn secondary" onPointerDown={(e) => { e.preventDefault(); onDash(); }} aria-label="Dash">
+          <Wind size={20} weight="bold" />
+          <span>Dash</span>
+        </button>
+        <button type="button" className="touch-btn primary" onPointerDown={(e) => { e.preventDefault(); onJump(); }} aria-label="Jump">
+          <ArrowUp size={22} weight="bold" />
+          <span>Jump</span>
+        </button>
+      </div>
+    </>
+  );
+}
+
 // Town chat: talk to other players; name a townsperson (Gus, Anselme, Margaux, Bastien, Colette, Mo) and they answer.
-function ChatBox({ room }) {
+function ChatBox({ room, mobile = false, open = true, onClose }) {
   const [lines, setLines] = useState([]);
   const [text, setText] = useState('');
   useEffect(() => room.onMessage('chat', (m) => setLines((l) => [...l.slice(-7), { ...m, k: Math.random() }])), [room]);
@@ -195,9 +257,11 @@ function ChatBox({ room }) {
     setText('');
     // give the keyboard back to the game so WASD/Space work without a click
     document.activeElement?.blur?.();
+    if (mobile) onClose?.();
   };
+  if (mobile && !open) return null;
   return (
-    <form className="chat" onSubmit={send}>
+    <form className={`chat${mobile ? ' mobile-open' : ''}`} onSubmit={send}>
       <div className="chat-log">
         {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
       </div>
@@ -285,7 +349,11 @@ function App() {
   } : null;
 
   const keysRef = useRef(new Set());
-  const clickTargetRef = useRef(null);
+  const touchMoveRef = useRef({ fwd: 0, right: 0 });
+  const touchJumpRef = useRef(false);
+  const touchDashRef = useRef(false);
+  const isMobile = useIsMobile();
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
 
   useEffect(() => {
     if (!room || dungeonRoom) return;
@@ -341,7 +409,9 @@ function App() {
   const localControl = room && !dungeonRoom ? {
     keysRef,
     yawRef,
-    clickTargetRef,
+    touchMoveRef,
+    touchJumpRef,
+    touchDashRef,
     onSendMove: (pos) => room.send('move', pos),
   } : null;
 
@@ -675,7 +745,9 @@ function App() {
           />
         )}
       </Canvas>
-      {room && !inDungeon && <ChatBox room={room} />}
+      {room && !inDungeon && (
+        <ChatBox room={room} mobile={isMobile} open={mobileChatOpen} onClose={() => setMobileChatOpen(false)} />
+      )}
       {!room ? (
         connecting ? (
           <div className="login-overlay">
@@ -825,6 +897,17 @@ function App() {
           {/* Floating Emote Bubble */}
           {emote && <div className="emote-toast">{emote}</div>}
           {toast && <div className="toast">{toast}</div>}
+
+          {/* Smartphone Touch Controls (Virtual Joystick + Jump/Dash/Chat) */}
+          {isMobile && !activeModal && (
+            <TownTouchControls
+              touchMoveRef={touchMoveRef}
+              onJump={() => { touchJumpRef.current = true; }}
+              onDash={() => { touchDashRef.current = true; }}
+              onToggleChat={() => setMobileChatOpen((o) => !o)}
+              chatOpen={mobileChatOpen}
+            />
+          )}
 
           {/* Bottom-Center MMORPG Action Hotbar */}
           <div className="hotbar-wrap">

@@ -101,24 +101,33 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
       if (keys.has('a') || keys.has('arrowleft')) right -= 1;
       if (keys.has('d') || keys.has('arrowright')) right += 1;
-      sprinting = keys.has('shift');
+      const tm = localControl.touchMoveRef?.current;
+      let touchSprint = false;
+      if (tm && (Math.abs(tm.fwd) > 0.05 || Math.abs(tm.right) > 0.05)) {
+        fwd += tm.fwd;
+        right += tm.right;
+        if (Math.hypot(tm.fwd, tm.right) > 0.8) touchSprint = true;
+      }
+      sprinting = keys.has('shift') || touchSprint;
       const maxSpeed = sprinting ? stats.townSprintSpeed : stats.townWalkSpeed;
 
       let targetVx = 0;
       let targetVz = 0;
       if (fwd !== 0 || right !== 0) {
-        const mag = Math.hypot(fwd, right);
+        const mag = Math.max(1, Math.hypot(fwd, right));
         const nf = fwd / mag;
         const nr = right / mag;
         targetVx = (-Math.sin(yaw) * nf + Math.cos(yaw) * nr) * maxSpeed;
         targetVz = (-Math.cos(yaw) * nf - Math.sin(yaw) * nr) * maxSpeed;
       }
 
-      // Quick Dash (E key) — Dexterity lowers dash cooldown
+      // Quick Dash (E key or mobile Dash tap) — Dexterity lowers dash cooldown
+      const touchDash = Boolean(localControl.touchDashRef?.current);
+      if (touchDash && localControl.touchDashRef) localControl.touchDashRef.current = false;
       const eDown = keys.has('e');
       dash.current.cd = Math.max(0, dash.current.cd - dt);
       dash.current.timer = Math.max(0, dash.current.timer - dt);
-      if (eDown && !dash.current.prevE && dash.current.cd <= 0) {
+      if (((eDown && !dash.current.prevE) || touchDash) && dash.current.cd <= 0) {
         dash.current.timer = 0.18;
         dash.current.cd = stats.townDashCd;
         jump.current.squash = -0.15;
@@ -140,9 +149,11 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       const groundY = getGroundHeight(next.x, next.z, jump.current.y);
       jump.current.groundY = groundY;
 
-      // Spacebar jump + higher mid-air double-jump — Strength & Constitution boost jump power
+      // Spacebar or mobile Jump tap + higher mid-air double-jump — Strength & Constitution boost jump power
+      const touchJump = Boolean(localControl.touchJumpRef?.current);
+      if (touchJump && localControl.touchJumpRef) localControl.touchJumpRef.current = false;
       const spaceDown = keys.has(' ');
-      if (spaceDown && !jump.current.prevSpace && jump.current.count < 2) {
+      if (((spaceDown && !jump.current.prevSpace) || touchJump) && jump.current.count < 2) {
         if (jump.current.count === 0) {
           jump.current.vy = stats.jumpPower;
         } else {

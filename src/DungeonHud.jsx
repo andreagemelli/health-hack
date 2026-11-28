@@ -6,7 +6,18 @@ import { bestWave } from './progress.js';
 import { Asterisk, Coins, Fire, Heart, House, Lightning, Shield, Sparkle, SpeakerHigh, SpeakerSlash, Star, Wind } from '@phosphor-icons/react';
 import { GearIcon } from './icons.jsx';
 
-const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || window.matchMedia?.('(pointer: coarse)').matches);
+function useIsTouchOrMobile() {
+  const check = () => typeof window !== 'undefined' && (
+    window.innerWidth <= 820 || 'ontouchstart' in window || Boolean(window.matchMedia?.('(pointer: coarse)').matches)
+  );
+  const [m, setM] = useState(check);
+  useEffect(() => {
+    const onResize = () => setM(check());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  return m;
+}
 
 function Bar({ value, max, className = '' }) {
   const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
@@ -54,7 +65,7 @@ function Joystick({ onDir }) {
   );
 }
 
-function AbilityButton({ me, onCast }) {
+function AbilityButton({ me, onCast, isTouch }) {
   const cd = me?.cooldown ?? 0;
   const total = me?.abilityCd || 5;
   const ready = cd <= 0 && me?.alive;
@@ -71,39 +82,6 @@ function AbilityButton({ me, onCast }) {
       <span className="ability-icon"><Sparkle size={30} weight="fill" /></span>
       <span className="ability-label">{ready ? (isTouch ? 'Nova' : 'Nova · Space') : `${Math.ceil(cd)}s`}</span>
     </button>
-  );
-}
-
-function UpgradePicker({ choices, onPick }) {
-  useEffect(() => {
-    // Brief grace window so 1/2/3 weapon-swap presses at wave-end don't accidentally pick an upgrade.
-    const openedAt = performance.now();
-    const onKey = (e) => {
-      if (performance.now() - openedAt < 450) return;
-      const i = ['1', '2', '3'].indexOf(e.key);
-      if (i >= 0 && choices[i]) onPick(choices[i]);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [choices, onPick]);
-  return (
-    <div className="pick-wrap">
-      <div className="pick-title">Wave cleared! Choose a power-up</div>
-      <div className="pick-cards">
-        {choices.map((k, i) => {
-          const u = UPGRADES[k];
-          if (!u) return null;
-          return (
-            <button type="button" key={k} className="pick-card" style={{ animationDelay: `${i * 70}ms` }} onClick={() => onPick(k)}>
-              <span className="pick-icon"><GearIcon name={u.icon} size={44} /></span>
-              <strong>{u.name}</strong>
-              <small>{u.desc}</small>
-              {!isTouch && <kbd>{i + 1}</kbd>}
-            </button>
-          );
-        })}
-      </div>
-    </div>
   );
 }
 
@@ -147,6 +125,7 @@ function GameOver({ state, myId, best, onRestart, onLeave }) {
 // Laid out like the town HUD (unit frame top-left, system buttons top-right, controls strip at the bottom) so a run
 // feels like part of the same game.
 export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, onDir, heroClass = 'Adventurer' }) {
+  const isTouch = useIsTouchOrMobile();
   const me = state.heroes[myId];
   const [banner, setBanner] = useState(null);
   const [flash, setFlash] = useState(0);
@@ -266,7 +245,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
         <div className="next-wave">Next wave in <b>{Math.ceil(state.countdown)}</b></div>
       )}
 
-      <AbilityButton me={me} onCast={() => room.send('ability')} />
+      <AbilityButton me={me} isTouch={isTouch} onCast={() => room.send('ability')} />
       {isTouch && <Joystick onDir={(dx, dy) => (onDir ? onDir(-dy, dx) : room.send('input', { dx, dz: dy }))} />}
 
       {state.status !== 'gameover' && (
