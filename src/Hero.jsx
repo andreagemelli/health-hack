@@ -5,17 +5,35 @@ import { Html } from '@react-three/drei';
 import { resolveCollision, getGroundHeight } from '../server/collision.js';
 import { deriveHeroStats } from '../server/stats.js';
 import { KayKitBody } from './KayKitBody.jsx';
-import { fxBus } from './fx.js';
+import { cheerBus, fxBus, sfx } from './fx.js';
 import { CloudSun, Fire, Moon, Sun } from '@phosphor-icons/react';
 
 // A Hero, in town and in dungeons alike: movement, jumps, dust and labels here; the body is a rigged KayKit character (KayKitBody.jsx)
 // chosen in the player's look, holding the gear they earned. The coloured ring at its feet is the player's colour.
 
 // Floating "+N steps" / "+1 water" bubbles and a little hop whenever the Hero's real-life numbers rise.
-function useGains(hero) {
+const GAIN_LABEL = { xp: 'XP', mana: 'Mana', ecus: 'Écus', cooking: 'Cooking', strength: 'STR', dexterity: 'DEX', constitution: 'CON', wisdom: 'WIS', intelligence: 'INT', charisma: 'CHA' };
+const bubble = (setGains, add) => {
+  setGains((g) => [...g, ...add]);
+  const ids = add.map((a) => a.id);
+  setTimeout(() => setGains((g) => g.filter((x) => !ids.includes(x.id))), 2200);
+};
+
+function useGains(hero, cheerId) {
   const prev = useRef({ steps: hero.steps, mana: hero.mana });
   const [gains, setGains] = useState([]);
   const hop = useRef(0);
+  const hopAmp = useRef(1);
+  // Server cheers: everyone in town sees this Hero jump and hears it when real life lands on it.
+  useEffect(() => cheerId && cheerBus.on((m) => {
+    if (m.id !== cheerId) return;
+    const big = m.kind === 'together' || m.kind === 'grow';
+    hop.current = 1;
+    hopAmp.current = m.kind === 'together' ? 1.6 : m.kind === 'rep' ? 0.45 : big ? 1.2 : 0.8;
+    sfx(m.kind === 'together' ? 'together' : m.kind === 'rep' ? 'rep' : m.kind === 'stride' ? 'stride' : 'cheer');
+    const chips = Object.entries(m.gains || {}).map(([k, v]) => `+${v} ${GAIN_LABEL[k] || k}`).join(' · ');
+    bubble(setGains, [{ id: Math.random(), text: chips ? `${m.text} · ${chips}` : m.text, kind: m.kind }]);
+  }), [cheerId]);
   useEffect(() => {
     const add = [];
     if (hero.steps > prev.current.steps) add.push({ id: Math.random(), text: `+${hero.steps - prev.current.steps} steps`, kind: 'steps' });
@@ -23,11 +41,10 @@ function useGains(hero) {
     prev.current = { steps: hero.steps, mana: hero.mana };
     if (!add.length) return;
     hop.current = 1;
-    setGains((g) => [...g, ...add]);
-    const ids = add.map((a) => a.id);
-    setTimeout(() => setGains((g) => g.filter((x) => !ids.includes(x.id))), 2000);
+    hopAmp.current = 1;
+    bubble(setGains, add);
   }, [hero.steps, hero.mana]);
-  return { gains, hop };
+  return { gains, hop, hopAmp };
 }
 
 // Today's Just-Right tier, shown over the Hero so the whole town sees real life (sleep, resting HR) shaping the day.
@@ -36,7 +53,25 @@ const QUEST_TAG = { Rest: [Moon, 'Rest day'], Light: [CloudSun, 'Light day'], No
 // In a dungeon the server owns positions. `predict` ({ dirRef, speed, resolve }) moves your own Hero at once with the
 // same acceleration as in town, then eases it onto the server's position, so it feels the same as walking in town.
 // `fxId` makes the body flinch on hits, `down` lays it on the floor, and children ride along (HP bar, rings).
-export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId, down, children }) {
+// A soft lavender halo around Heroes doing a gathering together: the whole town sees that company counts.
+function TogetherAura() {
+  const ring = useRef();
+  useFrame(({ clock }) => {
+    if (!ring.current) return;
+    const t = clock.getElapsedTime();
+    const s = 1 + Math.sin(t * 2.2) * 0.08;
+    ring.current.scale.set(s, s, 1);
+    ring.current.material.opacity = 0.45 + Math.sin(t * 2.2) * 0.15;
+  });
+  return (
+    <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+      <ringGeometry args={[0.85, 1.25, 40]} />
+      <meshBasicMaterial color="#a29cff" transparent opacity={0.5} depthWrite={false} />
+    </mesh>
+  );
+}
+
+export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId, down, children, cheerId }) {
   const ref = useRef();
   const body = useRef();
   const leftLeg = useRef();
@@ -58,7 +93,8 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
   const sendAccum = useRef(0);
   const lastSent = useRef({ x: hero.x, z: hero.z });
   const stridePhase = useRef(0);
-  const { gains, hop } = useGains(hero);
+  const { gains, hop, hopAmp } = useGains(hero, cheerId);
+  const size = useRef(1);
   const lie = useRef(0);
 
   useEffect(() => fxId && fxBus.on((events) => {
@@ -290,7 +326,7 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       const walkBob = 0; // the model's own walk cycle bobs the body
       const novaP = motion.current.novaT > 0 ? 1 - motion.current.novaT / 0.45 : 0;
       const novaHop = novaP > 0 ? Math.sin(novaP * Math.PI) * 0.85 : 0;
-      body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + jump.current.y + walkBob + novaHop;
+      body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 * hopAmp.current + jump.current.y + walkBob + novaHop;
       const targetLean = moving ? speedRatio * 0.14 : 0;
       // Smooth the lean separately; the flip is applied on top so it always
       // sweeps a full turn instead of being dragged by the lean smoothing.
@@ -328,7 +364,11 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       body.current.position.y += pivot * (1 - Math.cos(flip));
       body.current.position.z = pivot * Math.sin(flip) + attackLunge;
       const sq = jump.current.squash;
-      body.current.scale.set(1 + sq, 1 - sq, 1 + sq);
+      // Bigger with Strength for good, and swollen for a minute after live push-ups (hero.pump, server/town.js).
+      const goal = 1 + Math.min(0.15, (hero.strength || 0) * 0.012) + 0.35 * (hero.pump || 0);
+      size.current += (goal - size.current) * Math.min(1, dt * 4);
+      const k = size.current;
+      body.current.scale.set(k * (1 + sq), k * (1 - sq), k * (1 + sq));
     }
 
     // Articulated leg & arm swing
@@ -403,7 +443,8 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       {!preview && hero.linked && hero.quest && !hero.meditating && (
         <Html zIndexRange={[5, 0]} position={[0, 2.7, 0]} center className={`label quest ${hero.quest.toLowerCase()}`}>{(() => { const [I, label] = QUEST_TAG[hero.quest] || []; return I && <><I size={12} weight="fill" /> {label}</>; })()}</Html>
       )}
-      {!preview && hero.meditating && <Html zIndexRange={[5, 0]} position={[0, 2.75, 0]} center className="label calm">Meditating</Html>}
+      {!preview && hero.meditating && <Html zIndexRange={[5, 0]} position={[0, 2.75, 0]} center className={`label calm${hero.together ? ' together' : ''}`}>{hero.together ? 'Meditating together · ×2 XP' : 'Meditating'}</Html>}
+      {!preview && hero.together && <TogetherAura />}
       {!preview && <Html zIndexRange={[5, 0]} position={[0, 2.3, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
         {hero.level > 1 ? `Lv ${hero.level} · ` : ''}{hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
       </Html>}

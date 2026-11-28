@@ -20,7 +20,9 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   cooking: t.number(),
   weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string(),
   quest: t.string(), // today's Just-Right tier (Rest/Light/Normal/Bold), from Watch sleep + resting HR
-  ecus: t.number(), gathering: t.string() }); // the gathering it is in ('meditate', 'runclub' or '')
+  ecus: t.number(), gathering: t.string(),
+  pump: t.number(), // 0..1, swells with live push-ups and settles back
+  together: t.boolean() }); // in a gathering with another real Hero nearby // the gathering it is in ('meditate', 'runclub' or '')
 // Townsfolk (server/paris.js): they walk their routine in their habitat, and everyone sees the same thing.
 const Npc = schema({ name: t.string(), title: t.string(), icon: t.string(), model: t.string(), color: t.string(),
   x: t.number(), z: t.number(), doing: t.string(), sitting: t.boolean(),
@@ -59,6 +61,7 @@ function pickNpcTarget(fromX, fromZ, anchor = null) {
 }
 
 // account (lower-case username) -> the Companion code its Hero last used in town, so the phone can sign in with the game account
+const CAFE_RADIUS = 6; // around Gus's terrace
 export const codeByUser = new Map();
 
 export class TownRoom extends Room {
@@ -249,6 +252,30 @@ export class TownRoom extends Room {
     return id ? this.state.heroes.get(id) : undefined;
   }
 
+  heroByName(username) {
+    const key = String(username || '').trim().toLowerCase();
+    if (!key) return null;
+    let found = null;
+    this.state.heroes.forEach((h) => {
+      if (!found && !h.synthetic && h.name.toLowerCase() === key) found = h;
+    });
+    return found;
+  }
+
+  notifyUser(username, type, payload) {
+    const key = String(username || '').trim().toLowerCase();
+    if (!key) return false;
+    let sent = false;
+    for (const c of this.clients) {
+      const h = this.state.heroes.get(c.sessionId);
+      if (h && !h.synthetic && h.name.toLowerCase() === key) {
+        c.send(type, payload);
+        sent = true;
+      }
+    }
+    return sent;
+  }
+
   // A gathering (server/paris.js): the Hero walks to it and joins in. In the breath circle it sits around
   // Père Anselme on the parvis; in the Run Club it jogs behind Coach Margaux (see tick).
   setGathering(code, id) {
@@ -263,6 +290,37 @@ export class TownRoom extends Room {
   }
 
   setMeditating(code, on) { this.setGathering(code, on ? 'meditate' : ''); }
+
+  // Something real just landed for this Hero: everyone in town sees it jump and hears it.
+  cheer(code, payload) {
+    const id = this.codes.get(code);
+    if (id) this.broadcast('cheer', { id, ...payload });
+  }
+
+  // Live push-ups from the phone: the Hero swells a little with every rep.
+  pump(code, reps) {
+    const hero = this.heroByCode(code);
+    if (hero) hero.pump = Math.min(1, (hero.pump || 0) + 0.08 * reps);
+  }
+
+  // Gus's café: real Heroes standing there get introduced, once per pair per day, and both grow Charisma.
+  introduce() {
+    const day = Math.floor(Date.now() / 86_400_000);
+    if (this.introDay !== day) { this.introDay = day; this.introduced = new Set(); }
+    const here = [];
+    for (const [code, id] of this.codes) {
+      const h = this.state.heroes.get(id);
+      if (h && !h.synthetic && Math.hypot(h.x - PLACES.cafe.x, h.z - PLACES.cafe.z) < CAFE_RADIUS) here.push({ code, name: h.name });
+    }
+    for (let i = 0; i < here.length; i++) for (let j = i + 1; j < here.length; j++) {
+      const [a, b] = [here[i], here[j]].sort((x, y) => x.name.localeCompare(y.name));
+      const key = `${a.code}|${b.code}`;
+      if (this.introduced.has(key)) continue;
+      this.introduced.add(key);
+      this.broadcast('chat', { id: 'gus', name: NPCS.gus.name, npc: true, text: `${a.name}, meet ${b.name}! Sit together, the café crème is on me. Good company is good for you.` });
+      this.onMeet?.(a.code, b.code);
+    }
+  }
 
   heroByName(name) {
     const key = String(name || '').toLowerCase();
@@ -349,6 +407,16 @@ export class TownRoom extends Room {
 
   tick(dt) {
     this.tickNpcs(dt);
+    this.introT = (this.introT || 0) + dt;
+    if (this.introT > 1) { this.introT = 0; this.introduce(); }
+    this.state.heroes.forEach((hero, id) => {
+      if (hero.pump > 0) hero.pump = Math.max(0, hero.pump - dt * 0.015); // a minute or so to settle back
+      let together = false;
+      if (hero.gathering) this.state.heroes.forEach((o, oid) => {
+        if (oid !== id && !o.synthetic && o.gathering === hero.gathering && Math.hypot(o.x - hero.x, o.z - hero.z) < TOGETHER_RADIUS) together = true;
+      });
+      if (hero.together !== together) hero.together = together;
+    });
     const coach = this.state.npcs?.get('margaux');
     let runner = 0;
     this.state.heroes.forEach((hero, id) => {

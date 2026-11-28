@@ -34,6 +34,10 @@ export const ACTIVITIES = {
   meditate: { kind: 'calm', label: 'Meditated', grows: ['intelligence'] },
   quiz: { kind: 'mind', label: 'Quiz answer', grows: ['intelligence'] },
   steps: { kind: 'steps', label: '2,500 steps', as: 'walk', grows: ['dexterity', 'constitution'] },
+  // Live, for the town to see: a little XP every 250 steps, push-ups in sets of 10, meeting people at Gus's café.
+  stride: { kind: 'stride', label: '250 more steps', grows: ['xp'] },
+  pushups: { kind: 'strength', label: '10 push-ups', grows: ['strength'] },
+  meet: { kind: 'meet', label: 'Met someone at the café', grows: ['charisma'], together: true },
 };
 // Workout names as wearables and health stores write them (HealthKit, Health Connect, Thryve) -> an activity above.
 // Any sport we don't know still counts as a walk: Constitution grows from every sport.
@@ -49,10 +53,12 @@ const SPORTS = {
 export const sportActivity = (name) => SPORTS[String(name || '').toLowerCase().replace(/[^a-z]/g, '')] || 'walk';
 
 // How many times a day each kind grows the Hero. Consistency over volume; rest is a valid day.
-export const DAILY_LIMIT = { sport: 2, checkin: 3, rest: 1, calm: 2, mind: 3, steps: 4 };
+export const DAILY_LIMIT = { sport: 2, checkin: 3, rest: 1, calm: 2, mind: 3, steps: 4, stride: 40, strength: 5, meet: 3 }; // stride: 40 x 250 = 10k steps, then rest
 export const WATER_LIMIT = 8;
 const SPORT_XP = 10;
 const CALM_XP = 10;
+const STRIDE_XP = 2;
+const SET_XP = 10;
 const LOG_SIZE = 20;
 
 const today = () => Math.floor(Date.now() / 86_400_000);
@@ -113,7 +119,15 @@ export function logActivity(p, { type, withOthers = false }, day = today()) {
   } else if (a.kind === 'calm') {
     grow('intelligence'); // a calm mind: Père Anselme's breath circle
     if (withOthers) grow('charisma');
-    h.xp += CALM_XP;
+    h.xp += withOthers ? CALM_XP * 2 : CALM_XP; // together counts double
+  } else if (a.kind === 'stride') {
+    h.xp += STRIDE_XP;
+  } else if (a.kind === 'strength') {
+    grow('strength');
+    h.xp += SET_XP;
+  } else if (a.kind === 'meet') {
+    grow('charisma');
+    h.xp += SET_XP;
   } else if (a.kind === 'mind') {
     p.hero = applyDay(h, { dayIndex: day, checkins: { mind: 1 } }, [], false).hero;
   }
@@ -124,7 +138,7 @@ export function logActivity(p, { type, withOthers = false }, day = today()) {
   const after = snapshot(p.hero);
   const gains = Object.fromEntries(Object.keys(after).filter((k) => k !== 'level' && after[k] > before[k]).map((k) => [k, after[k] - before[k]]));
   const unlocked = unlockedIds(p.hero).filter((id) => !unlockedBefore.has(id));
-  const entry = { at: Date.now(), type, label: a.label + (withOthers ? ' with others' : ''), gains, unlocked };
+  const entry = { at: Date.now(), type, label: a.label + (withOthers && !a.together ? ' with others' : ''), gains, unlocked, together: withOthers };
   p.log = [entry, ...p.log].slice(0, LOG_SIZE);
   return { counted: true, entry, gains, leveledUp: after.level > before.level, unlocked };
 }

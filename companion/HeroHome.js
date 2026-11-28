@@ -2,7 +2,7 @@
 // Hero (the 3D Hero, its Attributes, gear and look) · Train (today's Just-Right Quest and what grows each Attribute) ·
 // Learn (the live town quiz written by Claude, and Calm) · Settings (link, permissions, reminders, Apple Watch).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Accelerometer, Pedometer } from 'expo-sensors';
 import * as Haptics from 'expo-haptics';
@@ -142,7 +142,7 @@ export default function HeroHome({ t, scheme, code, server, initial, onUnlink })
     return () => clearInterval(id);
   }, [steps, api, code]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const props = { t, sheet, log, go, api, code, server, steps, motion, setSheet };
+  const props = { t, sheet, log, go, api, code, server, steps, motion, setSheet, handle };
 
   return (
     <View style={styles.fill}>
@@ -385,7 +385,8 @@ function HeroTab({ t, sheet, api, code, server, setSheet }) {
   );
 }
 
-function TrainTab({ t, sheet, log, go, steps, motion }) {
+function TrainTab({ t, sheet, log, go, steps, motion, api, code, handle }) {
+  const [pushing, setPushing] = useState(false);
   const [together, setTogether] = useState(false);
   const act = (id) => sheet.activities.find((a) => a.id === id);
   const toNext = steps === null ? null : STEP_MILESTONE - (steps % STEP_MILESTONE);
@@ -439,7 +440,8 @@ function TrainTab({ t, sheet, log, go, steps, motion }) {
         {motion === 'ok' && steps !== null ? (
           <>
             <Text style={[styles.bigNumber, { color: t.text }]}>{steps.toLocaleString()}</Text>
-            <Text style={[styles.small, { color: t.text }]}>{toNext.toLocaleString()} more steps grow Dexterity and Constitution</Text>
+            <Text style={[styles.small, { color: t.text }]}>Every 250 steps: +2 XP and your Hero cheers in town · {(250 - (steps % 250)).toLocaleString()} to go</Text>
+            <Text style={[styles.tiny, { color: t.muted }]}>{toNext.toLocaleString()} more steps grow Dexterity and Constitution</Text>
           </>
         ) : motion === 'pending' ? (
           <View style={[styles.skeleton, { backgroundColor: t.line }]} />
@@ -449,6 +451,17 @@ function TrainTab({ t, sheet, log, go, steps, motion }) {
           </Pressable>
         )}
       </View>
+
+      <Pressable onPress={() => setPushing(true)} accessibilityRole="button"
+        style={({ pressed }) => [styles.stepsCard, { backgroundColor: t.surface, borderWidth: 1, borderColor: t.line, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+        <View style={styles.inline}>
+          <Barbell size={20} color={t.accent} weight="fill" />
+          <Text style={[styles.label, styles.flex, { color: t.text }]}>Push-ups, live in town</Text>
+          <Text style={[styles.label, { color: t.accent }]}>Start</Text>
+        </View>
+        <Text style={[styles.small, { color: t.muted }]}>Phone on the floor, touch it with your nose on each rep. Your Hero swells in town as you go; every 10 is +1 STR.</Text>
+      </Pressable>
+      <PushupCounter t={t} open={pushing} onClose={() => setPushing(false)} api={api} code={code} handle={handle} />
 
       <View style={styles.between}>
         <Text style={[styles.h2, { color: t.text }]}>What grows each Attribute</Text>
@@ -508,6 +521,34 @@ function TrainTab({ t, sheet, log, go, steps, motion }) {
         </View>
       ))}
     </>
+  );
+}
+
+// Nose-tap push-up counter: the whole screen is the button. Each rep goes to the town at once (POST /pushups).
+function PushupCounter({ t, open, onClose, api, code, handle }) {
+  const [today, setToday] = useState(null);
+  const [session, setSession] = useState(0);
+  const rep = () => {
+    setSession((n) => n + 1);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    api(`/api/companion/${code}/pushups`, { reps: 1 }).then((r) => {
+      setToday(r.today);
+      if (r.set) handle({ ...r.set, sheet: r.sheet });
+    }).catch(() => {});
+  };
+  const close = () => { setSession(0); onClose(); };
+  return (
+    <Modal visible={open} animationType="slide" onRequestClose={close}>
+      <Pressable onPress={rep} style={[styles.fill, styles.pushPad, { backgroundColor: t.accent }]} accessibilityRole="button" accessibilityLabel="Count one push-up">
+        <Text style={[styles.pushHint, { color: t.onAccent }]}>Touch with your nose</Text>
+        <Text style={[styles.pushCount, { color: t.onAccent }]}>{session}</Text>
+        <Text style={[styles.label, { color: t.onAccent }]}>{today === null ? 'Every 10 is +1 Strength' : `${today} today · ${10 - (today % 10)} to the next +1 STR`}</Text>
+        <Text style={[styles.small, { color: t.onAccent, opacity: 0.85, textAlign: 'center' }]}>Knees down is great too. Stop whenever you like.</Text>
+      </Pressable>
+      <Pressable onPress={close} style={[styles.pushDone, { backgroundColor: t.surface }]} accessibilityRole="button">
+        <Text style={[styles.label, { color: t.text }]}>Done</Text>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -682,6 +723,10 @@ const styles = StyleSheet.create({
   questTitle: { fontFamily: F.bold, fontSize: 26, letterSpacing: -0.4 },
   questChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingVertical: 8, paddingHorizontal: 12 },
   stepsCard: { borderRadius: 24, padding: 18, gap: 6 },
+  pushPad: { alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 },
+  pushHint: { fontFamily: F.semi, fontSize: 18, opacity: 0.9 },
+  pushCount: { fontFamily: F.bold, fontSize: 140, lineHeight: 150, fontVariant: ['tabular-nums'] },
+  pushDone: { position: 'absolute', bottom: 48, alignSelf: 'center', borderRadius: 999, paddingVertical: 16, paddingHorizontal: 48 },
   bigNumber: { fontFamily: F.bold, fontSize: 44, letterSpacing: -1, fontVariant: ['tabular-nums'] },
   skeleton: { height: 44, width: 140, borderRadius: 14 },
   togetherRow: { borderWidth: 1, borderRadius: 24, padding: 12 },

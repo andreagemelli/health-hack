@@ -15,7 +15,8 @@ import { TownWorld } from './TownWorld.jsx';
 import { WorldMinimap } from './WorldMinimap.jsx';
 import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
-import { fxBus, isMuted, playFxSounds, setMuted, sfx } from './fx.js';
+import { FriendsModal } from './FriendsModal.jsx';
+import { fxBus, isMuted, playFxSounds, setMuted, sfx, cheerBus } from './fx.js';
 import { BeerStein, Brain, ChartBar, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
@@ -253,6 +254,8 @@ function App() {
   const [entering, setEntering] = useState(null);
   const [connecting, setConnecting] = useState(hasStoredToken);
   const [flashMsg, setFlashMsg] = useState('');
+  const [friendReqCount, setFriendReqCount] = useState(0);
+  const [liveInvite, setLiveInvite] = useState(null); // { from, biome, partyCode }
   const [muted, setMutedState] = useState(isMuted);
   const toggleMute = () => { setMuted(!muted); setMutedState(!muted); };
 
@@ -301,6 +304,7 @@ function App() {
       if (k === 'c') { setActiveModal((m) => (m === 'hero' ? null : 'hero')); return; }
       if (k === 'm') { setActiveModal((m) => (m === 'dungeon' ? null : 'dungeon')); return; }
       if (k === 'q') { setActiveModal((m) => (m === 'quest' ? null : 'quest')); return; }
+      if (k === 'f') { setActiveModal((m) => (m === 'friends' ? null : 'friends')); return; }
       if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'e'].includes(k)) {
         if (k === ' ') {
           e.preventDefault();
@@ -458,7 +462,7 @@ function App() {
         s.loot?.forEach((l, id) => {
           nextLoot[id] = { kind: l.kind, x: l.x, z: l.z };
         });
-        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, countdown: s.countdown, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
+        setDungeonState({ biome: s.biome, partyCode: s.partyCode || '', wave: s.wave, score: s.score, status: s.status, countdown: s.countdown, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
       });
       dr.onLeave(() => {
         setDungeonRoom((cur) => (cur === dr ? null : cur));
@@ -575,6 +579,7 @@ function App() {
         code,
         player,
       });
+      r.onMessage('cheer', (m) => cheerBus.emit(m)); // any Hero in town: jump, bubble, sound (Hero.jsx)
       r.onMessage('code', (c) => { // an account's own Hero code (e.g. created on the phone) wins over this browser's
         setCode(c);
         try { localStorage.setItem('pairingCode', c); } catch {}
@@ -603,10 +608,57 @@ function App() {
     }
   };
 
+  const pendingInviteRef = useRef((() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      const biome = q.get('dungeon');
+      const party = (q.get('party') || '').toUpperCase().slice(0, 12);
+      return biome && BIOME_THEMES[biome] ? { biome, party } : null;
+    } catch { return null; }
+  })());
+
   useEffect(() => {
     if (hasStoredToken && !room) join();
   }, []);
   useEffect(() => () => room?.leave(), [room]);
+
+  // Real-time friend notifications (requests, cheers, dungeon invites) while in town.
+  useEffect(() => {
+    if (!room) return;
+    const refreshCount = () => {
+      const token = localStorage.getItem('health_hack_token') || '';
+      if (!token) return;
+      fetch('/api/friends', { headers: { Authorization: `Bearer ${token}` } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d?.incoming) setFriendReqCount(d.incoming.length); })
+        .catch(() => {});
+    };
+    refreshCount();
+    const offFriend = room.onMessage('friend_event', (ev) => {
+      if (ev.kind === 'request') {
+        setFlashMsg(`${ev.from} sent you a friend request!`);
+        refreshCount();
+      } else if (ev.kind === 'accepted') {
+        setFlashMsg(`${ev.from} accepted your friend request!`);
+        refreshCount();
+      } else if (ev.kind === 'cheer') {
+        setFlashMsg(`${ev.from} ${ev.text || 'cheered you on!'}`);
+      }
+    });
+    const offInvite = room.onMessage('dungeon_invite', (inv) => {
+      setLiveInvite(inv);
+    });
+    return () => { offFriend?.(); offInvite?.(); };
+  }, [room]);
+
+  // If opened from a friend's shared dungeon invite link, drop straight into their run once in town!
+  useEffect(() => {
+    const inv = pendingInviteRef.current;
+    if (!room || !inv || dungeonRoom) return;
+    pendingInviteRef.current = null;
+    try { history.replaceState(null, '', location.pathname); } catch {}
+    enterDungeon(inv.biome, inv.party);
+  }, [room, dungeonRoom]);
 
   const walkTo = (point) => {
     const target = resolveCollision(point.x, point.z);
@@ -779,8 +831,14 @@ function App() {
                 <span className="hb-lbl">Quests</span>
                 <kbd>Q</kbd>
               </button>
-              <button type="button" className={`hb-btn${activeModal === 'stats' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('stats'); }}>
+              <button type="button" className={`hb-btn${activeModal === 'friends' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('friends'); setFriendReqCount(0); }}>
                 <span className="hb-icon"><UsersThree size={22} weight="fill" /></span>
+                <span className="hb-lbl">Friends</span>
+                <kbd>F</kbd>
+                {friendReqCount > 0 && <span className="hb-dot">{friendReqCount}</span>}
+              </button>
+              <button type="button" className={`hb-btn${activeModal === 'stats' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('stats'); }}>
+                <span className="hb-icon"><ChartBar size={22} weight="fill" /></span>
                 <span className="hb-lbl">Roster</span>
               </button>
               <button type="button" className={`hb-btn${activeModal === 'shop' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('shop'); }}>
@@ -801,6 +859,14 @@ function App() {
           {/* Unified Modals (only one open at a time, Escape closes any) */}
           {activeModal === 'hero' && mine && <HeroMenu hero={mine} code={code} onClose={() => setActiveModal(null)} />}
           <DungeonPickerModal open={activeModal === 'dungeon'} level={mine?.level || 1} onClose={() => setActiveModal(null)} onJoin={enterDungeon} />
+          <FriendsModal
+            open={activeModal === 'friends'}
+            onClose={() => setActiveModal(null)}
+            myName={mine?.name || name}
+            heroes={heroes}
+            onJoinDungeon={enterDungeon}
+            onFlash={setFlashMsg}
+          />
           <QuestModal open={activeModal === 'quest'} onClose={() => setActiveModal(null)} hero={mine} code={code} onOpenCompanion={() => setActiveModal('companion')} />
           <StatsModal open={activeModal === 'stats'} onClose={() => setActiveModal(null)} profile={profile} heroes={heroes} />
           <DemoModal open={activeModal === 'demo'} onClose={() => setActiveModal(null)} />
@@ -829,6 +895,28 @@ function App() {
             </div>
           )}
         </>
+      )}
+      {liveInvite && !inDungeon && (
+        <div className="invite-banner" role="alert">
+          <div>
+            <strong>{liveInvite.from} invited you to {BIOME_THEMES[liveInvite.biome]?.name || liveInvite.biome}</strong>
+            <small>{liveInvite.partyCode ? `Party Code ${liveInvite.partyCode}` : 'Co-op Dungeon Run (+15% ATK)'}</small>
+          </div>
+          <div className="invite-banner-btns">
+            <button
+              type="button"
+              className="join-run-btn"
+              onClick={() => {
+                const { biome, partyCode } = liveInvite;
+                setLiveInvite(null);
+                enterDungeon(biome, partyCode);
+              }}
+            >
+              Join Now
+            </button>
+            <button type="button" className="coop-btn" onClick={() => setLiveInvite(null)}>Dismiss</button>
+          </div>
+        </div>
       )}
       {flashMsg && <div className="toast">{flashMsg}</div>}
     </>
