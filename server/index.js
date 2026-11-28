@@ -19,6 +19,7 @@ import { NPCS, GATHERINGS } from './paris.js';
 import { buy, give } from './shop.js';
 import { createQuiz } from './quiz.js';
 import { createCircle, stepMilestones, strides } from './meditation.js';
+import { buildSyntheticHeroes, loadSyntheticFromDir, parseWearableProfiles } from './synthetic.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -514,6 +515,33 @@ app.post('/api/companion/:code/look', companion, (req, res) => {
   res.json(sheet(req));
 });
 
+// Runtime wearable dataset seeding for Synthetic Heroes (never committed to git; loaded from disk or pushed from laptop).
+const wearableDir = process.env.WEARABLE_DATA_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'context', 'data', 'thryve');
+let syntheticState = loadSyntheticFromDir(wearableDir);
+
+const seedSummary = () => ({
+  source: syntheticState.source,
+  count: syntheticState.heroes.length,
+  heroes: syntheticState.heroes.map((h) => ({
+    name: h.name, level: h.level, heroClass: h.heroClass, quest: h.quest, steps: h.steps, homeZone: h.homeZone,
+  })),
+});
+
+app.get('/api/seed/synthetic', (_req, res) => res.json(seedSummary()));
+app.post('/api/seed/synthetic', express.json({ limit: '2mb' }), (req, res) => {
+  const expected = process.env.SEED_TOKEN || '';
+  if (expected) {
+    const auth = String(req.headers.authorization || '');
+    if (auth !== `Bearer ${expected}`) return res.status(401).json({ error: 'unauthorized' });
+  }
+  const raw = req.body?.profiles ?? req.body?.csv ?? req.body;
+  const parsed = parseWearableProfiles(raw);
+  if (parsed.length === 0) return res.status(400).json({ error: 'no wearable profiles found in payload' });
+  syntheticState = { source: 'api-seed', heroes: buildSyntheticHeroes(parsed) };
+  town?.loadSyntheticHeroes(syntheticState.heroes);
+  res.json(seedSummary());
+});
+
 // Dev (`npm run dev`): Vite runs inside this server, one port, hot reload. Prod serves the built dist/.
 if (process.env.NODE_ENV === 'production') {
   app.use(express.static(dist));
@@ -528,6 +556,7 @@ const httpServer = http.createServer(app);
 const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }), greet: false });
 gameServer.define('town', TownRoom).on('create', (room) => {
   town = room;
+  room.loadSyntheticHeroes(syntheticState.heroes);
   room.npcReply = async (npc, text) => (await npcReply(npc, text)).reply;
   room.onMeet = (a, b) => { reward(a, 'meet', true); reward(b, 'meet', true); }; // Gus introduced them at his café
   room.onHeroJoined = (name, color) =>
