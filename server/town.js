@@ -214,6 +214,30 @@ export class TownRoom extends Room {
     return id ? this.state.heroes.get(id) : undefined;
   }
 
+  heroByName(username) {
+    const key = String(username || '').trim().toLowerCase();
+    if (!key) return null;
+    let found = null;
+    this.state.heroes.forEach((h) => {
+      if (!found && !h.synthetic && h.name.toLowerCase() === key) found = h;
+    });
+    return found;
+  }
+
+  notifyUser(username, type, payload) {
+    const key = String(username || '').trim().toLowerCase();
+    if (!key) return false;
+    let sent = false;
+    for (const c of this.clients) {
+      const h = this.state.heroes.get(c.sessionId);
+      if (h && !h.synthetic && h.name.toLowerCase() === key) {
+        c.send(type, payload);
+        sent = true;
+      }
+    }
+    return sent;
+  }
+
   // A gathering (server/paris.js): the Hero walks to it and joins in. In the breath circle it sits around
   // Père Anselme on the parvis; in the Run Club it jogs behind Coach Margaux (see tick).
   setGathering(code, id) {
