@@ -147,20 +147,26 @@ const STEPS = [
 function AppSection() {
   return (
     <section className="wrap app" id="app">
-      <Reveal className="app-copy">
-        <h2>Carry your Hero in your pocket.</h2>
-        <p>The Companion counts your steps, logs a glass of water and keeps your Hero in sync with town. Only today's total leaves your phone.</p>
-        <Cta href={APP_URL}>Get the app</Cta>
-        <small>iPhone today. Android is next.</small>
+      <div className="app-main">
+        <Reveal className="app-copy">
+          <h2>Carry your Hero in your pocket.</h2>
+          <p>The Companion counts your steps, logs a glass of water and keeps your Hero in sync with town. Only today's total leaves your phone.</p>
+          <Cta href={APP_URL}>Get the app</Cta>
+          <small>iPhone today. Android is next.</small>
+        </Reveal>
+        <ol className="steps">
+          {STEPS.map(({ Icon, title, text }, i) => (
+            <Reveal as="li" key={title} delay={i * 90}>
+              <span className="step-icon"><Icon size={26} weight="duotone" aria-hidden /></span>
+              <div><h3>{title}</h3><p>{text}</p></div>
+            </Reveal>
+          ))}
+        </ol>
+      </div>
+      <Reveal className="phones" delay={150}>
+        <img src="/img/phone-hero.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Hero tab: your character, level, XP bar and six attribute tiles." />
+        <img src="/img/phone-look.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Look tab: skin, hair style, hair colour and tunic pickers." />
       </Reveal>
-      <ol className="steps">
-        {STEPS.map(({ Icon, title, text }, i) => (
-          <Reveal as="li" key={title} delay={i * 90}>
-            <span className="step-icon"><Icon size={26} weight="duotone" aria-hidden /></span>
-            <div><h3>{title}</h3><p>{text}</p></div>
-          </Reveal>
-        ))}
-      </ol>
     </section>
   );
 }

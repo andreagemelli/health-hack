@@ -105,6 +105,10 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 
 /* Companion */
 .app { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(28px, 6vw, 96px); align-items: center; }
+.app-main { display: grid; gap: 44px; }
+.phones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.phones img { border-radius: var(--r-card); border: 1px solid var(--line); box-shadow: 0 32px 60px -28px rgb(var(--shadow) / 0.5); }
+.phones img:nth-child(2) { transform: translateY(44px); }
 .app-copy p { margin: 18px 0 28px; }
 .app-copy small { display: block; margin-top: 14px; color: var(--muted); font-weight: 600; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
@@ -137,6 +141,7 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 @media (max-width: 900px) {
   .nav nav { display: none; }
   .hero, .quest-grid, .gear, .app { grid-template-columns: 1fr; }
+  .phones { max-width: 460px; padding-bottom: 44px; }
   .hero { padding-block: 32px 48px; }
   .bento { grid-template-columns: repeat(2, 1fr); }
   .c3, .c2 { grid-column: span 1; } .c6 { grid-column: span 2; }
