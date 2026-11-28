@@ -117,6 +117,7 @@ function GameOver({ state, myId, best, onRestart, onLeave }) {
           <div><b>{state.score}</b><span>Score</span></div>
           <div><b>{me?.kills ?? 0}</b><span>Your defeats</span></div>
           <div><b>{(me?.dealt ?? 0).toLocaleString()}</b><span>Damage dealt</span></div>
+          <div><b>🪙 {me?.earned ?? 0}</b><span>Écus for the Boutique</span></div>
         </div>
         {party.length > 1 && (
           <div className="over-party">
@@ -223,6 +224,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
           <div className="zone-banner"><span className="zone-dot" />{BIOME_THEMES[state.biome]?.name || 'Dungeon'}</div>
           <div className="dungeon-wave"><b>Wave {state.wave}</b><span>{state.status === 'active' ? `${enemiesLeft} left` : state.status === 'intermission' ? 'cleared' : 'ended'}</span></div>
           <div className="dungeon-score"><span>Score</span><b>{state.score}</b></div>
+          <div className="dungeon-score"><span>Écus</span><b>🪙 {me?.earned ?? 0}</b></div>
         </div>
       </div>
 
@@ -313,7 +315,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
             </button>
           </nav>
           <div className="controls-strip">
-            {isTouch ? 'Pad Move · Switch Weapons · Parry reflects bolts' : 'WASD Move · 1/2/3 Weapons · J Strike · Q Parry/Reflect · E Weapon Dash · Space Nova'}
+            {isTouch ? 'Pad Move · Switch Weapons · Parry reflects bolts' : 'WASD Move · 1/2/3 Weapons · J Strike · Q Parry/Reflect · E Dash · Space Nova (Écus on spell kills)'}
           </div>
         </div>
       )}

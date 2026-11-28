@@ -263,15 +263,19 @@ function ArenaLoot({ loot }) {
     g.children[0].rotation.y = t * 2.5;
   });
   const [start] = useState(() => [loot.x, 0, loot.z]);
+  const coin = loot.kind === 'coin'; // an Écu from a spell kill
+  const c = coin ? '#ffd166' : '#4ade80';
   return (
     <group ref={ref} position={start}>
       <group>
-        <mesh><octahedronGeometry args={[0.22, 0]} /><meshBasicMaterial color="#4ade80" /></mesh>
-        <mesh><octahedronGeometry args={[0.34, 0]} /><meshBasicMaterial color="#86efac" transparent opacity={0.35} /></mesh>
+        {coin
+          ? <mesh rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[0.24, 0.24, 0.06, 18]} /><meshStandardMaterial color={c} metalness={0.8} roughness={0.25} emissive="#b7791f" emissiveIntensity={0.4} /></mesh>
+          : <mesh><octahedronGeometry args={[0.22, 0]} /><meshBasicMaterial color={c} /></mesh>}
+        <mesh><octahedronGeometry args={[0.34, 0]} /><meshBasicMaterial color={coin ? '#fde68a' : '#86efac'} transparent opacity={0.35} /></mesh>
       </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
         <ringGeometry args={[0.28, 0.4, 24]} />
-        <meshBasicMaterial color="#4ade80" transparent opacity={0.5} />
+        <meshBasicMaterial color={c} transparent opacity={0.5} />
       </mesh>
     </group>
   );
@@ -763,7 +767,8 @@ function EffectsLayer({ myId }) {
         const boss = e.k === 'boss';
         add.push({ id, type: 'burst', x: e.x, z: e.z, n: boss ? 26 : 10, speed: boss ? 6 : 3.5, size: boss ? 0.2 : 0.13, life: boss ? 1.1 : 0.6, color: ENEMY_COLORS[e.k] || '#fff' });
         add.push({ id: ++fxSeq, type: 'ring', x: e.x, z: e.z, radius: boss ? 6 : 1.6, color: boss ? '#fbbf24' : '#ffffff' });
-      } else if (e.t === 'loot') add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: '+25', heal: true });
+      } else if (e.t === 'loot' && e.k !== 'coin') add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: '+25', heal: true });
+      else if (e.t === 'ecus' && e.id === myId) add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: `+${e.n} 🪙`, crit: true });
       else if (e.t === 'nova') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 5, color: '#ffd166' });
       else if (e.t === 'slash') add.push({ id, type: 'slash', x: e.x, z: e.z, a: e.a || 0, r: e.r || 3.6, heavy: e.heavy });
       else if (e.t === 'blast') {

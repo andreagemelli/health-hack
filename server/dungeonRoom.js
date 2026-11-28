@@ -4,6 +4,7 @@ import { verifyToken } from './auth.js';
 import { profiles } from './profile.js';
 import { GEAR_BY_ID } from './gear.js';
 import { UPGRADES } from './upgrades.js';
+import { ECUS, earn } from './shop.js';
 import { deriveHeroStats } from './stats.js';
 
 export { UPGRADES };
@@ -87,6 +88,7 @@ const DungeonHero = schema({
   combo: t.number(), // 0..3 combo step
   parryCd: t.number(),
   parryActive: t.number(),
+  earned: t.number(), // Écus earned this run (waves cleared, coins from spell kills)
   upgrades: t.string(), // comma-separated picks this run
   choices: t.string(), // comma-separated pending offer, '' when none
 });
@@ -112,7 +114,7 @@ const Projectile = schema({
 });
 
 const Loot = schema({
-  kind: t.string(), // 'heal'
+  kind: t.string(), // 'heal' | 'coin' (an Écu, dropped by spell kills)
   x: t.number(),
   z: t.number(),
 });
@@ -177,6 +179,8 @@ export class DungeonRoom extends Room {
   hurtAcc = new Map();
   slams = []; // telegraphed boss AoE slams: { x, z, r, t }
   bossSlamCd = 4.2;
+  codes = new Map(); // sessionId -> Companion code, to pay Écus into the Hero's profile
+  spellIds = new Set(); // projectiles fired by a spell
   fx = [];
   nextId = 1;
   intermissionTime = 0;
@@ -231,6 +235,7 @@ export class DungeonRoom extends Room {
     const weaponKind = ['sword', 'bow', 'staff'].includes(equippedWeapon?.kind) ? equippedWeapon.kind : 'sword';
     const derived = deriveHeroStats(prof?.hero || {});
     const { maxHp, damage, speed, crit, fireDelay, pierce, abilityCd, startShield } = derived;
+    if (code) this.codes.set(client.sessionId, code);
 
     const angle = Math.random() * Math.PI * 2;
     const spawn = resolveArenaPos(Math.cos(angle) * 2.4, Math.sin(angle) * 2.4, this.biomeCfg.pillars);
@@ -260,6 +265,7 @@ export class DungeonRoom extends Room {
       combo: 0,
       parryCd: 0,
       parryActive: 0,
+      earned: 0,
       upgrades: '',
       choices: '',
     });
@@ -277,6 +283,18 @@ export class DungeonRoom extends Room {
     this.fireTimers.delete(client.sessionId);
     this.baseStats.delete(client.sessionId);
     this.hurtAcc.delete(client.sessionId);
+    this.codes.delete(client.sessionId);
+  }
+
+  // Écus go straight into the Hero's profile, so the Boutique and the phone see them at once.
+  pay(sessionId, n) {
+    const hero = this.state.heroes.get(sessionId);
+    const p = profiles.get(this.codes.get(sessionId));
+    if (!hero || !p || n <= 0) return;
+    earn(p.hero, n);
+    hero.earned += n;
+    this.emit({ t: 'ecus', id: sessionId, n, x: hero.x, z: hero.z });
+    this.onEarn?.(this.codes.get(sessionId));
   }
 
   emit(event) {
@@ -303,6 +321,7 @@ export class DungeonRoom extends Room {
     this.state.countdown = 0;
     this.state.enemies.clear();
     this.state.projectiles.clear();
+    this.spellIds.clear();
     this.state.loot.clear();
     this.enemyFireTimers.clear();
     this.pierced.clear();
@@ -475,7 +494,8 @@ export class DungeonRoom extends Room {
     const shots = base.novaShots || 8;
     for (let i = 0; i < shots; i++) {
       const a = (i / shots) * Math.PI * 2;
-      this.spawnProjectile(hero.x, hero.z, Math.cos(a) * PROJ_SPEED, Math.sin(a) * PROJ_SPEED, false, '#ffd166', hero.damage, hero.pierce, sessionId);
+      const id = this.spawnProjectile(hero.x, hero.z, Math.cos(a) * PROJ_SPEED, Math.sin(a) * PROJ_SPEED, false, '#ffd166', hero.damage, hero.pierce, sessionId);
+      this.spellIds.add(id);
     }
     this.emit({ t: 'nova', id: sessionId, x: hero.x, z: hero.z });
     return true;
@@ -538,7 +558,7 @@ export class DungeonRoom extends Room {
     }
   }
 
-  killEnemy(eid, enemy, killerId) {
+  killEnemy(eid, enemy, killerId, bySpell = false) {
     this.state.enemies.delete(eid);
     this.enemyFireTimers.delete(eid);
     this.state.score += enemy.kind === 'boss' ? 10 : 1;
@@ -552,6 +572,11 @@ export class DungeonRoom extends Room {
       const pos = resolveArenaPos(enemy.x + Math.cos(a) * r, enemy.z + Math.sin(a) * r, this.biomeCfg.pillars);
       const id = `l-${this.nextId++}`;
       this.state.loot.set(id, new Loot({ kind: 'heal', x: pos.x, z: pos.z }));
+      this.lootTtl.set(id, LOOT_TTL);
+    }
+    if (bySpell && killer) { // a spell kill drops an Écu
+      const id = `l-${this.nextId++}`;
+      this.state.loot.set(id, new Loot({ kind: 'coin', x: enemy.x, z: enemy.z }));
       this.lootTtl.set(id, LOOT_TTL);
     }
   }
@@ -740,8 +765,11 @@ export class DungeonRoom extends Room {
       });
       if (!best) return;
       if (bestD < 0.9) {
-        const orbHeal = this.baseStats.get(bestId)?.healOrb || 25;
-        best.hp = Math.min(best.maxHp, best.hp + orbHeal);
+        if (l.kind === 'coin') this.pay(bestId, ECUS.spellKill);
+        else {
+          const orbHeal = this.baseStats.get(bestId)?.healOrb || 25;
+          best.hp = Math.min(best.maxHp, best.hp + orbHeal);
+        }
         this.state.loot.delete(lid);
         this.lootTtl.delete(lid);
         this.emit({ t: 'loot', id: bestId, k: l.kind, x: l.x, z: l.z });
@@ -775,7 +803,9 @@ export class DungeonRoom extends Room {
 
   clearWave() {
     this.state.score += this.state.wave * 2;
+    this.state.heroes.forEach((_h, id) => this.pay(id, ECUS.wave * this.state.wave)); // deeper waves pay more
     this.state.projectiles.clear();
+    this.spellIds.clear();
     this.pierced.clear();
     this.owners.clear();
     this.state.heroes.forEach((h, id) => {
@@ -934,7 +964,7 @@ export class DungeonRoom extends Room {
         e.hp -= dmg;
         if (owner) owner.dealt += dmg;
         this.emit({ t: 'hit', x: e.x, z: e.z, a: dmg, c: crit ? 1 : 0 });
-        if (e.hp <= 0) this.killEnemy(eid, e, ownerId);
+        if (e.hp <= 0) this.killEnemy(eid, e, ownerId, this.spellIds.has(pid));
         // Staff Arcane Orbs explode on impact for AoE splash damage!
         if (p.kind === 'orb') {
           this.emit({ t: 'blast', x: p.x, z: p.z, r: 2.5 });
@@ -976,6 +1006,7 @@ export class DungeonRoom extends Room {
       this.state.projectiles.delete(pid);
       this.pierced.delete(pid);
       this.owners.delete(pid);
+      this.spellIds.delete(pid);
     }
 
     if (this.state.enemies.size === 0) this.clearWave();

@@ -1,0 +1,222 @@
+// Talking to the townsfolk and shopping at the Boutique. Rules and numbers live in server/ (paris.js, shop.js).
+import { useEffect, useState } from 'react';
+import { NPCS, GATHERINGS } from '../server/paris.js';
+import { ACTIVITIES } from '../server/profile.js';
+import { ATTRIBUTE_INFO } from '../server/hero.js';
+
+const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) }));
+
+// "+1 INT · +5 Écus": the same wording as the Companion's gainLabels.
+export const gainText = (gains = {}) => Object.entries(gains).map(([k, v]) => {
+  if (k === 'xp') return `+${v} XP`;
+  if (k === 'ecus') return `+${v} Écus`;
+  if (k === 'mana') return `+${v} Mana`;
+  if (k === 'cooking') return `+${v} Cooking`;
+  return `+${v} ${ATTRIBUTE_INFO[k]?.short ?? k}`;
+}).join(' · ');
+
+const growsText = (type) => ACTIVITIES[type].grows.map((g) => ATTRIBUTE_INFO[g]?.short ?? g[0].toUpperCase() + g.slice(1)).join(' ');
+
+// A gathering: join, stay for the proof (a calm minute, or real steps from the Companion), finish together.
+function Gathering({ id, code, onStatus }) {
+  const g = GATHERINGS[id];
+  const [st, setSt] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const tick = () => fetch(`/api/gather/${id}/status?code=${encodeURIComponent(code)}`).then((r) => r.json()).then((s) => live && setSt(s)).catch(() => {});
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => { live = false; clearInterval(t); };
+  }, [id, code]);
+
+  const act = async (action) => {
+    setBusy(true);
+    try {
+      const d = await post(`/api/gather/${id}/${action}`, { code });
+      if (action === 'start') { setSt(d); onStatus(g.minSteps ? 'You joined the club. Walk or jog at your own pace: your Companion counts the steps.' : 'Sit, breathe in for 4 and out for 6. One minute is the whole practice.'); }
+      else if (d.counted) onStatus(`Done${d.withOthers ? ', together' : ''}! ${gainText(d.gains)}`);
+      else if (d.reason === 'steps') onStatus(`${d.steps} of ${d.minSteps} steps so far. Keep going with the club, or leave: resting is fine too.`);
+      else if (d.reason === 'too short') onStatus('Stopped early: nothing lost. Come back any time.');
+      else onStatus(d.error || 'See you next time.');
+    } catch {
+      onStatus('Could not reach the town, try again in a moment.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const inIt = st?.meditating;
+  const pct = !inIt ? 0 : g.minSteps ? (st.steps / g.minSteps) * 100 : (st.elapsedMs / g.minMs) * 100;
+  const ready = inIt && pct >= 100;
+  return (
+    <div className="gathering">
+      <div className="gathering-head">
+        <b>{g.label}</b>
+        <small>{st?.others?.length ? `With ${st.others.join(', ')}` : 'Nobody else yet: invite a friend over'}</small>
+      </div>
+      {inIt && (
+        <div className="gauge mana"><i style={{ width: `${Math.min(100, pct)}%` }} />
+          <em>{g.minSteps ? `${st.steps} / ${g.minSteps} steps` : `${Math.floor(st.elapsedMs / 1000)}s / ${g.minMs / 1000}s`}</em>
+        </div>
+      )}
+      <div className="row">
+        {!inIt && <button type="button" disabled={busy} onClick={() => act('start')}>{g.minSteps ? '👟 Join the run' : '🕯️ Join the circle'}</button>}
+        {inIt && <button type="button" disabled={busy || !ready} onClick={() => act('finish')}>{ready ? '✨ Finish' : g.minSteps ? 'Keep moving…' : 'Breathing…'}</button>}
+        {inIt && <button type="button" className="ghost" disabled={busy} onClick={() => act('leave')}>Leave</button>}
+      </div>
+    </div>
+  );
+}
+
+export function NpcModal({ id, live, code, onClose, onOpen }) {
+  const def = NPCS[id];
+  const [reply, setReply] = useState(() => def.lines[0]);
+  const [text, setText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState('');
+
+  const ask = async (e) => {
+    e.preventDefault();
+    if (!text.trim() || loading) return;
+    document.activeElement?.blur?.(); // hand the keyboard back to the game
+    setLoading(true);
+    try {
+      const d = await post('/api/npc', { npc: id, message: text });
+      setReply(d.reply || def.lines[1]);
+    } catch {
+      setReply(`${def.name} is busy for a moment, try again soon.`);
+    } finally {
+      setLoading(false);
+      setText('');
+    }
+  };
+
+  const doAct = async (type) => {
+    try {
+      const d = await post(`/api/npc/${id}/do`, { code, type });
+      if (!d.ok) return setStatus(d.error || 'Link your Hero first.');
+      setStatus(d.counted ? `${d.entry.label}: ${gainText(d.gains)}` : d.message);
+    } catch {
+      setStatus('Could not reach the town.');
+    }
+  };
+
+  return (
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <form className="rpg-modal npc-modal" onSubmit={ask} style={{ '--npc': def.color }}>
+        <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
+        <div className="rpg-modal-head">
+          <strong>{def.icon} {def.name}</strong>
+          <small>{def.title}{live?.doing ? ` · ${live.doing}` : ''}</small>
+        </div>
+        <p className="rpg-callout" style={{ borderLeftColor: def.color }}>{loading ? '…' : reply}</p>
+        <div className="row">
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Talk to ${def.name}…`} maxLength={300} />
+          <button type="submit" style={{ flex: 'none', padding: '10px 20px' }} disabled={loading}>Say</button>
+        </div>
+
+        <div className="npc-service">
+          {def.acts?.map((type) => (
+            <button type="button" key={type} onClick={() => doAct(type)}>
+              {ACTIVITIES[type].label} <small>{growsText(type)}</small>
+            </button>
+          ))}
+          {def.gathering && <Gathering id={def.gathering} code={code} onStatus={setStatus} />}
+          {def.shop && <button type="button" onClick={() => onOpen('shop')}>🛍️ Open the Boutique</button>}
+          {def.quest && <button type="button" onClick={() => onOpen('quest')}>📜 Today's Quest</button>}
+        </div>
+        {(def.acts || def.gathering) && (
+          <p className="npc-hint">With another Hero here at the same time it counts as together: +1 Charisma and +5 Écus each.</p>
+        )}
+        {status && <p className="rpg-status">{status}</p>}
+      </form>
+    </div>
+  );
+}
+
+// Madame Colette's Boutique: cosmetic pieces for Écus, and gifts to a Hero standing next to you.
+export function ShopModal({ code, heroes, myId, onClose }) {
+  const [sheet, setSheet] = useState(null);
+  const [status, setStatus] = useState('');
+  const [to, setTo] = useState('');
+  const [ecus, setEcus] = useState(5);
+  const [item, setItem] = useState('');
+  const load = () => fetch(`/api/companion/${encodeURIComponent(code)}`).then((r) => (r.ok ? r.json() : null)).then(setSheet).catch(() => {});
+  useEffect(() => { load(); }, [code]);
+
+  const me = heroes[myId];
+  const nearby = Object.entries(heroes)
+    .filter(([id, h]) => id !== myId && !h.synthetic && me && Math.hypot(h.x - me.x, h.z - me.z) < 6)
+    .map(([, h]) => h.name);
+
+  const buy = async (id) => {
+    const d = await post('/api/shop/buy', { code, id });
+    setStatus(d.ok ? `Bought for ${d.cost} Écus. Wear it from here or from your phone.` : d.error);
+    load();
+  };
+  const wear = async (slot, id) => {
+    const d = await post(`/api/companion/${encodeURIComponent(code)}/equip`, { slot, id });
+    if (d.ok) setSheet(d);
+  };
+  const gift = async (e) => {
+    e.preventDefault();
+    const d = await post('/api/gift', { code, to: to || nearby[0], ecus: Number(ecus) || 0, item });
+    setStatus(d.ok ? 'Gift given. Merci!' : d.error);
+    setItem('');
+    load();
+  };
+
+  const owned = sheet?.shop?.filter((x) => x.owned) ?? [];
+  return (
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="rpg-modal shop-modal">
+        <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
+        <div className="rpg-modal-head">
+          <strong>🛍️ Louvre Boutique</strong>
+          <small>Madame Colette · Écus come from the Catacombs and from doing things together</small>
+        </div>
+        {!sheet ? <p className="rpg-status">Opening the shop…</p> : (
+          <>
+            <div className="shop-purse">
+              <b>🪙 {sheet.ecus} Écus</b>
+              {sheet.discount > 0 && <small>Charisma discount: {Math.round(sheet.discount * 100)}%</small>}
+            </div>
+            <div className="shop-grid">
+              {sheet.shop.map((x) => {
+                const worn = sheet.loadout[x.slot] === x.id;
+                return (
+                  <div key={x.id} className={`shop-item ${x.rarity}`}>
+                    <span className="slot-icon">{x.icon}</span>
+                    <b>{x.name}</b>
+                    {x.owned
+                      ? <button type="button" disabled={worn} onClick={() => wear(x.slot, x.id)}>{worn ? 'Wearing' : 'Wear'}</button>
+                      : <button type="button" disabled={sheet.ecus < x.price} onClick={() => buy(x.id)}>🪙 {x.price}</button>}
+                  </div>
+                );
+              })}
+            </div>
+            <form className="gift" onSubmit={gift}>
+              <b>🎁 Give a gift, in person</b>
+              {nearby.length === 0 ? <small>Walk over to another Hero (a few steps away) to give them Écus or a Boutique piece.</small> : (
+                <div className="row">
+                  <select value={to || nearby[0]} onChange={(e) => setTo(e.target.value)} aria-label="To">
+                    {nearby.map((n) => <option key={n}>{n}</option>)}
+                  </select>
+                  <input type="number" min={0} max={100} value={ecus} onChange={(e) => setEcus(e.target.value)} aria-label="Écus" style={{ width: 70 }} />
+                  <select value={item} onChange={(e) => setItem(e.target.value)} aria-label="Item">
+                    <option value="">No item</option>
+                    {owned.map((x) => <option key={x.id} value={x.id}>{x.icon} {x.name}</option>)}
+                  </select>
+                  <button type="submit">Give</button>
+                </div>
+              )}
+            </form>
+          </>
+        )}
+        {status && <p className="rpg-status">{status}</p>}
+      </div>
+    </div>
+  );
+}

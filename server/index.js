@@ -8,12 +8,14 @@ import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom, codeByUser } from './town.js';
 import { DungeonRoom } from './dungeonRoom.js';
-import { careSafe, FALLBACK_LINES } from './care.js';
+import { careSafe } from './care.js';
 import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
-import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view } from './profile.js';
+import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view, sportActivity } from './profile.js';
+import { NPCS, GATHERINGS } from './paris.js';
+import { buy, give } from './shop.js';
 import { createQuiz } from './quiz.js';
 import { createCircle, stepMilestones } from './meditation.js';
 
@@ -37,9 +39,10 @@ if (db) {
 const claude = process.env.HACKATHON_AI_KEY
   ? new Anthropic({ baseURL: process.env.HACKATHON_AI_BASE_URL, apiKey: process.env.HACKATHON_AI_KEY })
   : null;
-const NPC_SYSTEM = `You are Gus, the cheerful innkeeper of a cosy fantasy town in a health-prevention game.
-Reply in at most two short sentences, warm and lightly parodic. Never give medical advice, never diagnose,
-never comment on weight, food quantities or anyone's body, never shame. Resting is always a good choice.`;
+// Every NPC shares these rules; its persona (server/paris.js) says who it is and which habit it helps with.
+const NPC_RULES = `You live in a fantasy Paris in a health-prevention game. Reply in at most two short sentences,
+warm and lightly playful, in English. Never give medical advice, never diagnose, never comment on weight,
+food quantities or anyone's body, never shame. Resting is always a good choice. Doing things together is the heart of the town.`;
 
 const app = express();
 app.use(express.json({ limit: '4kb' }));
@@ -129,13 +132,14 @@ app.get('/health', async (_req, res) => {
   res.json({ status: 'ok', database, claude: claude ? 'configured' : 'fallback' });
 });
 
-// One Gus line for a message: Claude through the gateway, canned lines without a key or when care rules reject it.
-async function npcReply(message) {
-  const fallback = FALLBACK_LINES[Math.floor(Math.random() * FALLBACK_LINES.length)];
+// One NPC line for a message: Claude through the gateway, canned lines without a key or when care rules reject it.
+async function npcReply(npcId, message) {
+  const npc = NPCS[npcId] || NPCS.gus;
+  const fallback = npc.lines[Math.floor(Math.random() * npc.lines.length)];
   if (!claude || !message) return { reply: fallback, source: 'fallback' };
   try {
     const out = await claude.messages.create(
-      { model: 'claude-sonnet', max_tokens: 200, system: NPC_SYSTEM, messages: [{ role: 'user', content: message }] },
+      { model: 'claude-sonnet', max_tokens: 200, system: `${npc.persona}\n${NPC_RULES}`, messages: [{ role: 'user', content: message }] },
       { timeout: 10_000 },
     );
     const reply = out.content.find((b) => b.type === 'text')?.text?.trim();
@@ -148,7 +152,52 @@ async function npcReply(message) {
 }
 
 app.post('/api/npc', async (req, res) => {
-  res.json(await npcReply(String(req.body?.message || '').slice(0, 300)));
+  res.json(await npcReply(String(req.body?.npc || 'gus'), String(req.body?.message || '').slice(0, 300)));
+});
+
+// Do an NPC's habit with them (Gus: water or a cooked meal, Bastien: strength, Mo: a Long Rest).
+// It counts as "together" when another Hero stands near that NPC in town: meet up, do it, both earn Écus.
+app.post('/api/npc/:id/do', (req, res) => {
+  const npc = NPCS[req.params.id];
+  const type = String(req.body?.type || '');
+  if (!npc?.acts?.includes(type)) return res.status(400).json({ error: 'not something to do here' });
+  const code = codeOf(req.body?.code);
+  const p = code && profileFor(code);
+  if (!p) return res.status(404).json({ error: 'no Hero with that code' });
+  const at = town?.state.npcs?.get(req.params.id) || npc.routine[0];
+  const withOthers = type !== 'water' && (town?.othersNear(code, at) ?? 0) > 0; // a glass of water is just a glass of water
+  const r = logActivity(p, { type, withOthers });
+  if (type === 'water' && r.counted) town?.applySummary(code, merge(code, { checkin: 'water' }).next);
+  town?.refresh(code);
+  res.json({ ...r, withOthers });
+});
+
+// Madame Colette's Boutique: cosmetic gear for Écus.
+app.post('/api/shop/buy', (req, res) => {
+  const code = codeOf(req.body?.code);
+  const p = code && profileFor(code);
+  if (!p) return res.status(404).json({ error: 'no Hero with that code' });
+  const r = buy(p.hero, String(req.body?.id || ''));
+  if (!r.ok) return res.status(400).json(r);
+  town?.refresh(code);
+  res.json(r);
+});
+
+// A gift, in person: both Heroes stand close together in town. Écus and/or one Boutique piece.
+app.post('/api/gift', (req, res) => {
+  const code = codeOf(req.body?.code);
+  const p = code && profileFor(code);
+  const me = code && town?.heroByCode(code);
+  const them = town?.heroByName(req.body?.to);
+  if (!p || !me) return res.status(404).json({ error: 'Enter the town first.' });
+  if (!them || !profiles.has(them.code)) return res.status(404).json({ error: 'That Hero is not in town.' });
+  if (Math.hypot(me.x - them.hero.x, me.z - them.hero.z) > 6) return res.status(400).json({ error: `Walk over to ${them.hero.name} first: gifts are given in person.` });
+  const r = give(p, profiles.get(them.code), { ecus: req.body?.ecus, item: String(req.body?.item || '') });
+  if (!r.ok) return res.status(400).json(r);
+  town.refresh(code);
+  town.refresh(them.code);
+  town.broadcast('chat', { id: 'town', name: 'Town', system: true, text: `${me.name} gave ${them.hero.name} a gift. Generous!` });
+  res.json(r);
 });
 
 // Companion -> world. Daily summaries and Check-ins; the Hero updates live if it's in town.
@@ -163,6 +212,14 @@ app.post('/api/ingest', (req, res) => {
   const grown = [];
   if (p) for (let i = 0; i < stepMilestones(prev.steps || 0, next.steps || 0); i++) {
     const r = logActivity(p, { type: 'steps' });
+    if (r.counted) grown.push(r.entry);
+  }
+  // Workouts from a wearable or another app (any sport name, see sportActivity), each counted once by its id.
+  if (p) for (const w of s.workouts || []) {
+    p.seenWorkouts ??= [];
+    if (p.seenWorkouts.includes(w.id)) continue;
+    p.seenWorkouts = [w.id, ...p.seenWorkouts].slice(0, 50);
+    const r = logActivity(p, { type: sportActivity(w.type), withOthers: w.withOthers });
     if (r.counted) grown.push(r.entry);
   }
   if (grown.length) town?.refresh(s.code);
@@ -238,24 +295,42 @@ app.post('/api/quiz/answer', (req, res) => {
   res.json(quiz.answer(code, String(req.body?.id), Number(req.body?.choice)));
 });
 
-// Meditate with the Sage: a minute of breathing, together with whoever else is in the circle.
-const circle = createCircle();
-app.get('/api/meditate/status', (req, res) => {
+// Gatherings (server/paris.js): Père Anselme's one-minute breath circle, and the Seine Run Club, which counts
+// once your Companion's steps rose by minSteps since you joined. Whoever is there at the same time counts as together.
+const circles = Object.fromEntries(Object.entries(GATHERINGS).map(([id, g]) => [id, createCircle({ minMs: g.minMs ?? 0 })]));
+const stepsNow = (code) => latest.get(code)?.steps ?? 0;
+const gatherStatus = (id, code) => {
+  const st = circles[id].status(code);
+  const need = GATHERINGS[id].minSteps;
+  return need ? { ...st, minSteps: need, steps: st.meditating ? stepsNow(code) - (st.extra?.steps ?? 0) : 0 } : st;
+};
+const gatherGet = (id, req, res) => {
+  if (!circles[id]) return res.status(404).json({ error: 'no such gathering' });
   const code = codeOf(req.query.code);
-  res.json(code ? circle.status(code) : { meditating: false, others: circle.names() });
-});
-app.post('/api/meditate/:action', (req, res) => {
+  res.json(code ? gatherStatus(id, code) : { meditating: false, others: circles[id].names() });
+};
+const gatherPost = (id, action, req, res) => {
+  const g = GATHERINGS[id];
+  if (!g) return res.status(404).json({ error: 'no such gathering' });
   const code = codeOf(req.body?.code);
   const p = code && profileFor(code);
   if (!p) return res.status(404).json({ error: 'no Hero with that code' });
-  if (req.params.action === 'start') { town?.setMeditating(code, true); return res.json(circle.start(code, p.name)); }
-  if (req.params.action !== 'finish') return res.status(404).json({ error: 'unknown action' });
-  const done = circle.finish(code);
-  town?.setMeditating(code, false);
-  if (!done.counted) return res.json(done);
-  res.json({ ...done, ...reward(code, 'meditate', done.withOthers) });
-});
-app.get('/api/town/activity', (_req, res) => res.json({ meditating: circle.names() }));
+  if (action === 'start') { town?.setGathering(code, id); circles[id].start(code, p.name, { steps: stepsNow(code) }); return res.json(gatherStatus(id, code)); }
+  if (action !== 'finish' && action !== 'leave') return res.status(404).json({ error: 'unknown action' });
+  const st = gatherStatus(id, code);
+  // Not enough steps yet: stay in the club and keep going (or 'leave', which is always fine).
+  if (action === 'finish' && st.meditating && g.minSteps && st.steps < g.minSteps) return res.json({ counted: false, reason: 'steps', steps: st.steps, minSteps: g.minSteps });
+  const done = circles[id].finish(code);
+  town?.setGathering(code, '');
+  if (action === 'leave' || !done.counted) return res.json({ ...done, counted: false });
+  res.json({ ...done, ...reward(code, g.activity, done.withOthers) });
+};
+app.get('/api/gather/:id/status', (req, res) => gatherGet(req.params.id, req, res));
+app.post('/api/gather/:id/:action', (req, res) => gatherPost(req.params.id, req.params.action, req, res));
+// The Companion's Meditate screen predates gatherings: same breath circle, old paths.
+app.get('/api/meditate/status', (req, res) => gatherGet('meditate', req, res));
+app.post('/api/meditate/:action', (req, res) => gatherPost('meditate', req.params.action, req, res));
+app.get('/api/town/activity', (_req, res) => res.json({ meditating: circles.meditate.names(), runclub: circles.runclub.names() }));
 
 app.post('/api/companion/:code/equip', companion, (req, res) => {
   if (!equip(req.profile, String(req.body?.slot), String(req.body?.id || ''))) return res.status(400).json({ error: 'cannot equip that' });
@@ -283,11 +358,12 @@ const httpServer = http.createServer(app);
 const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }), greet: false });
 gameServer.define('town', TownRoom).on('create', (room) => {
   town = room;
-  room.npcReply = async (text) => (await npcReply(text)).reply;
+  room.npcReply = async (npc, text) => (await npcReply(npc, text)).reply;
   room.onHeroJoined = (name, color) =>
     db?.query('insert into heroes (name, color) values ($1, $2) on conflict (name) do nothing', [name, color])
       .catch((e) => console.error('db: hero insert failed', e.message));
 });
+DungeonRoom.prototype.onEarn = (code) => town?.refresh(code); // Écus from the Catacombs show in town at once
 gameServer.define('dungeon', DungeonRoom).filterBy(['biome', 'partyCode']);
 await gameServer.listen(PORT);
 console.log(`listening on :${PORT}`);
