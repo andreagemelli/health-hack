@@ -6,16 +6,58 @@ import { Client } from '@colyseus/sdk';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = ['#6fa8dc', '#e06666', '#93c47d', '#f6b26b', '#8e7cc3', '#ffd966'];
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // matches server/ingest.js CODE
+
+// The pairing code the Companion uses. Kept in this browser so a reload keeps the same Hero link.
+function pairingCode() {
+  try {
+    const saved = localStorage.getItem('pairingCode');
+    if (saved) return saved;
+  } catch {}
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+  try { localStorage.setItem('pairingCode', code); } catch {}
+  return code;
+}
+
+// Floating "+N steps" / "+1 water" bubbles and a little hop whenever the Hero's real-life numbers rise.
+function useGains(hero) {
+  const prev = useRef({ steps: hero.steps, mana: hero.mana });
+  const [gains, setGains] = useState([]);
+  const hop = useRef(0);
+  useEffect(() => {
+    const add = [];
+    if (hero.steps > prev.current.steps) add.push({ id: Math.random(), text: `+${hero.steps - prev.current.steps} steps`, kind: 'steps' });
+    if (hero.mana > prev.current.mana) add.push({ id: Math.random(), text: '+1 water, Mana up', kind: 'mana' });
+    prev.current = { steps: hero.steps, mana: hero.mana };
+    if (!add.length) return;
+    hop.current = 1;
+    setGains((g) => [...g, ...add]);
+    const ids = add.map((a) => a.id);
+    setTimeout(() => setGains((g) => g.filter((x) => !ids.includes(x.id))), 2000);
+  }, [hero.steps, hero.mana]);
+  return { gains, hop };
+}
 
 function Hero({ hero, me }) {
   const ref = useRef();
-  useFrame(() => {
+  const body = useRef();
+  const { gains, hop } = useGains(hero);
+  useFrame((_, dt) => {
     if (!ref.current) return;
     ref.current.position.x += (hero.x - ref.current.position.x) * 0.2; // smooth the 10 Hz server updates
     ref.current.position.z += (hero.z - ref.current.position.z) * 0.2;
+    hop.current = Math.max(0, hop.current - dt * 2);
+    if (body.current) body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6;
   });
   return (
     <group ref={ref} position={[hero.x, 0, hero.z]}>
+      {hero.mana > 0 && (
+        <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.5, 0.5 + Math.min(0.5, hero.mana * 0.06), 32]} />
+          <meshBasicMaterial color="#6fc3ff" transparent opacity={0.7} />
+        </mesh>
+      )}
+      <group ref={body}>
       <mesh position={[0, 0.6, 0]}>
         <capsuleGeometry args={[0.35, 0.5, 4, 12]} />
         <meshToonMaterial color={hero.color} />
@@ -24,13 +66,17 @@ function Hero({ hero, me }) {
         <sphereGeometry args={[0.28, 16, 16]} />
         <meshToonMaterial color="#ffe0c7" />
       </mesh>
+      </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
         <circleGeometry args={[0.45, 24]} />
         <meshBasicMaterial color="#000" transparent opacity={0.12} />
       </mesh>
       <Html position={[0, 2, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
-        {hero.name}
+        {hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
       </Html>
+      {gains.map((g) => (
+        <Html key={g.id} position={[0, 2.6, 0]} center className={`gain ${g.kind}`}>{g.text}</Html>
+      ))}
     </group>
   );
 }
@@ -90,14 +136,18 @@ function App() {
   const [name, setName] = useState('');
   const [color, setColor] = useState(COLORS[0]);
   const [error, setError] = useState('');
+  const [code] = useState(pairingCode);
+  const mine = room && heroes[room.sessionId];
 
   const join = async (e) => {
     e.preventDefault();
     try {
-      const r = await new Client(wsUrl).joinOrCreate('town', { name: name || 'Hero', color });
+      const r = await new Client(wsUrl).joinOrCreate('town', { name: name || 'Hero', color, code });
       r.onStateChange((s) => {
         const next = {};
-        s.heroes.forEach((h, id) => { next[id] = { name: h.name, color: h.color, x: h.x, z: h.z, synthetic: h.synthetic }; });
+        s.heroes.forEach((h, id) => {
+          next[id] = { name: h.name, color: h.color, x: h.x, z: h.z, synthetic: h.synthetic, steps: h.steps, mana: h.mana, linked: h.linked };
+        });
         setHeroes(next);
       });
       setRoom(r);
@@ -129,6 +179,14 @@ function App() {
       ) : (
         <>
           <div className="hud">Tap the ground to walk · {Object.keys(heroes).length} heroes in town</div>
+          <div className="panel sheet">
+            <div><strong>{mine?.name}</strong> {mine?.linked ? <span className="pill on">Companion linked</span> : <span className="pill">Companion code <b>{code}</b></span>}</div>
+            <div className="row stats">
+              <span>👣 {(mine?.steps ?? 0).toLocaleString()} steps today</span>
+              <span>💧 Mana {mine?.mana ?? 0}</span>
+            </div>
+            <button type="button" onClick={() => room.send('checkin', { kind: 'water' })}>I drank a glass of water</button>
+          </div>
           <Npc />
         </>
       )}

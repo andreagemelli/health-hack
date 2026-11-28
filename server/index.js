@@ -8,6 +8,7 @@ import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom } from './town.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
+import { parseSummary, merge } from './ingest.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -54,12 +55,23 @@ app.post('/api/npc', async (req, res) => {
   }
 });
 
+// Companion -> world. Daily summaries and Check-ins; the Hero updates live if it's in town.
+let town = null;
+app.post('/api/ingest', (req, res) => {
+  const s = parseSummary(req.body);
+  if (!s) return res.status(400).json({ error: 'expected { code, steps? | sleepMinutes? | restingHr? | checkin: "water" }' });
+  const { next } = merge(s.code, s);
+  const live = town?.applySummary(s.code, next) ?? false;
+  res.json({ ok: true, live, day: next });
+});
+
 app.use(express.static(dist));
 app.get('/{*splat}', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 
 const httpServer = http.createServer(app);
 const gameServer = new Server({ transport: new WebSocketTransport({ server: httpServer }), greet: false });
 gameServer.define('town', TownRoom).on('create', (room) => {
+  town = room;
   room.onHeroJoined = (name, color) =>
     db?.query('insert into heroes (name, color) values ($1, $2) on conflict (name) do nothing', [name, color])
       .catch((e) => console.error('db: hero insert failed', e.message));
