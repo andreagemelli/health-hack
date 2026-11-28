@@ -21,6 +21,10 @@ export const BIOMES = {
       { x: 4.5, z: 0, r: 1.1 },
       { x: 0, z: -5.5, r: 1.1 },
     ],
+    zones: [
+      { kind: 'sunwell', x: -6.2, z: 4.5, r: 2.1 },
+      { kind: 'sunwell', x: 6.2, z: -4.5, r: 2.1 },
+    ],
   },
   crypt: {
     id: 'crypt',
@@ -34,6 +38,11 @@ export const BIOMES = {
       { x: -5, z: 5, r: 1.15 },
       { x: 5, z: 5, r: 1.15 },
     ],
+    zones: [
+      { kind: 'sanctuary', x: 0, z: 0, r: 2.5 },
+      { kind: 'spikes', x: 0, z: -5.2, r: 1.8 },
+      { kind: 'spikes', x: 0, z: 5.2, r: 1.8 },
+    ],
   },
   volcano: {
     id: 'volcano',
@@ -45,6 +54,9 @@ export const BIOMES = {
       { x: 0, z: 0, r: 1.6 },
       { x: -6, z: -4, r: 1.1 },
       { x: 6, z: 4, r: 1.1 },
+    ],
+    zones: [
+      { kind: 'forge', x: 0, z: 0, r: 3.9 },
     ],
   },
   citadel: {
@@ -59,6 +71,10 @@ export const BIOMES = {
       { x: -5.5, z: 5.5, r: 1.1 },
       { x: 5.5, z: 5.5, r: 1.1 },
       { x: 0, z: 0, r: 1.25 },
+    ],
+    zones: [
+      { kind: 'portal', x: -8.5, z: 0, r: 1.4, toX: 8.5, toZ: 0 },
+      { kind: 'portal', x: 8.5, z: 0, r: 1.4, toX: -8.5, toZ: 0 },
     ],
   },
 };
@@ -89,6 +105,7 @@ const DungeonHero = schema({
   parryCd: t.number(),
   parryActive: t.number(),
   earned: t.number(), // Écus earned this run (waves cleared, coins from spell kills)
+  biomeBuff: t.string(), // '' | 'sunwell' | 'sanctuary' | 'forge' | 'haste'
   upgrades: t.string(), // comma-separated picks this run
   choices: t.string(), // comma-separated pending offer, '' when none
 });
@@ -179,6 +196,9 @@ export class DungeonRoom extends Room {
   hurtAcc = new Map();
   slams = []; // telegraphed boss AoE slams: { x, z, r, t }
   bossSlamCd = 4.2;
+  hazards = []; // biome environmental hazards: { kind, x, z, r, t, heroDmg, enemyDmg }
+  hazardCd = 3.5;
+  portalCd = new Map(); // sessionId -> seconds until next warp
   codes = new Map(); // sessionId -> Companion code, to pay Écus into the Hero's profile
   spellIds = new Set(); // projectiles fired by a spell
   fx = [];
@@ -266,6 +286,7 @@ export class DungeonRoom extends Room {
       parryCd: 0,
       parryActive: 0,
       earned: 0,
+      biomeBuff: this.biomeCfg.id === 'citadel' ? 'haste' : '',
       upgrades: '',
       choices: '',
     });
@@ -408,9 +429,10 @@ export class DungeonRoom extends Room {
 
   applyEnemyDamage(eid, enemy, amount, attackerId, critBonus = 0, knockX = 0, knockZ = 0) {
     const attacker = attackerId ? this.state.heroes.get(attackerId) : null;
+    const forgeMult = attacker?.biomeBuff === 'forge' ? 1.35 : 1;
     const critChance = Math.min(1, (attacker?.crit ?? 0.05) + critBonus);
     const crit = Math.random() < critChance;
-    const dmg = Math.max(1, Math.round(amount * (crit ? 1.85 : 1)));
+    const dmg = Math.max(1, Math.round(amount * forgeMult * (crit ? 1.85 : 1)));
     enemy.hp -= dmg;
     if (attacker) attacker.dealt += dmg;
     if (knockX !== 0 || knockZ !== 0) {
@@ -734,11 +756,100 @@ export class DungeonRoom extends Room {
       const inp = this.inputs.get(id) || { dx: 0, dz: 0 };
       const mag = Math.hypot(inp.dx, inp.dz);
       if (mag > 0.05) {
-        const pos = resolveArenaPos(hero.x + (inp.dx / mag) * hero.speed * dt, hero.z + (inp.dz / mag) * hero.speed * dt, pillars);
+        const speedMult = this.biomeCfg.id === 'citadel' ? 1.15 : 1;
+        const pos = resolveArenaPos(hero.x + (inp.dx / mag) * hero.speed * speedMult * dt, hero.z + (inp.dz / mag) * hero.speed * speedMult * dt, pillars);
         hero.x = pos.x;
         hero.z = pos.z;
       }
     });
+  }
+
+  tickBiome(dt) {
+    const biomeId = this.biomeCfg.id;
+    const zones = this.biomeCfg.zones || [];
+
+    // Per-hero static biome zone effects (Sunwells, Crypt Sanctuary, Volcano Forge Ring, Citadel Warp Portals)
+    this.state.heroes.forEach((hero, id) => {
+      if (!hero.alive) {
+        hero.biomeBuff = '';
+        return;
+      }
+      const pcd = Math.max(0, (this.portalCd.get(id) ?? 0) - dt);
+      this.portalCd.set(id, pcd);
+
+      let buff = biomeId === 'citadel' ? 'haste' : '';
+      for (const z of zones) {
+        const d = Math.hypot(hero.x - z.x, hero.z - z.z);
+        if (d > z.r) continue;
+        if (z.kind === 'sunwell') {
+          buff = 'sunwell';
+          if (hero.hp < hero.maxHp) hero.hp = Math.min(hero.maxHp, hero.hp + 8 * dt);
+        } else if (z.kind === 'sanctuary') {
+          buff = 'sanctuary';
+          if (hero.cooldown > 0) hero.cooldown = Math.max(0, hero.cooldown - dt);
+        } else if (z.kind === 'forge') {
+          buff = 'forge';
+        } else if (z.kind === 'portal' && pcd <= 0) {
+          this.portalCd.set(id, 2.5);
+          const dest = resolveArenaPos(z.toX, z.toZ, this.biomeCfg.pillars);
+          this.emit({ t: 'warp', id, x: hero.x, z: hero.z, toX: dest.x, toZ: dest.z });
+          hero.x = dest.x;
+          hero.z = dest.z;
+          break;
+        }
+      }
+      hero.biomeBuff = buff;
+    });
+
+    // Periodic telegraphed environmental hazards (Crypt spikes, Volcano lava geysers, Citadel starfall)
+    if (biomeId === 'crypt' || biomeId === 'volcano' || biomeId === 'citadel') {
+      this.hazardCd -= dt;
+      if (this.hazardCd <= 0) {
+        if (biomeId === 'crypt') {
+          this.hazardCd = 5.5;
+          for (const z of zones.filter((zz) => zz.kind === 'spikes')) {
+            this.hazards.push({ kind: 'spikes', x: z.x, z: z.z, r: z.r, t: 1.15, heroDmg: 20, enemyDmg: 35 });
+            this.emit({ t: 'telegraph', x: z.x, z: z.z, r: z.r });
+          }
+        } else if (biomeId === 'volcano') {
+          this.hazardCd = 4.2;
+          const a = Math.random() * Math.PI * 2;
+          const dist = 3.2 + Math.random() * 6.5;
+          const pos = resolveArenaPos(Math.cos(a) * dist, Math.sin(a) * dist, this.biomeCfg.pillars);
+          this.hazards.push({ kind: 'geyser', x: pos.x, z: pos.z, r: 2.3, t: 1.25, heroDmg: 24, enemyDmg: 42 });
+          this.emit({ t: 'telegraph', x: pos.x, z: pos.z, r: 2.3 });
+        } else if (biomeId === 'citadel') {
+          this.hazardCd = 4.8;
+          const a = Math.random() * Math.PI * 2;
+          const dist = 2.6 + Math.random() * 6.8;
+          const pos = resolveArenaPos(Math.cos(a) * dist, Math.sin(a) * dist, this.biomeCfg.pillars);
+          this.hazards.push({ kind: 'starfall', x: pos.x, z: pos.z, r: 2.4, t: 1.2, heroDmg: 22, enemyDmg: 45 });
+          this.emit({ t: 'telegraph', x: pos.x, z: pos.z, r: 2.4 });
+        }
+      }
+    }
+
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const hz = this.hazards[i];
+      hz.t -= dt;
+      if (hz.t > 0) continue;
+      this.hazards.splice(i, 1);
+      this.emit({ t: hz.kind, x: hz.x, z: hz.z, r: hz.r });
+      this.state.heroes.forEach((h, hid) => {
+        if (h.alive && Math.hypot(h.x - hz.x, h.z - hz.z) <= hz.r) {
+          this.damageHero(h, hz.heroDmg, hid);
+        }
+      });
+      [...this.state.enemies.entries()].forEach(([eid, e]) => {
+        if (e.spawn > 0) return;
+        const d = Math.hypot(e.x - hz.x, e.z - hz.z);
+        if (d <= hz.r) {
+          const kx = d > 0.05 ? ((e.x - hz.x) / d) * 1.4 : 0;
+          const kz = d > 0.05 ? ((e.z - hz.z) / d) * 1.4 : 0;
+          this.applyEnemyDamage(eid, e, hz.enemyDmg, null, 0, kx, kz);
+        }
+      });
+    }
   }
 
   // Allies stand next to a downed Hero to bring them back: co-op, not grind. Charisma speeds up revives.
@@ -854,6 +965,7 @@ export class DungeonRoom extends Room {
     const pillars = this.biomeCfg.pillars;
 
     this.moveHeroes(dt, true);
+    this.tickBiome(dt);
     this.tickRevives(dt);
     this.tickLoot(dt);
 
