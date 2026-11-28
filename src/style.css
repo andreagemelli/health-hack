@@ -218,6 +218,8 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 }
 .label.me { background: rgba(79, 70, 229, 0.92); color: #fff; border-color: var(--gold); }
 .label.synthetic { opacity: 0.8; }
+.label.quest.rest { background: rgba(49, 46, 129, 0.9); border-color: #a5b4fc; }
+.label.quest.bold { background: rgba(154, 52, 18, 0.9); border-color: var(--gold); }
 .gain {
   font-size: 13px; font-weight: 800; white-space: nowrap; pointer-events: none;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);

@@ -5,7 +5,7 @@ import { verifyToken } from './auth.js';
 import { ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
 import { createStarterHero } from './party.js';
-import { getProfile, profiles } from './profile.js';
+import { getProfile, profiles, todaysQuest } from './profile.js';
 import { resolveCollision } from './collision.js';
 import { careSafe } from './care.js';
 
@@ -15,7 +15,8 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   skin: t.string(), hairStyle: t.string(), boots: t.string(), meditating: t.boolean(),
   eyes: t.string(), glasses: t.string(), beard: t.string(), model: t.string(),
   constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
-  weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string() });
+  weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string(),
+  quest: t.string() }); // today's Just-Right tier (Rest/Light/Normal/Bold), from Watch sleep + resting HR
 const TownState = schema({ heroes: t.map(Hero) });
 
 const CHAT_MAX = 140;
@@ -180,6 +181,7 @@ export class TownRoom extends Room {
     hero.xp = p.hero.xp;
     for (const a of ATTRIBUTES) hero[a] = p.hero.attributes[a];
     Object.assign(hero, p.loadout);
+    hero.quest = todaysQuest(p, latest.get(code)).difficulty;
     return true;
   }
 
@@ -197,6 +199,8 @@ export class TownRoom extends Room {
     hero.steps = day.steps;
     hero.mana = day.water;
     hero.linked = true;
+    const p = profiles.get(code);
+    if (p) hero.quest = todaysQuest(p, day).difficulty; // a short night shows in town as a Rest day
     return true;
   }
 

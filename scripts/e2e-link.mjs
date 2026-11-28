@@ -78,6 +78,10 @@ const q = (await get(`/api/companion/${code}`)).quest;
 results.push(`${q?.difficulty === 'Rest' ? 'PASS' : 'FAIL'}  a short night from the Watch makes today a Rest Quest on the phone`);
 if (q?.difficulty !== 'Rest') failed++;
 
+await expect('the same short night shows over the Hero in town as a Rest day', () => hero()?.quest, (v) => v === 'Rest');
+await post('/api/ingest', { code, sleepMinutes: 480, restingHr: 60 });
+await expect('a good night turns the town Hero into a Bold day', () => hero()?.quest, (v) => v === 'Bold');
+
 await room.leave();
 console.log(`\nDual connection: ${base}  (code ${code})\n${results.join('\n')}\n\n${failed ? `${failed} FAILED` : 'all passed'}`);
 process.exit(failed ? 1 : 0);
