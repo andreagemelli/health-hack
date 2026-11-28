@@ -19,7 +19,7 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
+    "android": "expo prebuild --platform android && cd android && ./gradlew assembleRelease",
     "ios": "expo start --ios",
     "web": "expo start --web"
   },
