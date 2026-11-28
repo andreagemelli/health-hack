@@ -418,7 +418,7 @@ function App() {
         dungeonRoom.send('dash');
       } else if (k === 'q') {
         if (!e.repeat) dungeonRoom.send('parry');
-      } else if (k === 'j') {
+      } else if (k === 'j' || k === 'f') {
         dungeonRoom.send('attack');
       } else if (k === '1' || k === '2' || k === '3') {
         // Only switch weapons when not in upgrade-picker intermission
@@ -659,6 +659,7 @@ function App() {
             looks={Object.fromEntries(Object.values(heroes).map((h) => [h.name, h]))}
             dirRef={dungeonDirRef}
             yawRef={dungeonYawRef}
+            onAttack={(aim) => dungeonRoom.send('attack', aim)}
           />
         ) : (
           <TownWorld

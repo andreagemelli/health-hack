@@ -162,7 +162,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
   useEffect(() => fxBus.on((events) => {
     for (const e of events) {
       let b = null;
-      if (e.t === 'wave') b = e.boss ? { big: 'Boss wave', small: `Wave ${e.w}`, tone: 'boss' } : { big: `Wave ${e.w}`, small: 'Stand still to shoot', tone: 'wave' };
+      if (e.t === 'wave') b = e.boss ? { big: 'Boss wave', small: `Wave ${e.w}`, tone: 'boss' } : { big: `Wave ${e.w}`, small: isTouch ? 'Tap Strike to attack' : 'Left-click or press J to strike', tone: 'wave' };
       if (e.t === 'clear') b = { big: 'Wave cleared!', small: `+${e.w * 2} bonus`, tone: 'clear' };
       if (e.t === 'down' && e.id === myId) b = { big: "You're down", small: 'An ally can revive you by standing close', tone: 'boss' };
       if (e.t === 'revive' && e.id === myId) b = { big: 'Back on your feet!', small: '', tone: 'clear' };
@@ -320,7 +320,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
             </button>
           </nav>
           <div className="controls-strip">
-            {isTouch ? 'Pad Move · Switch Weapons · Parry reflects bolts' : 'WASD Move · 1/2/3 Weapons · J Strike · Q Parry/Reflect · E Dash · Space Nova (Écus on spell kills)'}
+            {isTouch ? 'Pad Move · Tap Strike · 1-3 Weapons · Parry reflects bolts' : 'WASD Move · Click / J Strike · 1/2/3 Weapons · Q Parry · E Dash · Space Nova · Right-Drag Orbit'}
           </div>
         </div>
       )}

@@ -142,7 +142,18 @@ export function KayKitBody({
     const left = byName(root, 'handslotl', 'handslot.l');
     const builtins = [...(right?.children || []), ...(left?.children || [])];
     const head = byName(root, 'head');
-    return { right, left, head, builtins, hat: head?.children.find((c) => c.isMesh) }; // the body's own hat, before ours is added
+    return {
+      right,
+      left,
+      head,
+      builtins,
+      hat: head?.children.find((c) => c.isMesh), // the body's own hat, before ours is added
+      upperArmR: byName(root, 'upperarm.r', 'upperarmr'),
+      lowerArmR: byName(root, 'lowerarm.r', 'lowerarmr'),
+      upperArmL: byName(root, 'upperarm.l', 'upperarml'),
+      lowerArmL: byName(root, 'lowerarm.l', 'lowerarml'),
+      chest: byName(root, 'chest'),
+    };
   }, [root]);
 
   useEffect(() => {
@@ -178,6 +189,68 @@ export function KayKitBody({
           mat.emissive.set(color);
           mat.emissiveIntensity = intensity;
         }
+      }
+    }
+
+    // Procedural upper-body combat bone overlays layered on top of locomotion clips
+    // (runs after the mixer updates bones, so attacks blend cleanly while running or standing).
+    if (!m.down) {
+      const { upperArmR, lowerArmR, upperArmL, lowerArmL, chest } = slots;
+      if (m.attackT > 0) {
+        const dur = m.attackDur || 0.25;
+        const p = Math.max(0, Math.min(1, 1 - m.attackT / dur));
+        const env = Math.sin(p * Math.PI);
+        const kind = m.attackKind || 'sword';
+        if (kind === 'sword') {
+          if (m.attackHeavy) {
+            // 3rd-hit Whirlwind: arm extended wide while Hero.jsx spins 360°
+            if (upperArmR) { upperArmR.rotation.x -= 1.5 * env; upperArmR.rotation.z += 0.9 * env; }
+            if (lowerArmR) lowerArmR.rotation.x -= 0.35 * env;
+            if (upperArmL) { upperArmL.rotation.x -= 0.7 * env; upperArmL.rotation.z -= 0.5 * env; }
+          } else {
+            // 2-hit alternating forehand / backhand slash: quick windup -> whip -> follow-through
+            const dir = m.attackCombo === 2 ? -1 : 1;
+            const sweep = p < 0.24 ? -1 + (p / 0.24) * 0.2 : -0.8 + Math.min(1, (p - 0.24) / 0.42) * 2.0;
+            const s = sweep * dir * env;
+            if (chest) chest.rotation.y += s * 0.65;
+            if (upperArmR) {
+              upperArmR.rotation.x -= (1.35 + 0.35 * Math.sin(p * Math.PI * 2)) * env;
+              upperArmR.rotation.z += s * 1.1;
+            }
+            if (lowerArmR) lowerArmR.rotation.x -= 0.55 * env;
+            if (upperArmL) upperArmL.rotation.x += 0.4 * env;
+          }
+        } else if (kind === 'bow') {
+          // Snappy aim & recoil kickback (bigger kick on 3rd charged shot)
+          const kick = m.attackHeavy ? 1.35 : 1.0;
+          const recoil = p < 0.3 ? (p / 0.3) : Math.max(0, 1 - (p - 0.3) / 0.7);
+          if (upperArmR) { upperArmR.rotation.x -= (1.45 - recoil * 0.28 * kick) * env; }
+          if (lowerArmR) lowerArmR.rotation.x -= 0.25 * env;
+          if (upperArmL) upperArmL.rotation.x -= 0.85 * env;
+          if (chest) chest.rotation.x -= 0.22 * recoil * kick;
+        } else if (kind === 'staff') {
+          // Overhead lift -> forward arcane cast thrust
+          const lift = p < 0.28 ? (p / 0.28) : Math.max(0, 1 - (p - 0.28) / 0.72);
+          const thrust = p < 0.28 ? 0 : Math.sin(((p - 0.28) / 0.72) * Math.PI);
+          if (upperArmR) {
+            upperArmR.rotation.x -= (1.95 * lift + 1.35 * thrust);
+            upperArmR.rotation.z += 0.25 * lift;
+          }
+          if (lowerArmR) lowerArmR.rotation.x -= 0.45 * env;
+          if (upperArmL) upperArmL.rotation.x -= (m.attackHeavy ? 1.7 : 1.05) * env;
+          if (chest) chest.rotation.x += 0.24 * thrust - 0.14 * lift;
+        }
+      }
+      if (m.novaT > 0) {
+        const env = Math.sin((1 - m.novaT / 0.45) * Math.PI);
+        if (upperArmR) { upperArmR.rotation.x -= 2.1 * env; upperArmR.rotation.z += 0.65 * env; }
+        if (upperArmL) { upperArmL.rotation.x -= 2.1 * env; upperArmL.rotation.z -= 0.65 * env; }
+      }
+      if (m.parryT > 0) {
+        const env = Math.sin((1 - m.parryT / 0.32) * Math.PI);
+        if (upperArmL) { upperArmL.rotation.x -= 1.25 * env; upperArmL.rotation.y += 0.75 * env; }
+        if (lowerArmL) lowerArmL.rotation.x -= 0.7 * env;
+        if (chest) chest.rotation.y -= 0.35 * env;
       }
     }
   });

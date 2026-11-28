@@ -569,9 +569,61 @@ function ArenaHero({ id, h, look, me, myPosRef, predict }) {
   );
 }
 
-export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef }) {
+function AimReticle({ aimRef, myPosRef, color = '#ffd166' }) {
+  const ringRef = useRef();
+  const arrowRef = useRef();
+  useFrame(({ clock }) => {
+    const a = aimRef.current;
+    const p = myPosRef.current;
+    if (!ringRef.current || !arrowRef.current) return;
+    if (!a.active) {
+      ringRef.current.visible = false;
+      arrowRef.current.visible = false;
+      return;
+    }
+    ringRef.current.visible = true;
+    ringRef.current.position.set(a.x, 0.04, a.z);
+    const pulse = 1 + Math.sin(clock.getElapsedTime() * 8) * 0.07;
+    ringRef.current.scale.set(pulse, pulse, 1);
+
+    const dx = a.x - p.x;
+    const dz = a.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.4) {
+      arrowRef.current.visible = true;
+      const nx = dx / d;
+      const nz = dz / d;
+      arrowRef.current.position.set(p.x + nx * 1.15, 0.05, p.z + nz * 1.15);
+      arrowRef.current.rotation.y = Math.atan2(nx, nz);
+    } else {
+      arrowRef.current.visible = false;
+    }
+  });
+  return (
+    <>
+      <group ref={ringRef} visible={false} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh>
+          <ringGeometry args={[0.32, 0.42, 24]} />
+          <meshBasicMaterial color={color} transparent opacity={0.78} />
+        </mesh>
+        <mesh>
+          <circleGeometry args={[0.07, 12]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.9} />
+        </mesh>
+      </group>
+      <mesh ref={arrowRef} visible={false} rotation={[-Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.16, 0.34, 3]} />
+        <meshBasicMaterial color={color} transparent opacity={0.85} />
+      </mesh>
+    </>
+  );
+}
+
+export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack }) {
   const theme = BIOME_THEMES[state.biome] || BIOME_THEMES.crypt;
   const myPosRef = useRef({ x: 0, y: 0, z: 2.5 });
+  const aimRef = useRef({ x: 0, z: 0, active: false });
+  const holdingRef = useRef(false);
   const floorTex = useGroundTexture(theme.floor, 6);
   const outerTex = useGroundTexture(theme.outer, 40);
   const wallTex = useGroundTexture('cobble', 3);
@@ -581,6 +633,34 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef }) {
     speed: me?.speed,
     resolve: (x, z) => resolveArenaPos(x, z, theme.pillars),
   }), [dirRef, me?.speed, theme]);
+
+  const fireAtAim = useCallback(() => {
+    if (!onAttack) return;
+    const p = myPosRef.current;
+    const a = aimRef.current;
+    const dx = a.x - p.x;
+    const dz = a.z - p.z;
+    if (Math.hypot(dx, dz) > 0.05) onAttack({ dx, dz });
+    else onAttack();
+  }, [onAttack]);
+
+  // Hold left-click to chain combos smoothly at the Hero's fireDelay cadence.
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (holdingRef.current) fireAtAim();
+    }, 105);
+    const stop = () => { holdingRef.current = false; };
+    const noCtx = (e) => e.preventDefault();
+    window.addEventListener('pointerup', stop);
+    window.addEventListener('blur', stop);
+    window.addEventListener('contextmenu', noCtx);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('blur', stop);
+      window.removeEventListener('contextmenu', noCtx);
+    };
+  }, [fireAtAim]);
 
   return (
     <>
@@ -607,10 +687,33 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef }) {
           <circleGeometry args={[120, 64]} />
           <meshStandardMaterial map={outerTex} color={theme.outerTint} roughness={0.95} />
         </mesh>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow>
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.005, 0]}
+          receiveShadow
+          onPointerMove={(e) => {
+            aimRef.current.x = e.point.x;
+            aimRef.current.z = e.point.z;
+            aimRef.current.active = true;
+          }}
+          onPointerOut={() => { aimRef.current.active = false; }}
+          onPointerDown={(e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            aimRef.current.x = e.point.x;
+            aimRef.current.z = e.point.z;
+            aimRef.current.active = true;
+            holdingRef.current = true;
+            fireAtAim();
+          }}
+        >
           <planeGeometry args={[24.6, 24.6]} />
           <meshStandardMaterial map={floorTex} color={theme.floorTint} roughness={0.92} />
         </mesh>
+
+        {me?.alive && state.status === 'active' && (
+          <AimReticle aimRef={aimRef} myPosRef={myPosRef} color={me.color || '#ffd166'} />
+        )}
 
         <ArenaWalls theme={theme} cobble={wallTex} />
         {theme.pillars.map((p, i) => <TorchPillar key={i} x={p.x} z={p.z} r={p.r} idx={i} theme={theme} />)}
@@ -625,7 +728,7 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef }) {
         <EffectsLayer myId={myId} />
       </ShakeGroup>
 
-      <CameraRig posRef={myPosRef} active={Boolean(me)} yawRef={yawRef} />
+      <CameraRig posRef={myPosRef} active={Boolean(me)} yawRef={yawRef} rightOrbit />
     </>
   );
 }
@@ -708,22 +811,63 @@ const Shockwave = memo(function Shockwave({ fx, onDone }) {
 });
 
 const SlashArc = memo(function SlashArc({ fx, onDone }) {
+  const outerRef = useRef();
+  const innerRef = useRef();
+  const t = useRef(0);
+  const dir = fx.combo === 2 ? -1 : 1;
+  const dur = fx.heavy ? 0.34 : 0.24;
+  useFrame((_, dt) => {
+    t.current += dt;
+    const k = Math.min(1, t.current / dur);
+    const ease = 1 - Math.pow(1 - k, 3);
+    const rotZ = -fx.a + (fx.heavy ? ease * Math.PI * 2.2 : (ease - 0.5) * 1.65 * dir);
+    const sc = 0.65 + ease * 0.45;
+    const op = Math.max(0, (1 - k * k) * 0.95);
+    if (outerRef.current) {
+      outerRef.current.rotation.z = rotZ;
+      outerRef.current.scale.setScalar(sc);
+      outerRef.current.material.opacity = op;
+    }
+    if (innerRef.current) {
+      innerRef.current.rotation.z = rotZ - 0.14 * dir;
+      innerRef.current.scale.setScalar(sc * 0.96);
+      innerRef.current.material.opacity = op * 0.55;
+    }
+    if (k >= 1) onDone(fx.id);
+  });
+  const arc = fx.heavy ? Math.PI * 1.85 : Math.PI * 0.85;
+  return (
+    <group position={[fx.x, 0.92, fx.z]} rotation={[fx.combo === 2 ? 0.16 : -0.14, 0, 0]}>
+      <mesh ref={outerRef} rotation={[-Math.PI / 2, 0, -fx.a]}>
+        <ringGeometry args={[fx.r * 0.72, fx.r * 0.98, 28, 1, -arc / 2, arc]} />
+        <meshBasicMaterial color={fx.heavy ? '#ffd166' : '#ffffff'} transparent opacity={0.95} side={2} />
+      </mesh>
+      <mesh ref={innerRef} rotation={[-Math.PI / 2, 0, -fx.a]}>
+        <ringGeometry args={[fx.r * 0.42, fx.r * 0.74, 28, 1, -arc / 2, arc]} />
+        <meshBasicMaterial color={fx.heavy ? '#fb923c' : '#93c5fd'} transparent opacity={0.5} side={2} />
+      </mesh>
+    </group>
+  );
+});
+
+const CastFlash = memo(function CastFlash({ fx, onDone }) {
   const ref = useRef();
   const t = useRef(0);
   useFrame((_, dt) => {
     t.current += dt;
-    const k = t.current / 0.28;
+    const k = Math.min(1, t.current / 0.22);
     if (ref.current) {
-      ref.current.rotation.z = -fx.a + (fx.heavy ? k * Math.PI * 2 : (k - 0.5) * 1.4);
-      ref.current.scale.setScalar(0.65 + k * 0.45);
-      ref.current.material.opacity = Math.max(0, 0.9 * (1 - k));
+      ref.current.scale.setScalar(0.35 + k * (fx.heavy ? 1.5 : 1.0));
+      ref.current.material.opacity = Math.max(0, 0.85 * (1 - k));
     }
     if (k >= 1) onDone(fx.id);
   });
+  const ox = Math.cos(fx.a || 0) * 0.85;
+  const oz = Math.sin(fx.a || 0) * 0.85;
   return (
-    <mesh ref={ref} rotation={[-Math.PI / 2, 0, -fx.a]} position={[fx.x, 0.85, fx.z]}>
-      <ringGeometry args={[fx.r * 0.45, fx.r * 0.95, 24, 1, 0, fx.heavy ? Math.PI * 1.85 : Math.PI * 0.85]} />
-      <meshBasicMaterial color={fx.heavy ? '#ffd166' : '#f8fafc'} transparent opacity={0.9} side={2} />
+    <mesh ref={ref} position={[fx.x + ox, 0.95, fx.z + oz]} rotation={[0, -(fx.a || 0) + Math.PI / 2, 0]}>
+      <ringGeometry args={[0.22, 0.45, 20]} />
+      <meshBasicMaterial color={fx.color} transparent opacity={0.85} side={2} />
     </mesh>
   );
 });
@@ -761,8 +905,13 @@ function EffectsLayer({ myId }) {
     for (const e of events) {
       const id = ++fxSeq;
       const jx = (Math.random() - 0.5) * 0.5;
-      if (e.t === 'hit') add.push({ id, type: 'num', x: e.x, z: e.z, jx, text: e.c ? `${e.a}!` : `${e.a}`, crit: e.c });
-      else if (e.t === 'hurt' && e.id === myId) add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: `-${e.a}`, hurt: true });
+      if (e.t === 'hit') {
+        add.push({ id, type: 'num', x: e.x, z: e.z, jx, text: e.c ? `${e.a}!` : `${e.a}`, crit: e.c });
+        add.push({ id: ++fxSeq, type: 'burst', x: e.x, z: e.z, n: e.c ? 7 : 4, speed: e.c ? 4.2 : 2.6, size: e.c ? 0.13 : 0.09, life: 0.28, color: e.c ? '#ffd166' : '#f8fafc' });
+      } else if (e.t === 'shot' && e.w && e.w !== 'sword' && Number.isFinite(e.x)) {
+        const color = e.w === 'staff' ? (e.heavy ? '#38bdf8' : '#c084fc') : (e.heavy ? '#ffd166' : '#fef08a');
+        add.push({ id, type: 'cast', x: e.x, z: e.z, a: e.a || 0, heavy: e.heavy, color });
+      } else if (e.t === 'hurt' && e.id === myId) add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: `-${e.a}`, hurt: true });
       else if (e.t === 'kill') {
         const boss = e.k === 'boss';
         add.push({ id, type: 'burst', x: e.x, z: e.z, n: boss ? 26 : 10, speed: boss ? 6 : 3.5, size: boss ? 0.2 : 0.13, life: boss ? 1.1 : 0.6, color: ENEMY_COLORS[e.k] || '#fff' });
@@ -770,7 +919,7 @@ function EffectsLayer({ myId }) {
       } else if (e.t === 'loot' && e.k !== 'coin') add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: '+25', heal: true });
       else if (e.t === 'ecus' && e.id === myId) add.push({ id, type: 'num', x: e.x, z: e.z, jx: 0, text: `+${e.n} Écus`, crit: true });
       else if (e.t === 'nova') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 5, color: '#ffd166' });
-      else if (e.t === 'slash') add.push({ id, type: 'slash', x: e.x, z: e.z, a: e.a || 0, r: e.r || 3.6, heavy: e.heavy });
+      else if (e.t === 'slash') add.push({ id, type: 'slash', x: e.x, z: e.z, a: e.a || 0, r: e.r || 3.6, heavy: e.heavy, combo: e.combo || 1 });
       else if (e.t === 'blast') {
         add.push({ id, type: 'ring', x: e.x, z: e.z, radius: e.r || 2.5, color: '#c084fc' });
         add.push({ id: ++fxSeq, type: 'burst', x: e.x, z: e.z, n: 8, speed: 3.5, size: 0.14, life: 0.45, color: '#38bdf8' });
@@ -788,6 +937,7 @@ function EffectsLayer({ myId }) {
     if (fx.type === 'num') return <DamageNumber key={fx.id} fx={fx} onDone={done} />;
     if (fx.type === 'burst') return <Burst key={fx.id} fx={fx} onDone={done} />;
     if (fx.type === 'slash') return <SlashArc key={fx.id} fx={fx} onDone={done} />;
+    if (fx.type === 'cast') return <CastFlash key={fx.id} fx={fx} onDone={done} />;
     if (fx.type === 'telegraph') return <SlamTelegraph key={fx.id} fx={fx} onDone={done} />;
     return <Shockwave key={fx.id} fx={fx} onDone={done} />;
   });
