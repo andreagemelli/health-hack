@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { BIOME_THEMES } from './DungeonArena.jsx';
 import { bestWave } from './progress.js';
+import { deriveHeroStats } from '../server/stats.js';
 
 const ATTR_META = [
-  { key: 'strength', label: 'STR', hint: 'Gym & strength' },
-  { key: 'dexterity', label: 'DEX', hint: 'Cardio & steps' },
-  { key: 'constitution', label: 'CON', hint: 'Any sport' },
-  { key: 'wisdom', label: 'WIS', hint: 'Long Rest & calm' },
-  { key: 'intelligence', label: 'INT', hint: 'Mind & quiz' },
-  { key: 'charisma', label: 'CHA', hint: 'With others' },
+  { key: 'strength', label: 'STR', hint: 'Gym · +ATK & Higher Jump' },
+  { key: 'dexterity', label: 'DEX', hint: 'Cardio · +Speed & Faster Dash' },
+  { key: 'constitution', label: 'CON', hint: 'Sport · +Max HP & Wave Heal' },
+  { key: 'wisdom', label: 'WIS', hint: 'Rest/Calm · -Nova CD & +Shield' },
+  { key: 'intelligence', label: 'INT', hint: 'Mind/Quiz · +Crit & Fire Rate' },
+  { key: 'charisma', label: 'CHA', hint: 'Social · Faster Revive & Party Heal' },
 ];
 
 export function StatsModal({ open, onClose, profile, heroes }) {
@@ -19,6 +20,8 @@ export function StatsModal({ open, onClose, profile, heroes }) {
   const xp = profile?.hero?.xp ?? 0;
   const streak = profile?.hero?.streak ?? 0;
   const mana = profile?.hero?.mana ?? 0;
+  const cooking = profile?.hero?.cooking ?? 0;
+  const derived = deriveHeroStats({ attributes: attrs, mana, cooking });
   const heroList = Object.entries(heroes || {});
 
   return (
@@ -27,7 +30,11 @@ export function StatsModal({ open, onClose, profile, heroes }) {
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
           <strong>🛡️ Hero Stats &amp; Realm Roster</strong>
-          <small>Level {level} · {xp} XP · 🔥 {streak}d streak · 💧 Mana {mana}</small>
+          <small>Level {level} · {xp} XP · 🔥 {streak}d streak · 💧 {mana} Mana · 🍳 {cooking} Cook</small>
+        </div>
+
+        <div className="rpg-callout" style={{ borderLeftColor: '#38bdf8', fontSize: '0.8rem' }}>
+          <b>Active Powers:</b> {derived.maxHp} HP · {derived.damage} ATK · {Math.round(derived.crit * 100)}% Crit · {derived.abilityCd}s Nova ({derived.novaShots}-way, +{derived.novaShield} Shield, +{derived.novaHeal} Heal) · +{derived.startShield} Start Shield · +{derived.healOrb} Orbs · +{derived.speedBoostPct}% Speed · +{derived.jumpBoostPct}% Jump
         </div>
 
         <div className="rpg-stat-grid">

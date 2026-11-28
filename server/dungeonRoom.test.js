@@ -261,7 +261,7 @@ test('a calm mind and a good night shape the spell, spell kills drop Écus, clea
   const hero = join(room, 'm', { code: 'SPELL' });
   assert.equal(hero.abilityCd, 4); // Wisdom 4: one second faster
   room.castAbility('m');
-  assert.equal(room.state.projectiles.size, 12); // Intelligence 4: 8 + 4 bolts
+  assert.equal(room.state.projectiles.size, 10); // Intelligence 4: 8 + 2 bolts
   const before = p.hero.ecus;
   const [eid, enemy] = [...room.state.enemies][0];
   room.killEnemy(eid, enemy, 'm', true);

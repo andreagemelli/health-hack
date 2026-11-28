@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { resolveCollision, getGroundHeight } from '../server/collision.js';
+import { deriveHeroStats } from '../server/stats.js';
 import { KayKitBody } from './KayKitBody.jsx';
 import { fxBus } from './fx.js';
 
@@ -31,6 +32,9 @@ function useGains(hero) {
 // Today's Just-Right tier, shown over the Hero so the whole town sees real life (sleep, resting HR) shaping the day.
 const QUEST_TAG = { Rest: '🌙 Rest day', Light: '🌤️ Light day', Normal: '☀️ Normal day', Bold: '🔥 Bold day' };
 
+// In a dungeon the server owns positions. `predict` ({ dirRef, speed, resolve }) moves your own Hero at once with the
+// same acceleration as in town, then eases it onto the server's position, so it feels the same as walking in town.
+// `fxId` makes the body flinch on hits, `down` lays it on the floor, and children ride along (HP bar, rings).
 export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId, down, children }) {
   const ref = useRef();
   const body = useRef();
@@ -65,6 +69,7 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
     let sprinting = false;
 
     if (me && localControl && !preview) {
+      const stats = deriveHeroStats(hero);
       const keys = localControl.keysRef.current;
       const yaw = localControl.yawRef.current || 0;
       let fwd = 0;
@@ -74,7 +79,7 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       if (keys.has('a') || keys.has('arrowleft')) right -= 1;
       if (keys.has('d') || keys.has('arrowright')) right += 1;
       sprinting = keys.has('shift');
-      const maxSpeed = sprinting ? 8.2 : 5.2;
+      const maxSpeed = sprinting ? stats.townSprintSpeed : stats.townWalkSpeed;
 
       let targetVx = 0;
       let targetVz = 0;
@@ -99,13 +104,13 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
         }
       }
 
-      // Quick Dash (E key) with 1.5s cooldown
+      // Quick Dash (E key) — Dexterity lowers dash cooldown
       const eDown = keys.has('e');
       dash.current.cd = Math.max(0, dash.current.cd - dt);
       dash.current.timer = Math.max(0, dash.current.timer - dt);
       if (eDown && !dash.current.prevE && dash.current.cd <= 0) {
         dash.current.timer = 0.18;
-        dash.current.cd = 1.5;
+        dash.current.cd = stats.townDashCd;
         jump.current.squash = -0.15;
       }
       dash.current.prevE = eDown;
@@ -125,13 +130,13 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       const groundY = getGroundHeight(next.x, next.z, jump.current.y);
       jump.current.groundY = groundY;
 
-      // Spacebar jump + higher mid-air double-jump with flip, air-ring FX & platform landing
+      // Spacebar jump + higher mid-air double-jump — Strength & Constitution boost jump power
       const spaceDown = keys.has(' ');
       if (spaceDown && !jump.current.prevSpace && jump.current.count < 2) {
         if (jump.current.count === 0) {
-          jump.current.vy = 7.2; // single jump (~1.44u)
+          jump.current.vy = stats.jumpPower;
         } else {
-          jump.current.vy = 9.2; // double jump boosts HIGHER than single jump!
+          jump.current.vy = stats.doubleJumpPower;
           jump.current.flip = Math.PI * 2;
           jump.current.ringT = 0.42;
           jump.current.ringY = jump.current.y;

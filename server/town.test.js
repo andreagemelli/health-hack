@@ -104,3 +104,27 @@ test('NPCs walk their routine in their habitat, and Run Club members jog behind 
   assert.ok(Math.hypot(me.x - coach.x, me.z - coach.z) < 3);
   assert.equal(room.othersNear('RUNAA', coach), 0); // NPCs don't count as company, only other Heroes
 });
+
+test('joining with customized model, starter gear, and playstyle applies them to the Hero in town', () => {
+  const room = town();
+  join(room, 'custom', {
+    name: 'Sora',
+    code: 'CCCCC',
+    color: '#8e7cc3',
+    model: 'rogue_hooded',
+    head: 'leather_cap',
+    cape: '',
+    focus: 'mind',
+    sleep: 'steady',
+    activity: 'high',
+  });
+  const hero = room.state.heroes.get('custom');
+  assert.equal(hero.model, 'rogue_hooded');
+  assert.equal(hero.color, '#8e7cc3');
+  assert.equal(hero.head, 'leather_cap');
+  assert.equal(hero.cape, '');
+  assert.equal(hero.heroClass, 'Sage');
+  assert.equal(hero.intelligence, 1);
+  assert.equal(hero.wisdom, 1);
+  assert.equal(hero.constitution, 1);
+});

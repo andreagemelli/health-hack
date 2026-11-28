@@ -30,7 +30,9 @@ if (db) {
   await db.query(`create table if not exists users (
     username_key text primary key, username text not null, password_hash text not null,
     color text not null, focus text not null, sleep text not null,
+    model text not null default 'knight',
     created_at timestamptz not null default now())`);
+  await db.query(`alter table users add column if not exists model text not null default 'knight'`);
 }
 
 // Claude only through the hackathon gateway (CLAUDE.md). Without a key the NPC uses canned lines.
@@ -48,18 +50,18 @@ app.use(express.json({ limit: '4kb' }));
 const authStore = createAuthStore({
   onSave: (u) =>
     db?.query(
-      'insert into users (username_key, username, password_hash, color, focus, sleep) values ($1, $2, $3, $4, $5, $6) on conflict (username_key) do nothing',
-      [u.username.toLowerCase(), u.username, u.passwordHash, u.color, u.focus, u.sleep],
+      'insert into users (username_key, username, password_hash, color, focus, sleep, model) values ($1, $2, $3, $4, $5, $6, $7) on conflict (username_key) do nothing',
+      [u.username.toLowerCase(), u.username, u.passwordHash, u.color, u.focus, u.sleep, u.model],
     ).catch((e) => console.error('db: user insert failed', e.message)),
 });
 if (db) {
-  const { rows } = await db.query('select username, password_hash, color, focus, sleep from users');
+  const { rows } = await db.query('select username, password_hash, color, focus, sleep, model from users');
   authStore.load(rows);
 }
 
 app.post('/api/auth/register', (req, res) => {
-  const { username, password, color, focus, sleep } = req.body || {};
-  const result = authStore.register(username, password, { color, focus, sleep });
+  const { username, password, color, focus, sleep, activity, model, head, cape } = req.body || {};
+  const result = authStore.register(username, password, { color, focus, sleep, activity, model, head, cape });
   if (!result.ok) return res.status(result.status).json({ error: result.error });
   res.json({ token: result.token, user: result.user });
 });

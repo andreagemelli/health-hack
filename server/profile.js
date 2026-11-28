@@ -57,12 +57,25 @@ const LOG_SIZE = 20;
 
 const today = () => Math.floor(Date.now() / 86_400_000);
 
-export function getProfile(code, { hero, name, color }) {
+export function getProfile(code, { hero, name, color, model, loadout }) {
   let p = profiles.get(code);
   if (!p) {
+    const initialLoadout = { ...DEFAULT_LOADOUT };
+    if (loadout) {
+      for (const slot of SLOTS) {
+        if (slot in loadout) {
+          const id = loadout[slot];
+          if (id === '') initialLoadout[slot] = '';
+          else {
+            const item = GEAR_BY_ID[id];
+            if (item && item.slot === slot && isUnlocked(item, hero)) initialLoadout[slot] = id;
+          }
+        }
+      }
+    }
     p = {
-      hero, name, color: TUNICS.includes(color) ? color : TUNICS[0], hair: HAIRS[0], skin: SKINS[0], hairStyle: 'short', boots: BOOTS[0], eyes: EYES[0], glasses: 'none', beard: 'none', model: MODELS[0],
-      loadout: { ...DEFAULT_LOADOUT }, day: 0, counts: {}, log: [],
+      hero, name, color: TUNICS.includes(color) ? color : TUNICS[0], hair: HAIRS[0], skin: SKINS[0], hairStyle: 'short', boots: BOOTS[0], eyes: EYES[0], glasses: 'none', beard: 'none', model: MODELS.includes(model) ? model : MODELS[0],
+      loadout: initialLoadout, day: 0, counts: {}, log: [],
     };
     profiles.set(code, p);
   }

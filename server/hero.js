@@ -17,12 +17,12 @@ export const XP_PER_LEVEL = 100;
 // Each Attribute: the real-life sport that grows it (any source: the Companion, a wearable workout, a check-in),
 // the townsfolk who helps with it, and what it means in play. Single source for the world and the Companion.
 export const ATTRIBUTE_INFO = {
-  strength: { short: 'STR', sport: 'Gym and strength training', npc: 'bastien', power: 'Harder hits in the Catacombs' },
-  dexterity: { short: 'DEX', sport: 'Running, cycling, brisk walks', npc: 'margaux', power: 'Quicker feet in the Catacombs' },
-  constitution: { short: 'CON', sport: 'Any sport, swimming included', npc: 'margaux', power: 'More HP in the Catacombs' },
-  wisdom: { short: 'WIS', sport: 'A good night of sleep, yoga', npc: 'mo', power: 'Spells recharge faster' },
-  intelligence: { short: 'INT', sport: 'Meditation, reading, the town quiz', npc: 'anselme', power: 'More spell bolts; spell kills drop Écus' },
-  charisma: { short: 'CHA', sport: 'Doing any of it with others', npc: 'colette', power: 'Lower prices at the Boutique' },
+  strength: { short: 'STR', sport: 'Gym and strength training', npc: 'bastien', power: 'Harder hits, higher jumps' },
+  dexterity: { short: 'DEX', sport: 'Running, cycling, brisk walks', npc: 'margaux', power: 'Quicker feet and dash' },
+  constitution: { short: 'CON', sport: 'Any sport, swimming included', npc: 'margaux', power: 'More HP' },
+  wisdom: { short: 'WIS', sport: 'A good night of sleep, yoga', npc: 'mo', power: 'Spell recharges faster, stronger shield' },
+  intelligence: { short: 'INT', sport: 'Meditation, reading, the town quiz', npc: 'anselme', power: 'Sharper crits, more spell bolts; spell kills drop Écus' },
+  charisma: { short: 'CHA', sport: 'Doing any of it with others', npc: 'colette', power: 'Faster revives, bigger heals, lower Boutique prices' },
 };
 
 export function createHero(overrides = {}) {

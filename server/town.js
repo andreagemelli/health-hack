@@ -5,7 +5,7 @@ import { verifyToken } from './auth.js';
 import { ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
 import { createStarterHero } from './party.js';
-import { getProfile, profiles, todaysQuest } from './profile.js';
+import { getProfile, MODELS, profiles, todaysQuest } from './profile.js';
 import { resolveCollision } from './collision.js';
 import { careSafe } from './care.js';
 import { NPCS, PLACES, TOGETHER_RADIUS, mentionedNpc } from './paris.js';
@@ -16,6 +16,7 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   skin: t.string(), hairStyle: t.string(), boots: t.string(), meditating: t.boolean(),
   eyes: t.string(), glasses: t.string(), beard: t.string(), model: t.string(),
   constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
+  cooking: t.number(),
   weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string(),
   quest: t.string(), // today's Just-Right tier (Rest/Light/Normal/Bold), from Watch sleep + resting HR
   ecus: t.number(), gathering: t.string() }); // the gathering it is in ('meditate', 'runclub' or '')
@@ -92,6 +93,9 @@ export class TownRoom extends Room {
   onJoin(client, options = {}) {
     const name = String(client.auth.username).slice(0, 20);
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
+    const model = MODELS.includes(options.model) ? options.model : MODELS[0];
+    const head = options.head === 'leather_cap' ? 'leather_cap' : '';
+    const cape = options.cape === '' ? '' : DEFAULT_LOADOUT.cape;
     const player = String(options.player || '').slice(0, 64);
     if (player) {
       // A reload replaces only this browser's own stale Hero, never a live session.
@@ -101,8 +105,14 @@ export class TownRoom extends Room {
       this.players.set(client.sessionId, player);
     }
     this.state.heroes.set(client.sessionId, new Hero({
-      name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT }));
-    this.bind(client.sessionId, String(options.code || '').toUpperCase());
+      name, color, model, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false, level: 1, hair: HAIRS[0], ...DEFAULT_LOADOUT, head, cape }));
+    this.bind(client.sessionId, String(options.code || '').toUpperCase(), {
+      focus: options.focus,
+      sleep: options.sleep,
+      activity: options.activity,
+      model,
+      loadout: { head, cape },
+    });
     this.onHeroJoined?.(name, color);
   }
 
@@ -144,7 +154,7 @@ export class TownRoom extends Room {
   }
 
   // Point a session's Hero at a Companion code (the phone's data then drives it). Unbinds its previous code.
-  bind(id, code) {
+  bind(id, code, starter = {}) {
     if (!CODE.test(code) || !this.state.heroes.has(id)) return false;
     const prev = this.codes.get(code);
     if (prev && prev !== id) return false; // held by another live Hero (forget() frees a gone Hero's codes)
@@ -155,7 +165,13 @@ export class TownRoom extends Room {
     hero.linked = false;
     hero.steps = 0;
     hero.mana = 0;
-    const p = getProfile(code, { hero: createStarterHero(), name: hero.name, color: hero.color });
+    const p = getProfile(code, {
+      hero: createStarterHero({ focus: starter.focus, sleep: starter.sleep, activity: starter.activity }),
+      name: hero.name,
+      color: hero.color,
+      model: starter.model || hero.model,
+      loadout: starter.loadout,
+    });
     p.name = hero.name;
     this.refresh(code);
     if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });
@@ -217,6 +233,7 @@ export class TownRoom extends Room {
     hero.heroClass = p.hero.heroClass || 'Adventurer';
     hero.level = p.hero.level;
     hero.xp = p.hero.xp;
+    hero.cooking = p.hero.professions?.cooking ?? 0;
     for (const a of ATTRIBUTES) hero[a] = p.hero.attributes[a];
     Object.assign(hero, p.loadout);
     hero.quest = todaysQuest(p, latest.get(code)).difficulty;
