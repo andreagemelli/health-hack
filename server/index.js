@@ -50,19 +50,24 @@ app.post('/api/auth/login', (req, res) => {
   res.json({ token: result.token, user: result.user });
 });
 
-app.get('/api/auth/me', (req, res) => {
+// Bearer token -> registered user, or null.
+const authUser = (req) => {
   const header = String(req.headers.authorization || '');
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  const payload = verifyToken(token);
-  if (!payload) return res.status(401).json({ error: 'unauthorized' });
-  const user = authStore.getUser(payload.username);
-  if (!user) return res.status(401).json({ error: 'user not found' });
+  const payload = verifyToken(header.startsWith('Bearer ') ? header.slice(7) : '');
+  return payload && authStore.getUser(payload.username);
+};
+
+app.get('/api/auth/me', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
   res.json({ user });
 });
 
 app.post('/api/hero/:name/starter', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
   const name = String(req.params.name || '').trim().slice(0, 64);
-  if (!name) return res.status(400).json({ error: 'missing hero name' });
+  if (name.toLowerCase() !== user.username.toLowerCase()) return res.status(403).json({ error: 'not your hero' });
   const hero = createStarterHero(req.body || {});
   res.json({ hero });
 });

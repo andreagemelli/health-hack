@@ -1,6 +1,7 @@
 import { Room } from 'colyseus';
 import { schema, t, MapSchema } from '@colyseus/schema';
 import { CODE, latest, merge } from './ingest.js';
+import { verifyToken } from './auth.js';
 
 const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean(),
   steps: t.number(), mana: t.number(), linked: t.boolean() });
@@ -42,8 +43,15 @@ export class TownRoom extends Room {
     this.setSimulationInterval((dt) => this.tick(dt / 1000), 100);
   }
 
+  // Only logged-in players join; the Hero's name comes from the token, not the client.
+  onAuth(_client, options = {}) {
+    const payload = verifyToken(options.token);
+    if (!payload) throw new Error('unauthorized');
+    return payload;
+  }
+
   onJoin(client, options = {}) {
-    const name = String(options.name || 'Hero').slice(0, 20);
+    const name = String(client.auth.username).slice(0, 20);
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
     for (const [id, h] of this.state.heroes.entries()) {
       if (!h.synthetic && h.name === name) this.state.heroes.delete(id);

@@ -476,6 +476,7 @@ function App() {
       let heroColor = color;
       let heroFocus = focus;
       let heroSleep = sleep;
+      let token = localStorage.getItem('health_hack_token') || '';
 
       if (e) {
         const endpoint = authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
@@ -489,7 +490,8 @@ function App() {
           setError(adata.error || 'Authentication failed.');
           return;
         }
-        localStorage.setItem('health_hack_token', adata.token);
+        token = adata.token;
+        localStorage.setItem('health_hack_token', token);
         heroName = adata.user.username;
         heroColor = adata.user.color;
         heroFocus = adata.user.focus;
@@ -499,16 +501,22 @@ function App() {
       localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color: heroColor, focus: heroFocus, sleep: heroSleep }));
       const sr = await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ focus: heroFocus, sleep: heroSleep }),
       });
+      if (sr.status === 401 || sr.status === 403) {
+        // Expired or unknown session (accounts reset on server restart): back to the login form.
+        localStorage.removeItem('health_hack_token');
+        if (e) setError('Please log in again.');
+        return;
+      }
       if (!sr.ok) {
         setError('Could not create starter hero, try again.');
         return;
       }
       const { hero } = await sr.json();
       setStarterHero(hero);
-      const r = await new Client(wsUrl).joinOrCreate('town', { name: heroName, color: heroColor, code });
+      const r = await new Client(wsUrl).joinOrCreate('town', { token, color: heroColor, code });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {

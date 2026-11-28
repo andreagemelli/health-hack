@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 
-const SECRET = process.env.AUTH_SECRET || 'health-hack-dev-secret';
+const SECRET = process.env.AUTH_SECRET;
+if (!SECRET) throw new Error('AUTH_SECRET is not set: refusing to start without a token signing secret.');
+const TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // a week, then log in again
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -32,7 +34,8 @@ export function verifyToken(token) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return data?.u ? { username: data.u } : null;
+    if (!data?.u || !Number.isFinite(data.iat) || Date.now() - data.iat > TOKEN_TTL_MS) return null;
+    return { username: data.u };
   } catch {
     return null;
   }
