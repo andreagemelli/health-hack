@@ -5,7 +5,7 @@ import { verifyToken } from './auth.js';
 import { ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
 import { createStarterHero } from './party.js';
-import { getProfile, profiles } from './profile.js';
+import { getProfile, profiles, todaysQuest } from './profile.js';
 import { resolveCollision } from './collision.js';
 import { careSafe } from './care.js';
 
@@ -16,7 +16,8 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   eyes: t.string(), glasses: t.string(), beard: t.string(), model: t.string(),
   constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
   cooking: t.number(),
-  weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string() });
+  weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string(),
+  quest: t.string() }); // today's Just-Right tier (Rest/Light/Normal/Bold), from Watch sleep + resting HR
 const TownState = schema({ heroes: t.map(Hero) });
 
 const CHAT_MAX = 140;
@@ -36,6 +37,9 @@ const SYNTHETIC = [
   ['Early Bird Elsa', '#f6b26b'], ['Night Owl Nico', '#8e7cc3'],
   ['Gym Lover Gus', '#e06666'], ['Couch Hero Camille', '#76a5af'],
 ];
+
+// account (lower-case username) -> the Companion code its Hero last used in town, so the phone can sign in with the game account
+export const codeByUser = new Map();
 
 export class TownRoom extends Room {
   maxClients = 80;
@@ -135,6 +139,7 @@ export class TownRoom extends Room {
     for (const [old, sid] of this.codes) if (sid === id) this.codes.delete(old);
     this.codes.set(code, id);
     const hero = this.state.heroes.get(id);
+    if (!hero.synthetic) codeByUser.set(hero.name.toLowerCase(), code);
     hero.linked = false;
     hero.steps = 0;
     hero.mana = 0;
@@ -182,6 +187,7 @@ export class TownRoom extends Room {
     hero.cooking = p.hero.professions?.cooking ?? 0;
     for (const a of ATTRIBUTES) hero[a] = p.hero.attributes[a];
     Object.assign(hero, p.loadout);
+    hero.quest = todaysQuest(p, latest.get(code)).difficulty;
     return true;
   }
 
@@ -199,6 +205,8 @@ export class TownRoom extends Room {
     hero.steps = day.steps;
     hero.mana = day.water;
     hero.linked = true;
+    const p = profiles.get(code);
+    if (p) hero.quest = todaysQuest(p, day).difficulty; // a short night shows in town as a Rest day
     return true;
   }
 

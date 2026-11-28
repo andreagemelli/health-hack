@@ -6,14 +6,14 @@ import pg from 'pg';
 import Anthropic from '@anthropic-ai/sdk';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { TownRoom } from './town.js';
+import { TownRoom, codeByUser } from './town.js';
 import { DungeonRoom } from './dungeonRoom.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
 import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
-import { profiles, getProfile, logActivity, equip, setLook, view } from './profile.js';
+import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view } from './profile.js';
 import { createQuiz } from './quiz.js';
 import { createCircle, stepMilestones } from './meditation.js';
 
@@ -167,6 +167,16 @@ app.post('/api/ingest', (req, res) => {
   res.json({ ok: true, live, day: next, grown });
 });
 
+// The phone signs in with the same account as the game and gets its Hero's code (the Hero must have entered town once).
+app.post('/api/companion/signin', (req, res) => {
+  const { username, password } = req.body || {};
+  const r = authStore.login(username, password);
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  const code = codeByUser.get(r.user.username.toLowerCase());
+  if (!code) return res.status(404).json({ error: 'Enter the town once in the browser with this account, then sign in here.' });
+  res.json({ code });
+});
+
 // The Companion checks its code before streaming: which Hero is it, and is it in town?
 // Phone-first pairing: the app asks for a code (or re-registers the one it remembered), then the world binds to it.
 app.post('/api/companion/new', (req, res) => {
@@ -192,7 +202,7 @@ const companion = (req, res, next) => {
 const sheet = (req) => {
   const live = town?.heroByCode(req.code);
   const day = latest.get(req.code);
-  return { ...view(req.profile), online: !!live, steps: live?.steps ?? day?.steps ?? 0, mana: live?.mana ?? day?.water ?? 0 };
+  return { ...view(req.profile), quest: todaysQuest(req.profile, day), online: !!live, steps: live?.steps ?? day?.steps ?? 0, mana: live?.mana ?? day?.water ?? 0 };
 };
 
 app.get('/api/companion/:code', companion, (req, res) => res.json(sheet(req)));

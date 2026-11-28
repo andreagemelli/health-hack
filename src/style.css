@@ -218,6 +218,8 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 }
 .label.me { background: rgba(79, 70, 229, 0.92); color: #fff; border-color: var(--gold); }
 .label.synthetic { opacity: 0.8; }
+.label.quest.rest { background: rgba(49, 46, 129, 0.9); border-color: #a5b4fc; }
+.label.quest.bold { background: rgba(154, 52, 18, 0.9); border-color: var(--gold); }
 .gain {
   font-size: 13px; font-weight: 800; white-space: nowrap; pointer-events: none;
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
@@ -284,7 +286,7 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .menu-stage { position: relative; min-height: 380px; background: radial-gradient(circle at 50% 40%, #31407a, #141c36 70%); }
 .menu-id { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; display: flex; flex-direction: column; }
 .menu-id strong { font-size: 1.4rem; }
-.menu-id span { color: #ffd166; letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.75rem; }
+.menu-id span { color: var(--gold); letter-spacing: 0.12em; text-transform: uppercase; font-size: 0.75rem; }
 .menu-body { padding: 22px 22px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .menu-body h3 { margin: 10px 0 0; font-size: 0.78rem; letter-spacing: 0.12em; text-transform: uppercase; color: #9fb0e8; display: flex; justify-content: space-between; align-items: baseline; }
 .menu-body h3 small { letter-spacing: 0; text-transform: none; color: #ffd166; }
@@ -493,6 +495,21 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .chat-log p { margin: 0; padding: 3px 10px; font-size: 0.82rem; background: rgba(255, 253, 248, 0.92); border-radius: 10px; width: fit-content; max-width: 100%; word-break: break-word; }
 .chat-log p.me { background: #e3f0ff; } .chat-log p.npc { background: #fff1d6; } .chat-log p.sys { background: #fde4e4; }
 .chat input { padding: 8px 12px; border-radius: 999px; border: 2px solid var(--soft); font: inherit; }
+
+/* Hero menu gauges and attribute tiles (shared look with the Companion) */
+.gauge { position: relative; display: block; height: 16px; border-radius: 999px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }
+.gauge.lg { height: 22px; background: rgba(255, 255, 255, 0.12); border-color: rgba(255, 255, 255, 0.18); }
+.gauge i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; transition: width 0.6s cubic-bezier(.2,.8,.2,1); }
+.gauge.xp i { background: linear-gradient(90deg, var(--gold), #ffa62b); }
+.gauge.mana i { background: linear-gradient(90deg, #6fc3ff, #5b8cff); }
+.gauge em { position: relative; display: block; text-align: center; font-style: normal; font-weight: 800; font-size: 0.68rem; line-height: 16px; color: var(--ink); text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.gauge.lg em { line-height: 22px; font-size: 0.74rem; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tile { display: grid; justify-items: center; gap: 1px; padding: 10px 6px 8px; border-radius: 14px; background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(255, 255, 255, 0.14); }
+.tile-ico { font-size: 1.3rem; line-height: 1.1; }
+.tile b { font-size: 1.5rem; color: var(--gold); line-height: 1.1; }
+.tile small { letter-spacing: 0.12em; font-weight: 800; opacity: 0.7; font-size: 0.68rem; }
+.tile .bar { width: 100%; margin-top: 5px; height: 6px; }
 
 /* Dungeon HUD in the town layout */
 .dungeon-panel { align-items: stretch; min-width: 132px; gap: 6px; padding: 9px 11px; }

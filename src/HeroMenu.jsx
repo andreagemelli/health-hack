@@ -78,18 +78,17 @@ export function HeroMenu({ hero, code, onClose }) {
         <div className="menu-body">
           <div className="lvl" style={{ paddingRight: 36 }}>
             <span className="lvl-badge">Lv {hero.level}</span>
-            <div className="bar xp"><i style={{ width: `${xpInto}%` }} /></div>
-            <small>{xpInto} / {XP_PER_LEVEL} XP</small>
+            <div className="gauge xp lg"><i style={{ width: `${xpInto}%` }} /><em>{xpInto} / {XP_PER_LEVEL} XP</em></div>
           </div>
 
-          <h3>Attributes &amp; Live Powers</h3>
-          <div className="attrs">
+          <h3>Attributes</h3>
+          <div className="tiles">
             {ATTRIBUTES.map((a) => (
-              <div key={a} className="attr" style={{ gridTemplateColumns: '112px 1fr 24px auto' }}>
-                <span>{ICONS[a]} {a[0].toUpperCase() + a.slice(1)}</span>
-                <div className="bar"><i style={{ width: `${Math.min(100, hero[a] * 10)}%` }} /></div>
+              <div key={a} className="tile" title={`${a}: ${attrEffect[a]}`}>
+                <span className="tile-ico">{ICONS[a]}</span>
                 <b>{hero[a]}</b>
-                <small style={{ color: '#9fb0e8', fontSize: '0.72rem', textAlign: 'right', whiteSpace: 'nowrap' }}>{attrEffect[a]}</small>
+                <small>{a.slice(0, 3).toUpperCase()}</small>
+                <div className="bar"><i style={{ width: `${Math.min(100, hero[a] * 10)}%` }} /></div>
               </div>
             ))}
           </div>

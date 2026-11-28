@@ -867,4 +867,5 @@ class ErrorBoundary extends Component {
   }
 }
 
-createRoot(document.getElementById('root')).render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>);
+if (location.pathname === '/hero') import('./HeroViewer.jsx').then((m) => m.mountHeroViewer());
+else createRoot(document.getElementById('root')).render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>);
