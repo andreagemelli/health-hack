@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Harness entry point. Exit 2 on failure: with exit 1, Claude Code marks the task complete anyway.
-# Stop-hook stdin has "stop_hook_active": once checks can fail on code, consider exit 0 when true to avoid a block loop (Claude Code caps at 8).
+# Stop-hook stdin has "stop_hook_active": once checks can fail on code, consider exit 0 when true (Claude Code caps block loops at 8).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
