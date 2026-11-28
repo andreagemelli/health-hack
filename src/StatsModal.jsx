@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BIOME_THEMES } from './DungeonArena.jsx';
-import { bestWave } from './DungeonHud.jsx';
+import { bestWave } from './progress.js';
 
 const ATTR_META = [
   { key: 'strength', label: 'STR', hint: 'Gym & strength' },

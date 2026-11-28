@@ -167,6 +167,7 @@ export class DungeonRoom extends Room {
   baseStats = new Map(); // sessionId -> stats before run upgrades
   lootTtl = new Map();
   dashTimes = new Map();
+  hurtAcc = new Map();
   fx = [];
   nextId = 1;
   intermissionTime = 0;
@@ -248,6 +249,8 @@ export class DungeonRoom extends Room {
     });
     this.baseStats.set(client.sessionId, { maxHp, damage, speed });
     this.state.heroes.set(client.sessionId, hero);
+    // Joining mid-intermission: offer the same pick everyone else is choosing from.
+    if (this.state.status === 'intermission') this.rollFor(hero);
     this.inputs.set(client.sessionId, { dx: 0, dz: 0 });
     this.fireTimers.set(client.sessionId, 0);
   }
@@ -257,6 +260,7 @@ export class DungeonRoom extends Room {
     this.inputs.delete(client.sessionId);
     this.fireTimers.delete(client.sessionId);
     this.baseStats.delete(client.sessionId);
+    this.hurtAcc.delete(client.sessionId);
   }
 
   emit(event) {
@@ -380,15 +384,17 @@ export class DungeonRoom extends Room {
   }
 
   rollChoices() {
-    this.state.heroes.forEach((h) => {
-      const owned = pickList(h.upgrades);
-      const pool = Object.keys(UPGRADES).filter((k) => owned.filter((o) => o === k).length < UPGRADES[k].max);
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-      h.choices = pool.slice(0, 3).join(',');
-    });
+    this.state.heroes.forEach((h) => this.rollFor(h));
+  }
+
+  rollFor(h) {
+    const owned = pickList(h.upgrades);
+    const pool = Object.keys(UPGRADES).filter((k) => owned.filter((o) => o === k).length < UPGRADES[k].max);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    h.choices = pool.slice(0, 3).join(',');
   }
 
   applyUpgrade(sessionId, kind) {
@@ -416,7 +422,12 @@ export class DungeonRoom extends Room {
     const absorbed = Math.min(hero.shield, amount);
     hero.shield -= absorbed;
     hero.hp = Math.max(0, hero.hp - (amount - absorbed));
-    if (amount >= 5) this.emit({ t: 'hurt', id, a: Math.round(amount), x: hero.x, z: hero.z });
+    // Contact damage arrives in sub-1 slices per tick: accumulate so it still flashes and sounds.
+    const acc = (this.hurtAcc.get(id) ?? 0) + amount;
+    if (acc >= 2) {
+      this.emit({ t: 'hurt', id, a: Math.round(acc), x: hero.x, z: hero.z });
+      this.hurtAcc.set(id, 0);
+    } else this.hurtAcc.set(id, acc);
     if (hero.hp <= 0) {
       hero.alive = false;
       hero.revive = 0;

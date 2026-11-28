@@ -2,12 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { BIOME_THEMES } from './DungeonArena.jsx';
 import { fxBus, sfx } from './fx.js';
 import { UPGRADES } from '../server/upgrades.js';
+import { bestWave } from './progress.js';
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || window.matchMedia?.('(pointer: coarse)').matches);
-
-export function bestWave(biome) {
-  try { return Number(localStorage.getItem(`hh_best_${biome}`)) || 0; } catch { return 0; }
-}
 
 function Bar({ value, max, className = '' }) {
   const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
