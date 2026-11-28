@@ -217,8 +217,9 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
       }
     });
   });
+  const [start] = useState(() => [hero.x, 0, hero.z]);
   return (
-    <group ref={ref} position={[hero.x, 0, hero.z]}>
+    <group ref={ref} position={start}>
       {hero.meditating && (
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.55, 0.85, 32]} />

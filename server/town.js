@@ -7,6 +7,7 @@ import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
 import { createStarterHero } from './party.js';
 import { getProfile, profiles } from './profile.js';
 import { resolveCollision } from './collision.js';
+import { careSafe } from './care.js';
 
 const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean(),
   steps: t.number(), mana: t.number(), linked: t.boolean(),
@@ -16,6 +17,10 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
   weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string() });
 const TownState = schema({ heroes: t.map(Hero) });
+
+const CHAT_MAX = 140;
+const CHAT_GAP_MS = 800; // one message per player per 0.8s
+const GUS = /\bgus\b/i; // mention Gus and the innkeeper answers
 
 export const SAGE = { x: -6, z: 2 }; // the meditation circle in town
 const SIZE = 18; // the town is a square from -SIZE to SIZE
@@ -39,7 +44,10 @@ export class TownRoom extends Room {
   angles = new Map(); // sessionId -> position on the stroll ring
   players = new Map(); // sessionId -> per-browser player id (kept server-side, never broadcast)
 
+  lastChat = new Map(); // sessionId -> time of the last accepted message
+
   messages = {
+    chat: (client, msg) => this.chat(client, msg?.text),
     move: (client, msg) => this.targets.set(client.sessionId, { x: clamp(msg?.x), z: clamp(msg?.z) }),
     bind: (client, msg) => this.bind(client.sessionId, String(msg?.code || '').toUpperCase()),
     checkin: (client, msg) => {
@@ -82,6 +90,25 @@ export class TownRoom extends Room {
     this.onHeroJoined?.(name, color);
   }
 
+  // Everyone in town sees it. Text goes through the same care rules as Claude's lines (no shaming, no medical talk).
+  chat(client, raw) {
+    const hero = this.state.heroes.get(client.sessionId);
+    const text = String(raw ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, CHAT_MAX);
+    const now = Date.now();
+    if (!hero || !text || now - (this.lastChat.get(client.sessionId) ?? 0) < CHAT_GAP_MS) return false;
+    this.lastChat.set(client.sessionId, now);
+    if (!careSafe(text)) {
+      client.send('chat', { name: 'Town', text: 'Let us keep the town kind: no shaming and no medical talk.', system: true });
+      return false;
+    }
+    this.broadcast('chat', { id: client.sessionId, name: hero.name, text });
+    if (GUS.test(text)) {
+      Promise.resolve(this.npcReply?.(text)).then((reply) => reply && this.broadcast('chat', { id: 'gus', name: 'Gus', text: reply, npc: true }))
+        .catch(() => {});
+    }
+    return true;
+  }
+
   onDrop(client) {
     this.allowReconnection(client, 60); // phones lock mid-pitch
   }
@@ -95,6 +122,7 @@ export class TownRoom extends Room {
     this.targets.delete(id);
     this.angles.delete(id);
     this.players.delete(id);
+    this.lastChat.delete(id);
     for (const [code, sid] of this.codes) if (sid === id) this.codes.delete(code);
   }
 
