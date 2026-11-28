@@ -199,6 +199,79 @@ function Town({ heroes, myId, onTap }) {
   );
 }
 
+function QuestHud({ heroName }) {
+  const [open, setOpen] = useState(false);
+  const [quest, setQuest] = useState(null);
+  const [status, setStatus] = useState('');
+
+  const loadQuest = async () => {
+    try {
+      const r = await fetch(`/api/hero/${encodeURIComponent(heroName)}/quest`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ day: { sleepMin: 450, restingHr: 60 } }),
+      });
+      if (r.ok) setQuest(await r.json());
+    } catch {
+      // ignore if endpoint not yet merged
+    }
+  };
+
+  const checkin = async (kind) => {
+    setStatus('Saving…');
+    try {
+      const r = await fetch(`/api/hero/${encodeURIComponent(heroName)}/day`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          day: {
+            dayIndex: Math.floor(Date.now() / 86400000),
+            checkins: { [kind]: 1 },
+          },
+        }),
+      });
+      if (r.ok) {
+        setStatus(`Logged ${kind}!`);
+      } else {
+        setStatus(r.status === 409 ? 'Already logged today.' : 'Could not save check-in.');
+      }
+    } catch {
+      setStatus('Could not reach server.');
+    }
+    setTimeout(() => setStatus(''), 2500);
+  };
+
+  if (!open) {
+    return (
+      <button className="quest-btn" onClick={() => { setOpen(true); loadQuest(); }}>
+        Today&apos;s Quest &amp; Check-ins
+      </button>
+    );
+  }
+
+  return (
+    <div className="panel quest-panel">
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <strong>Today&apos;s Quest</strong>
+        <button type="button" onClick={() => setOpen(false)} style={{ flex: 'none', padding: '6px 12px' }}>Close</button>
+      </div>
+      {quest ? (
+        <p style={{ margin: 0 }}>
+          Tier: <strong>{quest.difficulty}</strong> · Focus: <strong>{quest.targetAttribute}</strong>
+        </p>
+      ) : (
+        <p style={{ margin: 0, opacity: 0.75 }}>Ready when you are — rest days count too.</p>
+      )}
+      <div className="row">
+        <button type="button" onClick={() => checkin('water')}>+ Water</button>
+        <button type="button" onClick={() => checkin('mind')}>+ Mind</button>
+        <button type="button" onClick={() => checkin('cooking')}>+ Cook</button>
+      </div>
+      {status && <p style={{ margin: 0, fontSize: '0.85rem', color: '#2e7d32' }}>{status}</p>}
+    </div>
+  );
+}
+
 function Npc() {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -278,6 +351,7 @@ function App() {
             </div>
             <button type="button" onClick={() => room.send('checkin', { kind: 'water' })}>I drank a glass of water</button>
           </div>
+          <QuestHud heroName={name || 'Hero'} />
           <Npc />
         </>
       )}
