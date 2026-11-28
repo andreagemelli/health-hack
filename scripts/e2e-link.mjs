@@ -2,6 +2,7 @@
 // A scripted browser player joins the town, a scripted phone does what the app does, and we read the town's live state.
 // Usage: node scripts/e2e-link.mjs [server]   (default http://localhost:8080; works against a Qovery preview URL too)
 import { Client } from '@colyseus/sdk';
+import { randomUUID } from 'node:crypto';
 
 const base = (process.argv[2] || 'http://localhost:8080').replace(/\/$/, '');
 const ws = base.replace(/^http/, 'ws');
@@ -22,7 +23,7 @@ async function expect(label, read, ok, wait = 3000) {
 
 // 1. A player signs up in the browser; the phone creates a code first (phone-first flow), the world binds to it.
 const user = `e2e${Date.now() % 1e6}`;
-const { token, error } = await post('/api/auth/register', { username: user, password: 'e2e-test-pass-123', color: '#6fa8dc' });
+const { token, error } = await post('/api/auth/register', { username: user, password: process.env.E2E_PASSWORD || `e2e-${randomUUID()}`, color: '#6fa8dc' });
 if (!token) { console.error('register failed:', error); process.exit(2); }
 const { code } = await post('/api/companion/new', {});
 const room = await new Client(ws).joinOrCreate('town', { token, code, color: '#6fa8dc', player: user });
