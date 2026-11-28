@@ -637,7 +637,7 @@ const DamageNumber = memo(function DamageNumber({ fx, onDone }) {
   const t = useRef(0);
   useFrame((_, dt) => {
     t.current += dt;
-    if (ref.current) ref.current.position.set(fx.x + fx.jx, 1.5 + t.current * 1.6, fx.z);
+    if (ref.current) ref.current.position.set(fx.x + fx.jx, (fx.y0 ?? 1.5) + t.current * 1.6, fx.z);
     if (t.current > 0.75) onDone(fx.id);
   });
   return (
@@ -776,7 +776,7 @@ function EffectsLayer({ myId }) {
         add.push({ id: ++fxSeq, type: 'burst', x: e.x, z: e.z, n: 8, speed: 3.5, size: 0.14, life: 0.45, color: '#38bdf8' });
       } else if (e.t === 'parry') {
         add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.2, color: '#ffd166' });
-        add.push({ id: ++fxSeq, type: 'num', x: e.x, z: e.z, jx: 0, text: 'PARRY!', crit: 1 });
+        add.push({ id: ++fxSeq, type: 'num', x: e.x, z: e.z, jx: 0, y0: 2.35, text: 'PARRY!', crit: 1 });
       } else if (e.t === 'telegraph') add.push({ id, type: 'telegraph', x: e.x, z: e.z, r: e.r || 3.3 });
       else if (e.t === 'revive') add.push({ id, type: 'ring', x: e.x, z: e.z, radius: 2.5, color: '#4ade80' });
       else if (e.t === 'down') add.push({ id, type: 'burst', x: e.x, z: e.z, n: 12, speed: 2.5, size: 0.12, life: 0.8, color: '#94a3b8' });

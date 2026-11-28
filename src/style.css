@@ -810,11 +810,27 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 
-.chat { position: fixed; left: 12px; bottom: 12px; z-index: 3; width: min(320px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; }
-.chat-log { max-height: 160px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-.chat-log p { margin: 0; padding: 3px 10px; font-size: 0.82rem; background: rgba(255, 253, 248, 0.92); border-radius: 10px; width: fit-content; max-width: 100%; word-break: break-word; }
-.chat-log p.me { background: #e3f0ff; } .chat-log p.npc { background: #fff1d6; } .chat-log p.sys { background: #fde4e4; }
-.chat input { padding: 8px 12px; border-radius: 999px; border: 2px solid var(--soft); font: inherit; }
+.chat {
+  position: fixed; left: 14px; bottom: 112px; z-index: 7;
+  width: min(285px, calc(100vw - 28px));
+  display: flex; flex-direction: column; gap: 6px;
+}
+.chat-log { max-height: 148px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+.chat-log p {
+  margin: 0; padding: 5px 11px; font-size: 0.78rem; color: #eef2ff;
+  background: rgba(16, 23, 44, 0.84); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 12px;
+  width: fit-content; max-width: 100%; word-break: break-word;
+}
+.chat-log p.me { background: rgba(79, 70, 229, 0.82); border-color: rgba(196, 181, 253, 0.45); }
+.chat-log p.npc { background: rgba(120, 53, 15, 0.86); border-color: rgba(255, 209, 102, 0.45); color: #fef3c7; }
+.chat-log p.sys { background: rgba(127, 29, 29, 0.82); border-color: rgba(252, 165, 165, 0.4); }
+.chat input {
+  padding: 8px 13px; border-radius: 999px; font: inherit; font-size: 0.82rem;
+  background: rgba(16, 23, 44, 0.82); backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 209, 102, 0.3); color: #eef2ff;
+}
+.chat input:focus { border-color: var(--gold); }
 
 /* Hero menu gauges and attribute tiles (shared look with the Companion) */
 .gauge { position: relative; display: block; height: 16px; border-radius: 999px; overflow: hidden; background: var(--soft); border: 1px solid var(--line); }

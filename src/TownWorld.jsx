@@ -256,14 +256,10 @@ export function SkyAndVista({ tint = '#ffffff', mountains: showMountains = true 
       {/* Rolling green valley foothills */}
       {foothills.map((h, i) => (
         <mesh key={i} position={[h.x, -1, h.z]} scale={[h.rx, h.ry, h.rz]}>
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial color={h.color} roughness={0.95} flatShading />
+          <sphereGeometry args={[1, 14, 10]} />
+          <meshStandardMaterial color={h.color} roughness={0.95} />
         </mesh>
       ))}
-
-      {/* Distant floating sky-islands for MMORPG wonder */}
-      <FloatingIsle position={[-58, 34, -52]} scale={1.3} />
-      <FloatingIsle position={[64, 38, -42]} scale={1.0} />
     </group>
   );
 }
@@ -313,20 +309,20 @@ export function StylizedTree({ position, scale = 1, kind = 'pine' }) {
     return (
       <group position={position} scale={scale}>
         <mesh position={[0, 1.1, 0]} castShadow>
-          <cylinderGeometry args={[0.22, 0.36, 2.2, 8]} />
-          <meshStandardMaterial color="#734b32" roughness={0.92} />
+          <cylinderGeometry args={[0.2, 0.34, 2.2, 10]} />
+          <meshStandardMaterial color="#6c4830" roughness={0.92} />
         </mesh>
-        <mesh position={[0, 2.8, 0]} castShadow>
-          <dodecahedronGeometry args={[1.45, 1]} />
-          <meshStandardMaterial color="#488f3e" roughness={0.85} flatShading />
+        <mesh position={[0, 2.75, 0]} castShadow>
+          <sphereGeometry args={[1.3, 16, 14]} />
+          <meshStandardMaterial color="#46853c" roughness={0.86} />
         </mesh>
-        <mesh position={[0.9, 2.45, 0.5]} castShadow>
-          <dodecahedronGeometry args={[0.95, 1]} />
-          <meshStandardMaterial color="#5ea84c" roughness={0.85} flatShading />
+        <mesh position={[0.82, 2.4, 0.44]} castShadow>
+          <sphereGeometry args={[0.88, 14, 12]} />
+          <meshStandardMaterial color="#589b48" roughness={0.86} />
         </mesh>
-        <mesh position={[-0.8, 2.55, -0.4]} castShadow>
-          <dodecahedronGeometry args={[1.05, 1]} />
-          <meshStandardMaterial color="#3c7d36" roughness={0.85} flatShading />
+        <mesh position={[-0.75, 2.5, -0.36]} castShadow>
+          <sphereGeometry args={[0.96, 14, 12]} />
+          <meshStandardMaterial color="#3b7234" roughness={0.86} />
         </mesh>
       </group>
     );
@@ -335,20 +331,20 @@ export function StylizedTree({ position, scale = 1, kind = 'pine' }) {
     return (
       <group position={position} scale={scale}>
         <mesh position={[0, 1.15, 0]} castShadow>
-          <cylinderGeometry args={[0.18, 0.3, 2.3, 8]} />
+          <cylinderGeometry args={[0.18, 0.28, 2.3, 10]} />
           <meshStandardMaterial color="#5c3d2e" roughness={0.9} />
         </mesh>
-        <mesh position={[0, 2.75, 0]} castShadow>
-          <dodecahedronGeometry args={[1.35, 1]} />
-          <meshStandardMaterial color="#f9a8d4" roughness={0.8} flatShading />
+        <mesh position={[0, 2.72, 0]} castShadow>
+          <sphereGeometry args={[1.25, 16, 14]} />
+          <meshStandardMaterial color="#f9a8d4" roughness={0.82} />
         </mesh>
-        <mesh position={[0.85, 2.35, 0.35]} castShadow>
-          <dodecahedronGeometry args={[0.88, 1]} />
-          <meshStandardMaterial color="#fbcfe8" roughness={0.8} flatShading />
+        <mesh position={[0.78, 2.35, 0.35]} castShadow>
+          <sphereGeometry args={[0.82, 14, 12]} />
+          <meshStandardMaterial color="#fbcfe8" roughness={0.82} />
         </mesh>
-        <mesh position={[-0.75, 2.5, -0.35]} castShadow>
-          <dodecahedronGeometry args={[0.92, 1]} />
-          <meshStandardMaterial color="#f472b6" roughness={0.8} flatShading />
+        <mesh position={[-0.7, 2.48, -0.32]} castShadow>
+          <sphereGeometry args={[0.86, 14, 12]} />
+          <meshStandardMaterial color="#f472b6" roughness={0.82} />
         </mesh>
       </group>
     );
@@ -687,14 +683,69 @@ function MarketStall({ position, rotation, color, accent }) {
   );
 }
 
-// ---------- Azure River, Arched Wooden Bridge, Pond & Waterfall (South) ----------
+function makeWaterTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#25899a';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 44; i++) {
+    const x = (i * 47) % 256;
+    const y = (i * 89) % 256;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(186, 236, 245, 0.38)' : 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 18, y - 4, x + 36, y);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(12, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---------- Parisian Café Bistro Tables & Plaza Park Benches ----------
+function ParisianStreetFurniture() {
+  return (
+    <group>
+      {/* Bistro terrace tables outside Gus's Café */}
+      {[[-3.4, -4.6, '#b91c1c'], [3.9, -4.6, '#1d4ed8']].map(([x, z, color], i) => (
+        <group key={i} position={[x, 0, z]}>
+          <mesh position={[0, 0.36, 0]} castShadow><cylinderGeometry args={[0.06, 0.08, 0.72, 8]} /><meshStandardMaterial color="#1e293b" /></mesh>
+          <mesh position={[0, 0.74, 0]} castShadow receiveShadow><cylinderGeometry args={[0.55, 0.55, 0.06, 16]} /><meshStandardMaterial color="#f5f0e6" roughness={0.6} /></mesh>
+          <mesh position={[0, 1.55, 0]} castShadow><cylinderGeometry args={[0.04, 0.04, 1.65, 6]} /><meshStandardMaterial color="#784a26" /></mesh>
+          <mesh position={[0, 2.3, 0]} castShadow><coneGeometry args={[1.15, 0.42, 10]} /><meshStandardMaterial color={color} roughness={0.85} /></mesh>
+          {/* Warm tabletop candle */}
+          <mesh position={[0.16, 0.84, 0.1]}><cylinderGeometry args={[0.05, 0.05, 0.14, 8]} /><meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.6} /></mesh>
+        </group>
+      ))}
+      {/* Parisian wooden park benches facing Place de la Fontaine */}
+      {[[0, 5.2, 0], [-5.2, 0, Math.PI / 2], [5.2, 0, -Math.PI / 2]].map(([x, z, ry], i) => (
+        <group key={i} position={[x, 0, z]} rotation={[0, ry, 0]}>
+          <mesh position={[0, 0.38, 0]} castShadow receiveShadow><boxGeometry args={[1.65, 0.1, 0.48]} /><meshStandardMaterial color="#784a26" roughness={0.88} /></mesh>
+          <mesh position={[0, 0.68, 0.2]} rotation={[-0.18, 0, 0]} castShadow><boxGeometry args={[1.65, 0.34, 0.08]} /><meshStandardMaterial color="#6b4020" roughness={0.88} /></mesh>
+          {[-0.65, 0.65].map((lx) => (
+            <mesh key={lx} position={[lx, 0.2, 0]} castShadow><boxGeometry args={[0.1, 0.38, 0.42]} /><meshStandardMaterial color="#1e293b" metalness={0.4} /></mesh>
+          ))}
+        </group>
+      ))}
+    </group>
+  );
+}
+
+// ---------- Azure River (The Seine), Arched Wooden Bridge, Pond & Waterfall (South) ----------
 function AzureRiverAndBridge() {
+  const waterTex = useMemo(() => makeWaterTexture(), []);
   const waterRef = useRef();
   const fallRef = useRef();
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.getElapsedTime();
+    waterTex.offset.x += dt * 0.12;
     if (waterRef.current) {
-      waterRef.current.emissiveIntensity = 0.22 + Math.sin(t * 2.2) * 0.08;
+      waterRef.current.emissiveIntensity = 0.18 + Math.sin(t * 2.2) * 0.06;
     }
     if (fallRef.current) {
       fallRef.current.position.y = 2.6 + Math.sin(t * 14) * 0.08;
@@ -702,14 +753,18 @@ function AzureRiverAndBridge() {
   });
   return (
     <group>
-      {/* Winding river segments & pond */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.15]} position={[0, 0.03, 18.5]} receiveShadow>
-        <planeGeometry args={[52, 6.2]} />
-        <meshStandardMaterial ref={waterRef} color="#0ea5e9" emissive="#0284c7" emissiveIntensity={0.25} roughness={0.15} metalness={0.2} />
-      </mesh>
+      {/* Flowing Seine river & pond + warm Paris limestone quai curbs */}
+      <group position={[0, 0, 18.5]} rotation={[0, 0.15, 0]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} receiveShadow>
+          <planeGeometry args={[52, 6.2]} />
+          <meshStandardMaterial ref={waterRef} map={waterTex} color="#3aa6b8" emissive="#0e7490" emissiveIntensity={0.2} roughness={0.18} metalness={0.15} />
+        </mesh>
+        <mesh position={[0, 0.09, -3.2]} receiveShadow><boxGeometry args={[52, 0.18, 0.55]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
+        <mesh position={[0, 0.09, 3.2]} receiveShadow><boxGeometry args={[52, 0.18, 0.55]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
+      </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-15, 0.04, 24]} receiveShadow>
         <circleGeometry args={[8.5, 28]} />
-        <meshStandardMaterial color="#0284c7" emissive="#0369a1" emissiveIntensity={0.2} roughness={0.16} metalness={0.22} />
+        <meshStandardMaterial map={waterTex} color="#2f93a6" emissive="#0e7490" emissiveIntensity={0.18} roughness={0.18} metalness={0.18} />
       </mesh>
       {/* Lily pads */}
       {[[-12, 22], [-16, 26], [-18, 21], [-10, 25], [8, 19.5]].map(([lx, lz], i) => (
@@ -1007,6 +1062,7 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
         <LanternPost key={i} position={[lx, 0, lz]} />
       ))}
       <HearthTavern />
+      <ParisianStreetFurniture />
       <DungeonPortal onEnter={onEnterDungeon} />
       <MarketStalls />
       <AzureRiverAndBridge />
