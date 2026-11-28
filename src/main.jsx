@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { Client } from '@colyseus/sdk';
+import { resolveCollision } from '../server/collision.js';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = ['#6fa8dc', '#e06666', '#93c47d', '#f6b26b', '#8e7cc3', '#ffd966'];
@@ -470,6 +471,47 @@ function App() {
     || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''));
   const joining = useRef(false);
   const mine = room && heroes[room.sessionId];
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
+
+  useEffect(() => {
+    if (!room) return;
+    const keys = new Set();
+    const onKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        keys.add(k);
+      } else if (k === '1') {
+        setCastEffect({ label: starterHero?.ability || 'Class Ability', color: '#ffd166', id: Date.now() });
+      } else if (k === '2') {
+        setCastEffect({ label: 'Sprint!', color: '#6fc3ff', id: Date.now() });
+      } else if (k === '3') {
+        setCastEffect({ label: 'Cheer!', color: '#93c47d', id: Date.now() });
+      }
+    };
+    const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    const iv = setInterval(() => {
+      if (keys.size === 0 || !mineRef.current) return;
+      let dx = 0;
+      let dz = 0;
+      if (keys.has('w') || keys.has('arrowup')) dz -= 1.8;
+      if (keys.has('s') || keys.has('arrowdown')) dz += 1.8;
+      if (keys.has('a') || keys.has('arrowleft')) dx -= 1.8;
+      if (keys.has('d') || keys.has('arrowright')) dx += 1.8;
+      if (dx !== 0 || dz !== 0) {
+        const pos = resolveCollision(mineRef.current.x + dx, mineRef.current.z + dz);
+        room.send('move', pos);
+      }
+    }, 100);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      clearInterval(iv);
+    };
+  }, [room, starterHero]);
 
   const join = async (e) => {
     if (e) e.preventDefault();
@@ -545,7 +587,7 @@ function App() {
   return (
     <>
       <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 18, 18], fov: 45 }}>
-        <Town heroes={heroes} myId={room?.sessionId} onTap={(p) => room?.send('move', { x: p.x, z: p.z })} />
+        <Town heroes={heroes} myId={room?.sessionId} onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))} />
       </Canvas>
       {!room ? (
         <form className="panel join" onSubmit={join}>
