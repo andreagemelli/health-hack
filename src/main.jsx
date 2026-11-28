@@ -667,7 +667,6 @@ function App() {
             npcs={npcs}
             myId={room?.sessionId}
             myPosRef={myPosRef}
-            onTap={room ? walkTo : undefined}
             onEnterDungeon={room ? () => { sfx('ui'); openModal('dungeon'); } : undefined}
             onTalkNpc={room ? (id) => { sfx('ui'); setTalkTo(id); openModal('npc'); } : undefined}
             yawRef={yawRef}
@@ -774,8 +773,7 @@ function App() {
                   <strong>Meet Gus at Café du Chaudron</strong>
                   <p>Follow the golden <b>!</b> above Gus and click him to learn how your real-life habits power your Hero.</p>
                   <div className="intro-actions">
-                    <button type="button" onClick={() => { walkTo({ x: 2.6, z: -3.2 }); }}>Walk to Gus</button>
-                    <button type="button" className="ghost" onClick={() => { setTalkTo('gus'); openModal('npc'); }}>Talk Now</button>
+                    <button type="button" onClick={() => { setTalkTo('gus'); openModal('npc'); }}>Talk to Gus</button>
                   </div>
                 </>
               )}
@@ -821,7 +819,7 @@ function App() {
                 <SignOut size={18} weight="bold" />
               </button>
             </div>
-            <WorldMinimap heroes={heroes} myId={room.sessionId} myPosRef={myPosRef} yawRef={yawRef} onNavigate={walkTo} />
+            <WorldMinimap heroes={heroes} myId={room.sessionId} myPosRef={myPosRef} yawRef={yawRef} />
           </div>
 
           {/* Floating Emote Bubble */}
