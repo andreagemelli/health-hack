@@ -16,4 +16,4 @@ Tokens, font and radius rules mirror the world and the Companion: see `docs/desi
 - Nothing secret lives here, and `context/` and the Thryve data are never copied in.
 
 ## Screenshots
-`public/img/*.jpg` are real captures of the world run locally from `main` (Hero "Mira", activity posted through the Companion API, no dataset). The two phone images are the Companion code rendered through Expo web at 390x844 against that local world. Re-capture them when the look changes.
+`public/img/*.webp` are real captures of the running world and Companion (synthetic Hero "Mira"), rendered at 3x with the 3D canvases forced to a true 3x pixel ratio so they stay sharp, then resized with Lanczos and exported as WebP at several widths (`<name>-<width>.webp`, served with `srcset`). `og.jpg` is the social card. Re-capture them when the world or the phone app change visibly. `dungeons.jpg` (the dungeon picker, captured from `main`) is the one plain JPEG.

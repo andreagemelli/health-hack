@@ -1,11 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, Barbell, BookOpenText, DeviceMobile, HandHeart, Heartbeat, LinkSimple, MoonStars, PersonSimpleRun, QrCode, ShieldCheck, Sword, TrendUp, UsersThree,
+  ArrowRight, Barbell, BookOpenText, DeviceMobile, HandHeart, Heartbeat, LinkSimple, MoonStars, Mountains, PersonSimpleRun, QrCode, Scales, ShieldCheck, Sword, TrendUp, UsersThree,
 } from '@phosphor-icons/react';
 
 // Where the live world and the Companion download live. Set at build time on Qovery (see site/README.md).
 const WORLD_URL = import.meta.env.VITE_WORLD_URL || 'https://http-z54c94066-z1d34a311-gtw.z3bfa4a28.rustrocks.me';
 const APP_URL = import.meta.env.VITE_COMPANION_URL || '#app';
+
+// Real captures of the running app, rendered at 3x and exported as WebP at several widths: name -> [width, height, widths].
+const IMG = {
+  town: [3840, 2400, [1200, 1800, 2400]],
+  forge: [2646, 1782, [1000, 1600, 2200]],
+  dungeon: [1560, 2109, [600, 1000, 1560]],
+  menu: [2586, 2159, [800, 1200, 1700]],
+  learn: [1170, 2532, [585, 1170]],
+  quest: [1170, 940, [585, 1170]],
+  nudge: [1170, 400, [585, 1170]],
+};
+
+function Pic({ name, sizes, alt, eager = false }) {
+  const [w, h, widths] = IMG[name];
+  return (
+    <img
+      src={`/img/${name}-${widths[Math.floor(widths.length / 2)]}.webp`}
+      srcSet={widths.map((x) => `/img/${name}-${x}.webp ${x}w`).join(', ')}
+      sizes={sizes} width={w} height={h} alt={alt}
+      loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : undefined}
+    />
+  );
+}
 
 // Fades a block in once, the first time it scrolls into view. Static under reduced motion (see CSS).
 function Reveal({ as: Tag = 'div', className = '', delay = 0, children }) {
@@ -29,8 +52,9 @@ const Cta = ({ href, children, ghost }) => (
 function Nav() {
   return (
     <header className="nav">
-      <a className="brand" href="#top">Health Hack Town</a>
+      <a className="brand" href="#top"><span className="mark"><Mountains size={18} weight="fill" aria-hidden /></span>Health Hack Town</a>
       <nav aria-label="Sections">
+        <a href="#together">Together</a>
         <a href="#loop">How it works</a>
         <a href="#quest">Daily quest</a>
         <a href="#hero">Your Hero</a>
@@ -47,15 +71,54 @@ function HeroSection() {
     <section className="hero wrap" id="top">
       <div className="hero-copy">
         <p className="eyebrow">Health prevention, as a multiplayer game</p>
-        <h1>Real life levels up your Hero.</h1>
-        <p className="lead">Lutèce is a small 3D Paris you share with friends. Nothing you do inside it makes your Hero stronger. Sleep, walks, water and time with others do. Rest counts too.</p>
+        <h1>Healthy habits, played together.</h1>
+        <p className="lead">Bring your own Hero into a shared 3D town where real sleep, walks and water level you up.</p>
         <div className="actions">
           <Cta href={WORLD_URL}>Enter the world</Cta>
           <Cta href={APP_URL} ghost>Get the app</Cta>
         </div>
       </div>
       <div className="hero-shot">
-        <img src="/img/town.jpg" width="1600" height="1000" alt="Place de la Fontaine in Lutèce: the knight Hero Mira at level 2 with 8,200 steps, other Heroes around the fountain, Gus the innkeeper and the gate to the Catacombs." fetchPriority="high" />
+        <div className="hero-frame">
+          <Pic name="town" eager sizes="(max-width: 900px) 100vw, 56vw" alt="A knight Hero in the town square beside the fountain, with the inn, the Catacombes dungeon portal, a neighbour Hero, the minimap and the action bar." />
+        </div>
+        <div className="hero-quest">
+          <Pic name="quest" eager sizes="(max-width: 900px) 46vw, 20vw" alt="The Companion's Today's Quest card: Grow Constitution with a walk, swim or yoga." />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const PILLARS = [
+  { Icon: UsersThree, title: 'Share the town', text: 'Every real gain makes your Hero cheer for everyone nearby. Chat, shop and meet new neighbours at the cafe.' },
+  { Icon: Sword, title: 'Play together', text: 'Add friends, send them cheers and invite them to a dungeon, up to eight Heroes with a Party bonus.' },
+  { Icon: Scales, title: 'Fair for everyone', text: 'Parties are matched by level, never by raw step counts, so nobody gets left behind.' },
+];
+
+function Community() {
+  return (
+    <section className="wrap community" id="together">
+      <Reveal className="community-head">
+        <h2>Healthy habits are easier with company.</h2>
+        <p>Most health games are a solo grind. Here your Hero lives in a shared town full of other people's Heroes.</p>
+      </Reveal>
+      <Reveal className="community-shots" delay={100}>
+        <div className="community-shot forge">
+          <Pic name="forge" sizes="(max-width: 900px) 94vw, 640px" alt="The Hero Forge: a live 3D knight you can customize with archetype, banner colour and gear before entering town." />
+        </div>
+        <div className="community-shot dungeon">
+          <Pic name="dungeon" sizes="(max-width: 900px) 70vw, 380px" alt="Choose a Dungeon: four biomes from easy to epic, and a Play with Friends box to share an invite link or join a live lobby, up to eight Heroes." />
+        </div>
+      </Reveal>
+      <div className="pillars">
+        {PILLARS.map(({ Icon, title, text }, i) => (
+          <Reveal key={title} delay={i * 90}>
+            <span className="step-icon"><Icon size={26} weight="duotone" aria-hidden /></span>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </Reveal>
+        ))}
       </div>
     </section>
   );
@@ -88,9 +151,9 @@ function LoopSection() {
 }
 
 const QUESTS = {
-  rested: { label: 'Slept well', tier: 'Bold', text: 'Walk 8,000 steps today.', note: 'You woke up ready, so the quest stretches you a little.' },
-  okay: { label: 'So-so night', tier: 'Normal', text: 'Twenty minutes of anything that moves you.', note: 'A steady day. Pick whatever you enjoy.' },
-  rough: { label: 'Rough night', tier: 'Rest', text: 'A ten-minute stretch. Or nothing at all.', note: 'Same reward, and your streak stays safe.' },
+  rested: { label: 'Slept well', tier: 'Bold', title: 'Grow Dexterity', text: 'A brisk walk or a light run, a little further than usual.', note: 'You woke up ready, so today stretches you a bit.' },
+  okay: { label: 'So-so night', tier: 'Normal', title: 'Grow Constitution', text: 'A usual session, at your own pace.', note: 'A steady day. Walk, swim or do yoga, whatever you enjoy.' },
+  rough: { label: 'Rough night', tier: 'Rest', title: 'Rest is the quest', text: 'A ten-minute stretch, or nothing at all.', note: 'Same reward, and your streak stays safe.' },
 };
 
 function QuestSection() {
@@ -111,6 +174,7 @@ function QuestSection() {
           </div>
           <div className="quest-out" key={key} aria-live="polite">
             <span className="chip">{q.tier} quest</span>
+            <p className="quest-title">{q.title}</p>
             <p className="quest-text">{q.text}</p>
             <p className="quest-note">{q.note}</p>
           </div>
@@ -133,7 +197,7 @@ function Attributes() {
   return (
     <section className="wrap attrs">
       <Reveal>
-        <h2>Six attributes, all earned outside the game.</h2>
+        <h2>Six attributes, built by real habits.</h2>
         <p className="sub">Each one turns into a real power in the dungeon. Nothing ever drops, and showing up always adds something.</p>
       </Reveal>
       <div className="bento">
@@ -155,11 +219,11 @@ function GearSection() {
     <section className="band soft" id="hero">
       <div className="wrap gear">
         <Reveal className="gear-shot">
-          <img src="/img/hero-menu.jpg" width="1600" height="1000" loading="lazy" alt="The Hero menu: Mira the knight at level 2, six attributes with what each one powers, equipped gear and the next three unlocks." />
+          <Pic name="menu" sizes="(max-width: 900px) 94vw, 560px" alt="The Hero menu: a 3D knight, level and XP, six attributes with what each habit grows, equipped gear and the next unlocks." />
         </Reveal>
         <Reveal className="gear-copy" delay={120}>
           <h2>Wear what you earned.</h2>
-          <p>Gear unlocks as your attributes grow, and the next unlock always shows how close you are. One more good night for the Laurel Wreath. Dress your Hero on the phone and the town sees it.</p>
+          <p>Every habit turns into a live power and new gear. Equip it on the phone and watch it appear in town.</p>
           <Cta href={WORLD_URL}>Enter the world</Cta>
         </Reveal>
       </div>
@@ -214,7 +278,7 @@ function CareSection() {
 const STEPS = [
   { Icon: DeviceMobile, title: 'Install Expo Go', text: 'The Companion runs inside it, no store account needed.' },
   { Icon: QrCode, title: 'Open the Companion', text: 'Tap Get the app on your phone and open the link in Expo Go.' },
-  { Icon: LinkSimple, title: 'Link your Hero', text: 'Log in with your Hero name, or type the five-character code shown next to it in town.' },
+  { Icon: LinkSimple, title: 'Sign in or create a Hero', text: 'Use your game name and password, or the five-letter code shown under your Hero in town.' },
 ];
 
 function AppSection() {
@@ -223,9 +287,9 @@ function AppSection() {
       <div className="app-main">
         <Reveal className="app-copy">
           <h2>Carry your Hero in your pocket.</h2>
-          <p>The Companion counts your steps, logs a glass of water or a night of sleep, and your Hero in town changes while you watch. Quiz night with Gus and a calm minute with Anselme are in there too. Only today's total leaves your phone.</p>
+          <p>The Companion counts your steps and push-ups, logs a glass of water and keeps your Hero in sync with town. Reminders are gentle.</p>
           <Cta href={APP_URL}>Get the app</Cta>
-          <small>iPhone today. Android is next.</small>
+          <small>iPhone and Android. Only daily totals and what you log leave your phone.</small>
         </Reveal>
         <ol className="steps">
           {STEPS.map(({ Icon, title, text }, i) => (
@@ -237,8 +301,8 @@ function AppSection() {
         </ol>
       </div>
       <Reveal className="phones" delay={150}>
-        <img src="/img/phone-hero.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Hero tab: Mira the knight, level 2 and in town, her XP bar and the gear she earned in real life." />
-        <img src="/img/phone-learn.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Learn tab: quiz night with Gus, a question about weekly activity that the whole town answers at once." />
+        <Pic name="learn" sizes="(max-width: 900px) 40vw, 210px" alt="The Companion's Learn tab: a town-wide quiz question that everyone in town answers at once." />
+        <Pic name="nudge" sizes="(max-width: 900px) 50vw, 300px" alt="The Companion's reminder setting: a gentle morning nudge, once a day, and skipping costs nothing." />
       </Reveal>
     </section>
   );
@@ -258,10 +322,12 @@ function Finale() {
 export default function App() {
   return (
     <>
+      <a className="skip" href="#main">Skip to content</a>
       <Nav />
-      <main>
+      <main id="main">
         <HeroSection />
-        <LoopSection />
+BOTH
+
         <QuestSection />
         <Attributes />
         <GearSection />
