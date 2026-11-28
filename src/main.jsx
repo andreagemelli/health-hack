@@ -249,7 +249,29 @@ function LanternPost({ position }) {
   );
 }
 
-function Town({ heroes, myId, onTap, onEnterDungeon, yawRef }) {
+function ClickMarker({ targetRef }) {
+  const ref = useRef();
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const ct = targetRef?.current;
+    if (!ct) {
+      ref.current.visible = false;
+      return;
+    }
+    ref.current.visible = true;
+    ref.current.position.set(ct.x, 0.03, ct.z);
+    const pulse = 0.85 + Math.sin(clock.getElapsedTime() * 8) * 0.15;
+    ref.current.scale.set(pulse, pulse, 1);
+  });
+  return (
+    <mesh ref={ref} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+      <ringGeometry args={[0.35, 0.52, 24]} />
+      <meshBasicMaterial color="#ffd166" transparent opacity={0.85} />
+    </mesh>
+  );
+}
+
+function Town({ heroes, myId, onTap, onEnterDungeon, yawRef, localControl }) {
   const myPosRef = useRef({ x: 0, z: 0 });
   const downPos = useRef(null);
   return (
@@ -361,7 +383,10 @@ function Town({ heroes, myId, onTap, onEnterDungeon, yawRef }) {
         [3, 12, 1.0], [-13, 3, 1.15], [13, -2, 0.9], [-4, -12, 1.1],
       ].map(([x, z, s]) => <Tree key={`${x},${z}`} position={[x, 0, z]} scale={s} />)}
       <Sage />
-      {Object.entries(heroes).map(([id, h]) => <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} />)}
+      <ClickMarker targetRef={localControl?.clickTargetRef} />
+      {Object.entries(heroes).map(([id, h]) => (
+        <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} localControl={id === myId ? localControl : null} />
+      ))}
       <CameraFollow posRef={myPosRef} active={Boolean(myId && heroes[myId])} yawRef={yawRef} />
     </>
   );
@@ -604,54 +629,41 @@ function App() {
   const mine = room && heroes[room.sessionId];
   const [menu, setMenu] = useState(false);
   const toast = useProgressToast(mine);
-  const mineRef = useRef(mine);
-  mineRef.current = mine;
   const yawRef = useRef(0);
+  const keysRef = useRef(new Set());
+  const clickTargetRef = useRef(null);
 
   useEffect(() => {
     if (!room || dungeonRoom) return;
-    const keys = new Set();
+    const keys = keysRef.current;
+    keys.clear();
     const onKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       const k = e.key.toLowerCase();
-      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' '].includes(k)) {
+        if (k === ' ') e.preventDefault();
         keys.add(k);
-      } else if (k === '1') {
-        setCastEffect({ label: starterHero?.ability || 'Class Ability', color: '#ffd166', id: Date.now() });
-      } else if (k === '2') {
-        setCastEffect({ label: 'Sprint!', color: '#6fc3ff', id: Date.now() });
-      } else if (k === '3') {
-        setCastEffect({ label: 'Cheer!', color: '#93c47d', id: Date.now() });
       }
     };
     const onKeyUp = (e) => keys.delete(e.key.toLowerCase());
+    const onBlur = () => keys.clear();
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
-    const iv = setInterval(() => {
-      if (keys.size === 0 || !mineRef.current) return;
-      let fwd = 0;
-      let right = 0;
-      if (keys.has('w') || keys.has('arrowup')) fwd += 1;
-      if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
-      if (keys.has('a') || keys.has('arrowleft')) right -= 1;
-      if (keys.has('d') || keys.has('arrowright')) right += 1;
-      if (fwd !== 0 || right !== 0) {
-        const yaw = yawRef.current || 0;
-        const mag = Math.hypot(fwd, right);
-        const nf = (fwd / mag) * 1.8;
-        const nr = (right / mag) * 1.8;
-        const wx = -Math.sin(yaw) * nf + Math.cos(yaw) * nr;
-        const wz = -Math.cos(yaw) * nf - Math.sin(yaw) * nr;
-        const pos = resolveCollision(mineRef.current.x + wx, mineRef.current.z + wz);
-        room.send('move', pos);
-      }
-    }, 100);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
-      clearInterval(iv);
+      window.removeEventListener('blur', onBlur);
+      keys.clear();
     };
-  }, [room, dungeonRoom, starterHero]);
+  }, [room, dungeonRoom]);
+
+  const localControl = room && !dungeonRoom ? {
+    keysRef,
+    yawRef,
+    clickTargetRef,
+    onSendMove: (pos) => room.send('move', pos),
+  } : null;
 
   useEffect(() => {
     if (!dungeonRoom) return;
@@ -695,7 +707,7 @@ function App() {
       dr.onStateChange((s) => {
         const nextHeroes = {};
         s.heroes.forEach((h, id) => {
-          nextHeroes[id] = { name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, cooldown: h.cooldown, alive: h.alive, level: h.level, damage: h.damage };
+          nextHeroes[id] = { name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, cooldown: h.cooldown, alive: h.alive, level: h.level, damage: h.damage, upgrades: h.upgrades, multishot: h.multishot };
         });
         const nextEnemies = {};
         s.enemies.forEach((e, id) => {
@@ -705,7 +717,11 @@ function App() {
         s.projectiles.forEach((p, id) => {
           nextProjectiles[id] = { x: p.x, z: p.z, fromEnemy: p.fromEnemy, color: p.color };
         });
-        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles });
+        const nextLoot = {};
+        s.loot?.forEach((item, id) => {
+          nextLoot[id] = { kind: item.kind, x: item.x, z: item.z };
+        });
+        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
       });
       setDungeonRoom(dr);
     } catch (err) {
@@ -813,9 +829,14 @@ function App() {
           <Town
             heroes={heroes}
             myId={room?.sessionId}
-            onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))}
+            onTap={(p) => {
+              const target = resolveCollision(p.x, p.z);
+              clickTargetRef.current = target;
+              room?.send('move', target);
+            }}
             onEnterDungeon={room ? () => setPickerOpen(true) : undefined}
             yawRef={yawRef}
+            localControl={localControl}
           />
         )}
       </Canvas>
@@ -852,8 +873,19 @@ function App() {
       ) : dungeonRoom && dungeonState ? (
         <>
           <div className="hud">
-            ⚔️ {(BIOME_THEMES[dungeonState.biome]?.name || 'Dungeon')} · Wave {dungeonState.wave} · Score {dungeonState.score} · {Object.keys(dungeonState.heroes).length} in party · DMG {dungeonState.heroes[dungeonRoom.sessionId]?.damage ?? 18} · WASD dodge, STOP to shoot
+            ⚔️ {(BIOME_THEMES[dungeonState.biome]?.name || 'Dungeon')} · Wave {dungeonState.wave} · Score {dungeonState.score} · {Object.keys(dungeonState.heroes).length} in party · DMG {dungeonState.heroes[dungeonRoom.sessionId]?.damage ?? 18} · Arrows x{dungeonState.heroes[dungeonRoom.sessionId]?.multishot ?? 1}
           </div>
+          {(dungeonState.heroes[dungeonRoom.sessionId]?.upgrades ?? 0) > 0 && (
+            <div className="panel" style={{ bottom: 84, top: 'auto', width: 'min(480px, calc(100vw - 24px))', padding: 12 }}>
+              <strong style={{ textAlign: 'center' }}>⬆️ Level Up! Choose a Dungeon Upgrade ({dungeonState.heroes[dungeonRoom.sessionId].upgrades} left)</strong>
+              <div className="row">
+                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'multishot' })}>🏹 +1 Arrow</button>
+                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'rapid' })}>⚡ Rapid Fire</button>
+                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'power' })}>⚔️ +8 DMG</button>
+                <button type="button" onClick={() => dungeonRoom.send('upgrade', { kind: 'vitality' })}>❤️ +30 HP</button>
+              </div>
+            </div>
+          )}
           <div className="panel" style={{ bottom: 16, top: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 'auto' }}>
             <button
               type="button"
