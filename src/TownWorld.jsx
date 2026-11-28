@@ -204,20 +204,21 @@ export function SkyAndVista({ tint = '#ffffff', mountains: showMountains = true 
 
   const foothills = useMemo(() => {
     const list = [];
+    const baseDist = showMountains ? 66 : 94;
     for (let i = 0; i < 22; i++) {
       const a = (i / 22) * Math.PI * 2 + 0.14;
-      const dist = 66 + (i % 2) * 8;
+      const dist = baseDist + (i % 2) * 10;
       list.push({
         x: Math.cos(a) * dist,
         z: Math.sin(a) * dist,
         rx: 14 + (i % 4) * 4,
-        ry: 5 + (i % 3) * 3.5,
+        ry: showMountains ? 5 + (i % 3) * 3.5 : 4 + (i % 3) * 2.2,
         rz: 12 + (i % 3) * 4,
         color: i % 2 === 0 ? '#4f8c42' : '#437c3b',
       });
     }
     return list;
-  }, []);
+  }, [showMountains]);
 
   return (
     <group>
@@ -777,25 +778,21 @@ function AzureRiverAndBridge() {
         {/* Low stone quai parapets */}
         <mesh position={[0, 0.18, -3.15]} castShadow receiveShadow><boxGeometry args={[56, 0.36, 0.45]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
         <mesh position={[0, 0.18, 3.15]} castShadow receiveShadow><boxGeometry args={[56, 0.36, 0.45]} /><meshStandardMaterial color="#d6cbb8" roughness={0.9} /></mesh>
-        {/* Classic dark-green Parisian Bouquiniste bookstalls along the North Quai */}
+        {/* Classic dark-green Parisian Bouquiniste bookstalls with colorful book rows along the North Quai */}
         {[-16, -9, 10, 17].map((bx) => (
           <group key={bx} position={[bx, 0.36, -3.15]}>
             <mesh position={[0, 0.28, 0]} castShadow><boxGeometry args={[2.1, 0.56, 0.52]} /><meshStandardMaterial color="#1f4d3a" roughness={0.75} /></mesh>
-            <mesh position={[0, 0.62, -0.18]} rotation={[0.45, 0, 0]} castShadow><boxGeometry args={[2.12, 0.06, 0.54]} /><meshStandardMaterial color="#183d2e" roughness={0.75} /></mesh>
+            <mesh position={[0, 0.62, -0.2]} rotation={[0.55, 0, 0]} castShadow><boxGeometry args={[2.12, 0.06, 0.54]} /><meshStandardMaterial color="#183d2e" roughness={0.75} /></mesh>
+            {/* Colorful antique book rows inside the open stall */}
+            {[[-0.65, '#b91c1c'], [-0.22, '#f5e6c8'], [0.22, '#1d4ed8'], [0.65, '#d97706']].map(([ox, col], bi) => (
+              <mesh key={bi} position={[ox, 0.58, 0.04]} castShadow>
+                <boxGeometry args={[0.34, 0.14, 0.28]} />
+                <meshStandardMaterial color={col} roughness={0.8} />
+              </mesh>
+            ))}
           </group>
         ))}
       </group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-15, 0.04, 24]} receiveShadow>
-        <circleGeometry args={[8.5, 28]} />
-        <meshStandardMaterial map={waterTex} color="#288499" emissive="#0e7490" emissiveIntensity={0.16} roughness={0.18} metalness={0.18} />
-      </mesh>
-      {/* Lily pads */}
-      {[[-12, 22], [-16, 26], [-18, 21], [-10, 25], [8, 19.5]].map(([lx, lz], i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, i]} position={[lx, 0.07, lz]}>
-          <circleGeometry args={[0.48, 10, 0, Math.PI * 1.8]} />
-          <meshStandardMaterial color="#3c8a4b" roughness={0.78} />
-        </mesh>
-      ))}
       {/* Pont de Lutèce — Parisian Limestone Bridge with ornate golden globe lamps (x=0, z=18.5) */}
       <group position={[0, 0, 18.5]}>
         <mesh position={[0, 0.34, 0]} castShadow receiveShadow>
@@ -828,15 +825,6 @@ function AzureRiverAndBridge() {
           </mesh>
         </group>
       ))}
-      {/* Mossy Rock Cascade feeding the basin */}
-      <group position={[-23, 0, 29]}>
-        <mesh position={[0, 2.6, 0]} scale={[1.1, 0.85, 1.0]} castShadow><sphereGeometry args={[4.1, 14, 10]} /><meshStandardMaterial color="#878d8e" roughness={0.92} /></mesh>
-        <mesh position={[2.8, 1.7, -1.2]} scale={[1.0, 0.85, 1.0]} castShadow><sphereGeometry args={[2.8, 12, 10]} /><meshStandardMaterial color="#737a7c" roughness={0.92} /></mesh>
-        <mesh ref={fallRef} position={[2.6, 2.6, -2.5]} rotation={[0.35, -0.5, 0]}>
-          <boxGeometry args={[1.6, 5.2, 0.35]} />
-          <meshStandardMaterial color="#bae6fd" emissive="#7dd3fc" emissiveIntensity={0.35} transparent opacity={0.82} />
-        </mesh>
-      </group>
     </group>
   );
 }
@@ -946,30 +934,24 @@ function ParisSignpost({ position = [-3.6, 0, 5.4] }) {
 function ParisianUrbanFabric({ cobbleTex }) {
   return (
     <group>
-      {/* Place de l'Étoile — Grand circular limestone plaza under the Arc de Triomphe (22, 7) */}
-      <group position={[22, 0, 7]}>
+      {/* Place de l'Étoile — Grand circular limestone plaza under the Arc de Triomphe (clears the Seine quai cleanly) */}
+      <group position={[22, 0, 5.8]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]} receiveShadow>
-          <circleGeometry args={[6.8, 36]} />
+          <circleGeometry args={[5.5, 36]} />
           <meshStandardMaterial map={cobbleTex} color="#efe6d5" roughness={0.88} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.019, 0]}>
-          <ringGeometry args={[6.5, 7.05, 36]} />
+          <ringGeometry args={[5.25, 5.7, 36]} />
           <meshStandardMaterial color="#d4c7b0" roughness={0.9} />
         </mesh>
       </group>
 
-      {/* Cour Napoléon — Formal stone courtyard + twin reflecting pools under the Louvre Pyramid (20, -16) */}
+      {/* Cour Napoléon — Formal stone courtyard under the Louvre Pyramid (20, -16) */}
       <group position={[20, 0, -16]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]} receiveShadow>
-          <planeGeometry args={[14.5, 12.5]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]} receiveShadow>
+          <planeGeometry args={[14.8, 13.2]} />
           <meshStandardMaterial map={cobbleTex} color="#f0e8d8" roughness={0.86} />
         </mesh>
-        {[-4.6, 4.6].map((rx) => (
-          <group key={rx} position={[rx, 0, 1.5]}>
-            <mesh position={[0, 0.06, 0]} receiveShadow><boxGeometry args={[2.5, 0.12, 4.4]} /><meshStandardMaterial color="#d6cbb8" roughness={0.88} /></mesh>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.13, 0]}><planeGeometry args={[2.1, 4.0]} /><meshStandardMaterial color="#58b8c9" roughness={0.12} metalness={0.25} /></mesh>
-          </group>
-        ))}
       </group>
 
       {/* Parvis de Notre-Dame — Grand limestone cathedral square (6, 29.5) */}
@@ -1085,7 +1067,7 @@ function ClickMarker({ targetRef }) {
 // Plane trees line the avenues, cherry blossoms in the gardens. Kept in sync with the trunks in server/collision.js.
 const TREE_LIST = [
   [-10, -4, 1.1, 'blossom'], [9, -8, 1.2, 'oak'], [-7, 9, 1.0, 'blossom'], [11, 6, 1.1, 'oak'],
-  [3, 12, 1.05, 'oak'], [-13, 3, 1.2, 'blossom'], [13, -2, 0.95, 'oak'], [-4, -12, 1.15, 'oak'],
+  [3, 12, 1.05, 'oak'], [-13, 7.5, 1.15, 'blossom'], [13, -2, 0.95, 'oak'], [-4, -12, 1.15, 'oak'],
   [-26, -18, 1.4, 'oak'], [-8, -22, 1.25, 'oak'], [6, -20, 1.3, 'oak'],
   [16, -24, 1.35, 'oak'], [28, -10, 1.25, 'oak'], [30, 2, 1.2, 'oak'], [32, 16, 1.3, 'oak'],
   [14, 28, 1.2, 'oak'], [-12, 26, 1.15, 'blossom'], [-34, -10, 1.4, 'oak'],
@@ -1095,8 +1077,8 @@ const TREE_LIST = [
 ];
 
 const BOULDER_LIST = [
-  [-18, 6, 1.1], [15, -12, 1.0], [-6, -26, 1.4], [26, 16, 1.2],
-  [-30, 20, 1.3], [10, 22, 1.0], [32, -4, 1.4], [-20, -24, 1.3],
+  [-28, -22, 1.15], [32, -16, 1.1], [-6, -28, 1.35], [34, 8, 1.15],
+  [-32, 26, 1.25], [14, 34, 1.0], [34, -4, 1.3], [-24, -28, 1.2],
 ];
 
 const FLOWER_PATCHES = [
@@ -1161,14 +1143,14 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
         <ringGeometry args={[7.35, 7.85, 36]} />
         <meshStandardMaterial color="#d4c7b0" roughness={0.9} />
       </mesh>
-      {/* Clean, mathematically aligned Parisian Avenues from Plaza rim to each District Plaza */}
+      {/* Clean, mathematically aligned Parisian Avenues from Plaza rim flush into each District Plaza */}
       <ParisAvenue from={[0, -7.2]} to={[0, -4.6]} width={3.6} cobbleTex={cobbleTex} />
       <ParisAvenue from={[0, 7.2]} to={[0, 14.6]} width={3.4} cobbleTex={cobbleTex} />
       <ParisAvenue from={[0, 22.3]} to={[5.2, 24.5]} width={3.2} cobbleTex={cobbleTex} />
-      <ParisAvenue from={[7.1, 2.2]} to={[16.2, 5.2]} width={3.2} cobbleTex={cobbleTex} />
-      <ParisAvenue from={[5.2, -5.2]} to={[14.2, -11.8]} width={3.0} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[7.1, 2.2]} to={[17.2, 5.4]} width={3.2} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[5.2, -5.2]} to={[14.8, -11.4]} width={3.0} cobbleTex={cobbleTex} />
       <ParisAvenue from={[-5.2, -5.2]} to={[-10.2, -8.8]} width={3.0} cobbleTex={cobbleTex} />
-      <ParisAvenue from={[-7.3, 0.6]} to={[-17.2, 1.8]} width={3.2} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[-7.3, 0.6]} to={[-17.8, 1.9]} width={3.2} cobbleTex={cobbleTex} />
       <ParisSignpost />
       <ParisianUrbanFabric cobbleTex={cobbleTex} />
 

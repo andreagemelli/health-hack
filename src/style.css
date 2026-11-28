@@ -325,7 +325,7 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .zone-banner {
   display: flex; align-items: center; gap: 5px;
   font-size: 0.7rem; font-weight: 800; color: var(--ink);
-  max-width: 140px; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 168px; padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .zone-dot { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 6px #4ade80; flex: none; }
 .minimap {
