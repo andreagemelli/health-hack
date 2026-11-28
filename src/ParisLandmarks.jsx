@@ -174,15 +174,12 @@ export function NotreDame({ position = [6, 0, 33.5] }) {
 }
 
 // ---------- Arc de Triomphe and Maître Bastien's strength yard ----------
-export function ArcDeTriomphe({ position = [22, 0, 7] }) {
+export function ArcDeTriomphe({ position = [22, 0, 5.8] }) {
   const flag = useRef();
   useFrame(({ clock }) => { if (flag.current) flag.current.rotation.x = Math.sin(clock.getElapsedTime() * 1.3) * 0.06; });
   const stone = <meshStandardMaterial color={STONE} roughness={0.85} />;
   return (
     <group position={position}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} receiveShadow>
-        <circleGeometry args={[6.5, 36]} /><meshStandardMaterial color="#c8bca6" roughness={0.9} />
-      </mesh>
       {[-2.2, 2.2].map((x) => (
         <group key={x}>
           <mesh position={[x, 3, 0]} castShadow receiveShadow><boxGeometry args={[1.8, 6, 3]} />{stone}</mesh>
@@ -206,8 +203,8 @@ export function ArcDeTriomphe({ position = [22, 0, 7] }) {
       </group>
       <mesh position={[0, 0.22, 0]}><coneGeometry args={[0.16, 0.45, 8]} /><meshBasicMaterial color="#fb923c" /></mesh>
       <pointLight position={[0, 0.8, 0]} color="#fb923c" intensity={2.5} distance={6} />
-      {/* strength yard: training dummies and a squat rack */}
-      {[[-5.5, 3.5], [-3.5, 4.5]].map(([dx, dz], i) => (
+      {/* strength yard: training dummies and a squat rack positioned cleanly on the north/west plaza */}
+      {[[-4.4, -2.0], [-2.8, -3.4]].map(([dx, dz], i) => (
         <group key={i} position={[dx, 0, dz]}>
           <mesh position={[0, 0.9, 0]} castShadow><cylinderGeometry args={[0.1, 0.12, 1.8, 8]} /><meshStandardMaterial color="#78350f" /></mesh>
           <mesh position={[0, 1.25, 0]} castShadow><cylinderGeometry args={[0.28, 0.24, 0.72, 10]} /><meshStandardMaterial color="#d6b98c" /></mesh>
@@ -215,7 +212,7 @@ export function ArcDeTriomphe({ position = [22, 0, 7] }) {
           <mesh position={[0, 1.8, 0]} castShadow><sphereGeometry args={[0.22, 10, 10]} /><meshStandardMaterial color="#d6b98c" /></mesh>
         </group>
       ))}
-      <group position={[-1, 0, 4.6]}>
+      <group position={[0.4, 0, -3.6]}>
         {[-0.7, 0.7].map((x) => <mesh key={x} position={[x, 0.7, 0]} castShadow><boxGeometry args={[0.1, 1.4, 0.1]} /><meshStandardMaterial color="#334155" /></mesh>)}
         <mesh position={[0, 1.2, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.04, 0.04, 2, 6]} /><meshStandardMaterial color="#9ca3af" metalness={0.7} /></mesh>
         {[-0.85, 0.85].map((x) => <mesh key={x} position={[x, 1.2, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.28, 0.28, 0.08, 14]} /><meshStandardMaterial color="#1f2937" /></mesh>)}
@@ -232,17 +229,21 @@ export function LouvrePyramid({ position = [20, 0, -16] }) {
   const glass = <meshStandardMaterial color="#b9e2ff" transparent opacity={0.5} metalness={0.6} roughness={0.08} />;
   return (
     <group position={position}>
-      <mesh position={[0, 0.02, 0]} receiveShadow><boxGeometry args={[13, 0.04, 13]} /><meshStandardMaterial color="#ddd3c0" roughness={0.9} /></mesh>
+      <mesh position={[0, 0.02, 0]} receiveShadow><boxGeometry args={[13.2, 0.04, 12.2]} /><meshStandardMaterial color="#e6dcc8" roughness={0.88} /></mesh>
       <mesh position={[0, 1.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[3.3, 3.4, 4]} />{glass}</mesh>
       <mesh position={[0, 1.7, 0]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[3.32, 3.42, 4, 7, true]} /><meshBasicMaterial color="#e2e8f0" wireframe /></mesh>
-      {[[-4.3, 0], [4.3, 0], [0, -4.3]].map(([x, z]) => (
+      {[[-4.3, -1.2], [4.3, -1.2], [0, -4.3]].map(([x, z]) => (
         <mesh key={`${x}${z}`} position={[x, 0.45, z]} rotation={[0, Math.PI / 4, 0]}><coneGeometry args={[0.9, 0.9, 4]} />{glass}</mesh>
       ))}
-      {[-3.6, 3.6].map((x) => (
-        <mesh key={x} position={[x, 0.06, 3.9]}><boxGeometry args={[3, 0.06, 2]} /><meshStandardMaterial color="#38bdf8" metalness={0.3} roughness={0.15} /></mesh>
+      {/* Symmetrical stone-rimmed Cour Napoléon reflecting pools */}
+      {[-4.0, 4.0].map((x) => (
+        <group key={x} position={[x, 0, 3.6]}>
+          <mesh position={[0, 0.07, 0]} receiveShadow><boxGeometry args={[3.3, 0.14, 2.3]} /><meshStandardMaterial color="#d6cbb8" roughness={0.88} /></mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.15, 0]}><planeGeometry args={[2.9, 1.9]} /><meshStandardMaterial color="#4bb5c9" metalness={0.28} roughness={0.14} /></mesh>
+        </group>
       ))}
-      {/* a green Morris column with the Boutique's posters */}
-      <group position={[-3.6, 0, 4.8]}>
+      {/* Madame Colette's green Morris column placed cleanly at the courtyard entrance corner */}
+      <group position={[-6.0, 0, 5.4]}>
         <mesh position={[0, 1.3, 0]} castShadow><cylinderGeometry args={[0.55, 0.6, 2.6, 16]} /><meshStandardMaterial color="#2f6b4f" roughness={0.6} /></mesh>
         <mesh position={[0, 1.4, 0]}><cylinderGeometry args={[0.57, 0.57, 1.3, 16, 1, true]} /><meshStandardMaterial color="#f5d0a9" /></mesh>
         <mesh position={[0, 2.75, 0]}><sphereGeometry args={[0.6, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#2f6b4f" /></mesh>
@@ -279,10 +280,11 @@ export function AlanHq({ position = [-16, 0, -15] }) {
       <group ref={banner} position={[-1.4, 8.2, 0.9]}>
         <mesh position={[0.5, 0, 0]}><planeGeometry args={[1, 0.65]} /><meshStandardMaterial color="#4c44e0" side={THREE.DoubleSide} /></mesh>
       </group>
-      {/* balconies with wrought-iron rails (the climb route) */}
+      {/* balconies with wrought-iron rails and stone corbel supports (the climb route) */}
       {ledges.map(([x, z, y, w, d], i) => (
         <group key={i} position={[x, y, z]}>
           <mesh position={[0, -0.09, 0]} castShadow><boxGeometry args={[w, 0.18, d]} /><meshStandardMaterial color="#ddd2bb" /></mesh>
+          <mesh position={[-x * 0.22, -0.34, -z * 0.22]} castShadow><boxGeometry args={[w * 0.55, 0.34, d * 0.55]} /><meshStandardMaterial color="#cfc3ab" /></mesh>
           <mesh position={[x ? Math.sign(x) * (w / 2 - 0.04) : 0, 0.25, z ? Math.sign(z) * (d / 2 - 0.04) : 0]}>
             <boxGeometry args={[x ? 0.06 : w, 0.5, z ? 0.06 : d]} /><meshStandardMaterial color="#1f2937" />
           </mesh>

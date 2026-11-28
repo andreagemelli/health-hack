@@ -204,20 +204,21 @@ export function SkyAndVista({ tint = '#ffffff', mountains: showMountains = true 
 
   const foothills = useMemo(() => {
     const list = [];
+    const baseDist = showMountains ? 66 : 94;
     for (let i = 0; i < 22; i++) {
       const a = (i / 22) * Math.PI * 2 + 0.14;
-      const dist = 66 + (i % 2) * 8;
+      const dist = baseDist + (i % 2) * 10;
       list.push({
         x: Math.cos(a) * dist,
         z: Math.sin(a) * dist,
         rx: 14 + (i % 4) * 4,
-        ry: 5 + (i % 3) * 3.5,
+        ry: showMountains ? 5 + (i % 3) * 3.5 : 4 + (i % 3) * 2.2,
         rz: 12 + (i % 3) * 4,
         color: i % 2 === 0 ? '#4f8c42' : '#437c3b',
       });
     }
     return list;
-  }, []);
+  }, [showMountains]);
 
   return (
     <group>
@@ -800,7 +801,14 @@ function AzureRiverAndBridge() {
         {[-16, -9, 10, 16].map((bx) => (
           <group key={bx} position={[bx, 0.36, -3.15]}>
             <mesh position={[0, 0.28, 0]} castShadow><boxGeometry args={[2.1, 0.56, 0.52]} /><meshStandardMaterial color="#1f4d3a" roughness={0.75} /></mesh>
-            <mesh position={[0, 0.62, -0.18]} rotation={[0.45, 0, 0]} castShadow><boxGeometry args={[2.12, 0.06, 0.54]} /><meshStandardMaterial color="#183d2e" roughness={0.75} /></mesh>
+            <mesh position={[0, 0.62, -0.2]} rotation={[0.55, 0, 0]} castShadow><boxGeometry args={[2.12, 0.06, 0.54]} /><meshStandardMaterial color="#183d2e" roughness={0.75} /></mesh>
+            {/* Colorful antique book rows inside the open stall */}
+            {[[-0.65, '#b91c1c'], [-0.22, '#f5e6c8'], [0.22, '#1d4ed8'], [0.65, '#d97706']].map(([ox, col], bi) => (
+              <mesh key={bi} position={[ox, 0.58, 0.04]} castShadow>
+                <boxGeometry args={[0.34, 0.14, 0.28]} />
+                <meshStandardMaterial color={col} roughness={0.8} />
+              </mesh>
+            ))}
           </group>
         ))}
       </group>
@@ -931,30 +939,24 @@ function ParisSignpost({ position = [-3.6, 0, 5.4] }) {
 function ParisianUrbanFabric({ cobbleTex }) {
   return (
     <group>
-      {/* Place de l'Étoile — Grand circular limestone plaza under the Arc de Triomphe (22, 7) */}
-      <group position={[22, 0, 7]}>
+      {/* Place de l'Étoile — Grand circular limestone plaza under the Arc de Triomphe (clears the Seine quai cleanly) */}
+      <group position={[22, 0, 5.8]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]} receiveShadow>
-          <circleGeometry args={[6.8, 36]} />
+          <circleGeometry args={[5.5, 36]} />
           <meshStandardMaterial map={cobbleTex} color="#efe6d5" roughness={0.88} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.019, 0]}>
-          <ringGeometry args={[6.5, 7.05, 36]} />
+          <ringGeometry args={[5.25, 5.7, 36]} />
           <meshStandardMaterial color="#d4c7b0" roughness={0.9} />
         </mesh>
       </group>
 
-      {/* Cour Napoléon — Formal stone courtyard + twin reflecting pools under the Louvre Pyramid (20, -16) */}
+      {/* Cour Napoléon — Formal stone courtyard under the Louvre Pyramid (20, -16) */}
       <group position={[20, 0, -16]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.016, 0]} receiveShadow>
-          <planeGeometry args={[14.5, 12.5]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]} receiveShadow>
+          <planeGeometry args={[14.8, 13.2]} />
           <meshStandardMaterial map={cobbleTex} color="#f0e8d8" roughness={0.86} />
         </mesh>
-        {[-4.6, 4.6].map((rx) => (
-          <group key={rx} position={[rx, 0, 1.5]}>
-            <mesh position={[0, 0.06, 0]} receiveShadow><boxGeometry args={[2.5, 0.12, 4.4]} /><meshStandardMaterial color="#d6cbb8" roughness={0.88} /></mesh>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.13, 0]}><planeGeometry args={[2.1, 4.0]} /><meshStandardMaterial color="#58b8c9" roughness={0.12} metalness={0.25} /></mesh>
-          </group>
-        ))}
       </group>
 
       {/* Parvis de Notre-Dame — Grand limestone cathedral square (6, 29.5) */}
@@ -1093,8 +1095,7 @@ const FLOWER_PATCHES = [
   [1.5, 25.5, '#c084fc'], [10.5, 25.5, '#c084fc'], [18.5, 24, '#facc15'], [29.5, 24, '#f472b6'],
 ];
 
-export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon, onTalkNpc, yawRef, localControl, introStep = -1 }) {
-  const downPos = useRef(null);
+export function TownWorld({ heroes, npcs, myId, myPosRef, onEnterDungeon, onTalkNpc, yawRef, localControl, introStep = -1 }) {
   const grassTex = useMemo(() => makeGrassTexture(), []);
   const cobbleTex = useMemo(() => makeCobbleTexture(), []);
   const dirtTex = useMemo(() => makeDirtTexture(), []);
@@ -1126,16 +1127,7 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
       <Cloud startX={-24} y={26} z={34} scale={1.4} speed={0.22} />
 
       {/* Expansive textured open-world valley floor */}
-      <mesh
-        rotation={[-Math.PI / 2, 0, 0]}
-        receiveShadow
-        onPointerDown={(e) => { downPos.current = { x: e.clientX, y: e.clientY }; }}
-        onPointerUp={(e) => {
-          if (!downPos.current) return;
-          if (Math.hypot(e.clientX - downPos.current.x, e.clientY - downPos.current.y) < 6) onTap?.(e.point);
-          downPos.current = null;
-        }}
-      >
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[120, 64]} />
         <meshStandardMaterial map={grassTex} roughness={0.95} />
       </mesh>
@@ -1149,12 +1141,12 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
         <ringGeometry args={[7.35, 7.85, 36]} />
         <meshStandardMaterial color="#d4c7b0" roughness={0.9} />
       </mesh>
-      {/* Clean, mathematically aligned Parisian Avenues from Plaza rim to each District Plaza */}
+      {/* Clean, mathematically aligned Parisian Avenues from Plaza rim flush into each District Plaza */}
       <ParisAvenue from={[0, -7.2]} to={[0, -4.6]} width={3.6} cobbleTex={cobbleTex} />
       <ParisAvenue from={[0, 7.2]} to={[0, 14.6]} width={3.4} cobbleTex={cobbleTex} />
       <ParisAvenue from={[0, 22.3]} to={[5.2, 24.5]} width={3.2} cobbleTex={cobbleTex} />
-      <ParisAvenue from={[7.1, 2.2]} to={[16.2, 5.2]} width={3.2} cobbleTex={cobbleTex} />
-      <ParisAvenue from={[5.2, -5.2]} to={[14.2, -11.8]} width={3.0} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[7.1, 2.2]} to={[17.2, 5.4]} width={3.2} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[5.2, -5.2]} to={[14.8, -11.4]} width={3.0} cobbleTex={cobbleTex} />
       <ParisAvenue from={[-5.2, -5.2]} to={[-10.2, -8.8]} width={3.0} cobbleTex={cobbleTex} />
       <ParisAvenue from={[-7.3, 0.6]} to={[-17.2, 1.8]} width={3.2} cobbleTex={cobbleTex} />
       <ParisAvenue from={[21.4, 13.4]} to={[20.2, 17.5]} width={3.0} cobbleTex={cobbleTex} />
@@ -1201,7 +1193,6 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
       ))}
 
       <LivingAmbience />
-      <ClickMarker targetRef={localControl?.clickTargetRef} />
 
       {Object.entries(heroes).map(([id, h]) => (
         <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} localControl={id === myId ? localControl : null} cheerId={id} />
