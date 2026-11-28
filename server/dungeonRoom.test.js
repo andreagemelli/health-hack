@@ -239,7 +239,7 @@ function hitSetup(heroCrit, pierce) {
   const [id, enemy] = [...room.state.enemies.entries()][0];
   [...room.state.enemies.keys()].filter((k) => k !== id).forEach((k) => room.state.enemies.delete(k));
   enemy.hp = enemy.maxHp = 1000;
-  room.spawnProjectile(enemy.x, enemy.z, 0, 0, false, '#fff', 20, pierce, 'c1');
+  room.spawnProjectile(enemy.x, enemy.z, 0, 0, false, '#fff', 20, pierce, 'c1', 'wave'); // not 'arrow': arrows add +0.1 crit, which would make crit=0 flaky
   return { room, enemy };
 }
 
