@@ -16,6 +16,7 @@ import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
 import { FriendsModal } from './FriendsModal.jsx';
 import { fxBus, isMuted, playFxSounds, setMuted, sfx, cheerBus } from './fx.js';
+import { stickVector } from './touch.js';
 import { ArrowUp, BeerStein, Brain, ChartBar, ChatCircleDots, Coins, DeviceMobile, Drop, FlowerLotus, House, Minus, Moon, PaperPlaneTilt, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree, Wind } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
@@ -184,6 +185,9 @@ function useProgressToast(me) {
   return text;
 }
 
+// The welcome tour is remembered per Hero. Login reads this key and finishIntro writes it, both through here.
+const introKeyFor = (heroName) => `hh_intro_done_${String(heroName || 'hero').trim().toLowerCase()}`;
+
 function useIsMobile() {
   const check = () => typeof window !== 'undefined' && (
     window.innerWidth <= 820 || 'ontouchstart' in window || Boolean(window.matchMedia?.('(pointer: coarse)').matches)
@@ -203,13 +207,12 @@ function TownTouchControls({ touchMoveRef, onJump, onDash }) {
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const move = (e) => {
     const r = pad.current.getBoundingClientRect();
-    let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-    let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-    const m = Math.hypot(dx, dy);
-    if (m > 1) { dx /= m; dy /= m; }
-    setKnob({ x: dx, y: dy });
-    if (m < 0.14) touchMoveRef.current = { fwd: 0, right: 0 };
-    else touchMoveRef.current = { fwd: -dy, right: dx };
+    const { x, y, move: intent } = stickVector(
+      (e.clientX - (r.left + r.width / 2)) / (r.width / 2),
+      (e.clientY - (r.top + r.height / 2)) / (r.height / 2),
+    );
+    setKnob({ x, y });
+    touchMoveRef.current = intent;
   };
   const end = () => {
     setKnob({ x: 0, y: 0 });
@@ -402,6 +405,7 @@ function App() {
   } : null;
 
   const keysRef = useRef(new Set());
+  const introKeyRef = useRef(introKeyFor(''));
   const touchMoveRef = useRef({ fwd: 0, right: 0 });
   const touchJumpRef = useRef(false);
   const touchDashRef = useRef(false);
@@ -718,7 +722,7 @@ function App() {
         setNpcs(s.npcs ? s.npcs.toJSON() : {});
       });
       setRoom(r);
-      const introKey = `hh_intro_done_${heroName.toLowerCase()}`;
+      const introKey = introKeyRef.current = introKeyFor(heroName);
       if (e && authMode === 'register') {
         try { localStorage.removeItem(introKey); } catch {}
         setIntroStep(0);
@@ -797,8 +801,7 @@ function App() {
 
   const finishIntro = (celebrate = false) => {
     setIntroStep(-1);
-    const key = (mine?.name || name || 'hero').toLowerCase();
-    try { localStorage.setItem(`hh_intro_done_${key}`, '1'); } catch {}
+    try { localStorage.setItem(introKeyRef.current, '1'); } catch {}
     if (celebrate) {
       setFlashMsg("You're all set! Explore Lutèce or dive into Les Catacombes.");
       setTimeout(() => setFlashMsg(''), 4200);
@@ -812,6 +815,14 @@ function App() {
   };
 
   const inDungeon = Boolean(dungeonRoom && dungeonState);
+  // Touch controls exist only while the local town Hero is driven. When they go away (modal, Dungeon, logout),
+  // a held stick or a queued Jump/Dash tap is dropped instead of firing later.
+  const touchOn = Boolean(isMobile && localControl && !activeModal);
+  useEffect(() => () => {
+    touchMoveRef.current = { fwd: 0, right: 0 };
+    touchJumpRef.current = false;
+    touchDashRef.current = false;
+  }, [touchOn]);
   const heroClass = mine?.heroClass || starterHero?.heroClass || 'Adventurer';
   const xpPct = ((mine?.xp ?? 0) % XP_PER_LEVEL);
 
@@ -1001,8 +1012,8 @@ function App() {
           {emote && <div className="emote-toast">{emote}</div>}
           {toast && <div className="toast">{toast}</div>}
 
-          {/* Smartphone Touch Controls (Virtual Joystick + Jump/Dash/Chat) */}
-          {isMobile && !activeModal && (
+          {/* Smartphone Touch Controls (Virtual Joystick + Jump/Dash) */}
+          {touchOn && (
             <TownTouchControls
               touchMoveRef={touchMoveRef}
               onJump={() => { touchJumpRef.current = true; }}

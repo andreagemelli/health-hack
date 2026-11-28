@@ -6,6 +6,7 @@ import { resolveCollision, getGroundHeight } from '../server/collision.js';
 import { deriveHeroStats } from '../server/stats.js';
 import { KayKitBody } from './KayKitBody.jsx';
 import { cheerBus, fxBus, sfx } from './fx.js';
+import { moveIntent } from './touch.js';
 import { CloudSun, Fire, Moon, Sun } from '@phosphor-icons/react';
 
 // A Hero, in town and in dungeons alike: movement, jumps, dust and labels here; the body is a rigged KayKit character (KayKitBody.jsx)
@@ -119,6 +120,19 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
     }
   }), [fxId]);
 
+  // A Jump/Dash tap queued while this Hero is not the one being driven must not fire once it is.
+  const driven = Boolean(me && localControl && !preview);
+  const touchJumpRef = localControl?.touchJumpRef;
+  const touchDashRef = localControl?.touchDashRef;
+  useEffect(() => {
+    const clear = () => {
+      if (touchJumpRef) touchJumpRef.current = false;
+      if (touchDashRef) touchDashRef.current = false;
+    };
+    clear();
+    return clear;
+  }, [driven, touchJumpRef, touchDashRef]);
+
   useFrame(({ clock }, rawDt) => {
     if (!ref.current) return;
     const dt = Math.min(rawDt, 0.05);
@@ -137,22 +151,15 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
       if (keys.has('a') || keys.has('arrowleft')) right -= 1;
       if (keys.has('d') || keys.has('arrowright')) right += 1;
-      const tm = localControl.touchMoveRef?.current;
-      let touchSprint = false;
-      if (tm && (Math.abs(tm.fwd) > 0.05 || Math.abs(tm.right) > 0.05)) {
-        fwd += tm.fwd;
-        right += tm.right;
-        if (Math.hypot(tm.fwd, tm.right) > 0.8) touchSprint = true;
-      }
-      sprinting = keys.has('shift') || touchSprint;
+      const intent = moveIntent(fwd, right, localControl.touchMoveRef?.current);
+      sprinting = keys.has('shift') || intent.touchSprint;
       const maxSpeed = sprinting ? stats.townSprintSpeed : stats.townWalkSpeed;
 
       let targetVx = 0;
       let targetVz = 0;
-      if (fwd !== 0 || right !== 0) {
-        const mag = Math.max(1, Math.hypot(fwd, right));
-        const nf = fwd / mag;
-        const nr = right / mag;
+      if (intent.fwd !== 0 || intent.right !== 0) {
+        const nf = intent.fwd;
+        const nr = intent.right;
         targetVx = (-Math.sin(yaw) * nf + Math.cos(yaw) * nr) * maxSpeed;
         targetVz = (-Math.cos(yaw) * nf - Math.sin(yaw) * nr) * maxSpeed;
       }
