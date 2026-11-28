@@ -1031,7 +1031,6 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 
 .minimap-river { left: -8%; width: 116%; transform: rotate(8.5deg); }
 /* ---------- GUI Audit Polish (viewport bounds, range inputs, contrast) ---------- */
-.menu { max-height: calc(100vh - 32px); }
 .demo-range { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
 .shop-item button:disabled { background: rgba(29, 27, 58, 0.1); color: #475569; opacity: 1; }
 
