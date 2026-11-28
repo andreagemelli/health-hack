@@ -510,6 +510,22 @@ function App() {
     setDungeonState(null);
   };
 
+  // Back to the login screen, with the name kept so logging in again is one password away.
+  const logout = () => {
+    sfx('ui');
+    localStorage.removeItem('health_hack_token');
+    localStorage.removeItem('health_hack_hero');
+    dungeonRoom?.leave();
+    setDungeonRoom(null);
+    setDungeonState(null);
+    room?.leave();
+    setRoom(null);
+    setHeroes({});
+    setActiveModal(null);
+    setPassword('');
+    setAuthMode('login');
+  };
+
   const join = async (e) => {
     if (e) e.preventDefault();
     if (joining.current) return;
@@ -726,13 +742,7 @@ function App() {
                 className="rpg-icon-btn"
                 title="Log out"
                 aria-label="Log out"
-                onClick={() => {
-                  localStorage.removeItem('health_hack_token');
-                  localStorage.removeItem('health_hack_hero');
-                  room?.leave();
-                  setRoom(null);
-                  setActiveModal(null);
-                }}
+                onClick={logout}
               >
                 🚪
               </button>
