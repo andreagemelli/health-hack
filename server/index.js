@@ -50,8 +50,7 @@ app.post('/api/hero/:name/quest', (req, res) => {
   if (!name) return res.status(400).json({ error: 'missing hero name' });
   const record = getHeroRecord(name);
   const day = req.body?.day || {};
-  const history = Array.isArray(req.body?.history) ? req.body.history : record.history;
-  res.json(generateQuest(record.hero, day, history));
+  res.json(generateQuest(record.hero, day, record.history));
 });
 
 app.post('/api/hero/:name/day', (req, res) => {
@@ -59,6 +58,12 @@ app.post('/api/hero/:name/day', (req, res) => {
   if (!name) return res.status(400).json({ error: 'missing hero name' });
   const record = getHeroRecord(name);
   const day = req.body?.day || req.body || {};
+  if (typeof day.dayIndex !== 'number' || !Number.isInteger(day.dayIndex)) {
+    return res.status(400).json({ error: 'dayIndex (integer) is required' });
+  }
+  if (record.hero.lastActiveDay !== null && day.dayIndex <= record.hero.lastActiveDay) {
+    return res.status(409).json({ error: 'dayIndex must be greater than lastActiveDay' });
+  }
   const questCompleted = req.body?.questCompleted !== false;
   const result = applyDay(record.hero, day, record.history, questCompleted);
   record.hero = result.hero;
