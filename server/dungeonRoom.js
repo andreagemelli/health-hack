@@ -946,6 +946,11 @@ export class DungeonRoom extends Room {
       h.choices = '';
       const bonus = this.baseStats.get(id)?.waveHealBonus || 0;
       h.hp = Math.min(h.maxHp, Math.max(h.hp, 40) + 25 + bonus);
+      const p = profiles.get(this.codes.get(id));
+      if (p) {
+        p.bestWaves ??= {};
+        p.bestWaves[this.state.biome] = Math.max(p.bestWaves[this.state.biome] || 0, this.state.wave);
+      }
     });
     this.emit({ t: 'clear', w: this.state.wave });
     this.state.status = 'intermission';

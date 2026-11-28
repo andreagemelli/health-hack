@@ -6,6 +6,7 @@ import { MapSchema } from '@colyseus/schema';
 process.env.AUTH_SECRET ??= 'test-only-secret';
 const { TownRoom, codeByUser } = await import('./town.js');
 const { latest } = await import('./ingest.js');
+const { profiles } = await import('./profile.js');
 
 const town = () => {
   const room = new TownRoom();
@@ -94,7 +95,8 @@ test('a Hero created on the phone comes into town when its account logs in on an
   room.clients.push(client);
   room.onJoin(client, { code: 'BRWSR' }); // this browser had its own random code
   assert.equal(room.heroByCode('PHQNE')?.name, 'PhonePerson');
-  assert.deepEqual(sent, [['code', 'PHQNE']]); // the browser switches to the account's code
+  assert.deepEqual(sent[0], ['code', 'PHQNE']); // the browser switches to the account's code
+  assert.deepEqual(sent[1], ['profile_meta', { introDone: false, bestWaves: {} }]);
 });
 
 test('NPCs walk their routine in their habitat, and Run Club members jog behind the coach', () => {
@@ -192,4 +194,48 @@ test('the Hero walks to where its player is: the café for the quiz, Notre-Dame 
   room.applySummary('GGGGG', { steps: 300, water: 0 });
   const w = room.targets.get('g');
   assert.ok(Math.hypot(w.x - h.x, w.z - h.z) > 1); // real steps: the Hero sets off on its own
+});
+
+test('different accounts on the same browser never inherit each other’s code, stats, or intro state', () => {
+  const room = town();
+  const aliceSent = [];
+  const aliceClient = { sessionId: 'a1', auth: { username: 'AliceOne' }, send: (t, p) => aliceSent.push([t, p]) };
+  room.onJoin(aliceClient, { code: 'AAAAA', focus: 'strength', sleep: 'steady', activity: 'high' });
+  const aliceCode = aliceSent.find(([t]) => t === 'code')[1];
+  assert.equal(aliceCode, 'AAAAA');
+
+  // Alice finishes intro, logs wearable data, and clears wave 3 in meadow
+  room.messages.intro_done(aliceClient);
+  room.applySummary(aliceCode, { steps: 4200, water: 3, sleepMinutes: 480, restingHr: 58 });
+  const aliceProfile = profiles.get(aliceCode);
+  aliceProfile.hero.attributes.strength = 7;
+  aliceProfile.bestWaves.meadow = 3;
+  room.refresh(aliceCode);
+
+  // Alice logs out
+  room.onLeave(aliceClient);
+
+  // Bob logs in on the SAME browser passing Alice's old code 'AAAAA' -> must get a fresh isolated code & fresh stats!
+  const bobSent = [];
+  const bobClient = { sessionId: 'b1', auth: { username: 'BobTwo' }, send: (t, p) => bobSent.push([t, p]) };
+  room.onJoin(bobClient, { code: 'AAAAA', focus: 'mind', sleep: 'short', activity: 'light' });
+  const bobCode = bobSent.find(([t]) => t === 'code')[1];
+  const bobMeta = bobSent.find(([t]) => t === 'profile_meta')[1];
+  assert.notEqual(bobCode, aliceCode);
+  assert.equal(bobMeta.introDone, false);
+  assert.deepEqual(bobMeta.bestWaves, {});
+  assert.equal(room.state.heroes.get('b1').strength, 0);
+  assert.equal(room.state.heroes.get('b1').steps, 0);
+
+  // Alice logs back in from a DIFFERENT browser passing a random new code 'ZZZZZ' -> gets ALL her exact state back!
+  const alice2Sent = [];
+  const alice2Client = { sessionId: 'a2', auth: { username: 'AliceOne' }, send: (t, p) => alice2Sent.push([t, p]) };
+  room.onJoin(alice2Client, { code: 'ZZZZZ' });
+  const alice2Code = alice2Sent.find(([t]) => t === 'code')[1];
+  const alice2Meta = alice2Sent.find(([t]) => t === 'profile_meta')[1];
+  assert.equal(alice2Code, aliceCode);
+  assert.equal(alice2Meta.introDone, true);
+  assert.equal(alice2Meta.bestWaves.meadow, 3);
+  assert.equal(room.state.heroes.get('a2').strength, 7);
+  assert.equal(room.state.heroes.get('a2').steps, 4200);
 });
