@@ -164,3 +164,21 @@ export function resolveCollision(x, z, y = 0) {
 
   return { x: nx, z: nz };
 }
+
+// Returns true if (x, z) is on dry, unobstructed ground (not inside any obstacle or river).
+export function isWalkable(x, z) {
+  if (isOverWater(x, z)) return false;
+  const res = resolveCollision(x, z, 0);
+  return Math.hypot(res.x - x, res.z - z) < 0.05;
+}
+
+// Checks whether a straight walking segment from (x1, z1) to (x2, z2) is free of obstacles & water.
+export function hasClearPath(x1, z1, x2, z2) {
+  const dist = Math.hypot(x2 - x1, z2 - z1);
+  const steps = Math.max(2, Math.ceil(dist / 0.6));
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    if (!isWalkable(x1 + (x2 - x1) * t, z1 + (z2 - z1) * t)) return false;
+  }
+  return true;
+}
