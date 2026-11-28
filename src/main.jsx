@@ -17,7 +17,7 @@ import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
 import { FriendsModal } from './FriendsModal.jsx';
 import { fxBus, isMuted, playFxSounds, setMuted, sfx, cheerBus } from './fx.js';
-import { BeerStein, Brain, ChartBar, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
+import { BeerStein, Brain, ChartBar, ChatCircleDots, Coins, DeviceMobile, Drop, FlowerLotus, House, Minus, Moon, PaperPlaneTilt, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = TUNICS;
@@ -185,24 +185,78 @@ function useProgressToast(me) {
   return text;
 }
 
-// Town chat: talk to other players; name a townsperson (Gus, Anselme, Margaux, Bastien, Colette, Mo) and they answer.
+// Town chat: sleek collapsible glass card. Name a townsperson (Gus, Anselme, Margaux, Bastien, Colette, Mo) to chat with them.
 function ChatBox({ room }) {
   const [lines, setLines] = useState([]);
   const [text, setText] = useState('');
-  useEffect(() => room.onMessage('chat', (m) => setLines((l) => [...l.slice(-7), { ...m, k: Math.random() }])), [room]);
+  const [open, setOpen] = useState(true);
+  const [unread, setUnread] = useState(0);
+  const logRef = useRef(null);
+
+  useEffect(() => room.onMessage('chat', (m) => {
+    setLines((l) => [...l.slice(-14), { ...m, k: Math.random() }]);
+    setOpen((isOpen) => {
+      if (!isOpen) setUnread((u) => u + 1);
+      return isOpen;
+    });
+  }), [room]);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [lines, open]);
+
   const send = (e) => {
     e.preventDefault();
     if (text.trim()) room.send('chat', { text });
     setText('');
-    // give the keyboard back to the game so WASD/Space work without a click
     document.activeElement?.blur?.();
   };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="chat-fab"
+        onClick={() => { setOpen(true); setUnread(0); }}
+        aria-label="Open town chat"
+      >
+        <ChatCircleDots size={18} weight="fill" />
+        <span>Chat</span>
+        {unread > 0 && <span className="chat-unread">{unread}</span>}
+      </button>
+    );
+  }
+
   return (
-    <form className="chat" onSubmit={send}>
-      <div className="chat-log">
-        {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
+    <form className="chat-card" onSubmit={send}>
+      <div className="chat-head">
+        <span><ChatCircleDots size={14} weight="fill" /> Town Chat</span>
+        <button type="button" className="chat-min" onClick={() => setOpen(false)} aria-label="Minimize chat" title="Minimize chat">
+          <Minus size={14} weight="bold" />
+        </button>
       </div>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Chat, or name Gus, Anselme…" maxLength={140} aria-label="Chat" />
+      {lines.length > 0 && (
+        <div className="chat-feed" ref={logRef}>
+          {lines.map((l) => (
+            <div key={l.k} className={`chat-line${l.system ? ' sys' : l.npc ? ' npc' : l.id === room.sessionId ? ' me' : ''}`}>
+              <b>{l.name}</b>
+              <span>{l.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="chat-input-row">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Say hi, or name Gus…"
+          maxLength={140}
+          aria-label="Chat"
+        />
+        <button type="submit" className="chat-send" disabled={!text.trim()} aria-label="Send message">
+          <PaperPlaneTilt size={14} weight="fill" />
+        </button>
+      </div>
     </form>
   );
 }
@@ -858,6 +912,9 @@ function App() {
               <button type="button" className="rpg-icon-btn" onClick={() => { sfx('ui'); setIntroStep(0); }} aria-label="Replay welcome tour" title="Welcome guide">
                 <Question size={18} weight="bold" />
               </button>
+              <button type="button" className="rpg-icon-btn" onClick={() => { sfx('ui'); openModal('demo'); }} aria-label="Health-Prevention Simulator" title="Health-Prevention Simulator">
+                <ChartBar size={18} weight="bold" />
+              </button>
               <button type="button" className="rpg-icon-btn" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
                 {muted ? <SpeakerSlash size={18} weight="bold" /> : <SpeakerHigh size={18} weight="bold" />}
               </button>
@@ -881,7 +938,7 @@ function App() {
           {/* Bottom-Center MMORPG Action Hotbar */}
           <div className="hotbar-wrap">
             <div className="controls-strip">
-              WASD Move · Shift Sprint · Space Double-Jump · E Dash · Drag Orbit · 1-4 Emotes
+              WASD Move · Space Jump · Drag Orbit
             </div>
             <nav className="hotbar" aria-label="Realm actions">
               <button type="button" className={`hb-btn${activeModal === 'hero' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('hero'); }}>
@@ -905,10 +962,6 @@ function App() {
                 <kbd>F</kbd>
                 {friendReqCount > 0 && <span className="hb-dot">{friendReqCount}</span>}
               </button>
-              <button type="button" className={`hb-btn${activeModal === 'stats' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('stats'); }}>
-                <span className="hb-icon"><ChartBar size={22} weight="fill" /></span>
-                <span className="hb-lbl">Roster</span>
-              </button>
               <button type="button" className={`hb-btn${activeModal === 'shop' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('shop'); }}>
                 <span className="hb-icon"><Storefront size={22} weight="fill" /></span>
                 <span className="hb-lbl">Boutique</span>
@@ -916,10 +969,6 @@ function App() {
               <button type="button" className={`hb-btn${activeModal === 'quiz' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('quiz'); }}>
                 <span className="hb-icon"><Brain size={22} weight="fill" /></span>
                 <span className="hb-lbl">Quiz</span>
-              </button>
-              <button type="button" className={`hb-btn${activeModal === 'demo' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('demo'); }}>
-                <span className="hb-icon"><ChartBar size={22} weight="fill" /></span>
-                <span className="hb-lbl">Engine</span>
               </button>
             </nav>
           </div>
