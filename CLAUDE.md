@@ -1,5 +1,7 @@
 # Project rules
 
+> The hackathon is over (28 Nov 2026). The Qovery deployment and the Claude gateway are shut down; the rules below are kept as the record of how we worked.
+
 - Track: AI Health Hack #2, Play challenge: "make health prevention a game people want to play". Every feature needs both ingredients, a health-prevention benefit and a game mechanic. Brief, jury criteria and deadlines: `docs/track.md`.
 - Care rules, enforced in code, never by a prompt: never push someone who is run down (rest is a valid answer), no shaming, no medical advice or diagnosis. Reward consistency and personal improvement, not raw volume.
 - Data is synthetic only. The Thryve wearable dataset is licensed for this hackathon only: it is never committed or baked into an image, and the deployed app loads it at runtime. Tests use fixtures we generate ourselves. `scripts/check.sh` fails if it gets tracked.

@@ -7,7 +7,7 @@
 //   node scripts/seed-wearables.mjs <path-to-dir-or-file> [server-url] [seed-token]
 // The server must have SEED_TOKEN set (the endpoint refuses with 503 otherwise) and the same token passed here.
 // Example:
-//   node scripts/seed-wearables.mjs context/data/thryve https://your-app.rustrocks.me $SEED_TOKEN
+//   node scripts/seed-wearables.mjs context/data/thryve http://localhost:8080 $SEED_TOKEN
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseWearableProfiles } from '../server/synthetic.js';

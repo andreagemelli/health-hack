@@ -14,3 +14,9 @@ dist/
 node_modules/
 __pycache__/
 .venv/
+# local tooling and media
+.claude/skills/
+.claude/worktrees/
+skills-lock.json
+.trailer-build/
+*.mp4
