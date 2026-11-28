@@ -44,7 +44,11 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
   const leftArm = useRef();
   const rightArm = useRef();
   const capeRef = useRef();
-  const motion = useRef({ speed: 0, air: false, hitT: 0, down: false }); // drives the model's animation
+  const motion = useRef({
+    speed: 0, air: false, hitT: 0, down: false,
+    attackT: 0, attackDur: 0.25, attackKind: 'sword', attackCombo: 1, attackHeavy: false, attackYaw: null,
+    novaT: 0, parryT: 0,
+  }); // drives the model's animation
   const dustRefs = useRef([]);
   const shadowRef = useRef();
   const airRingRef = useRef();
@@ -58,7 +62,25 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
   const lie = useRef(0);
 
   useEffect(() => fxId && fxBus.on((events) => {
-    for (const e of events) if (e.t === 'hurt' && e.id === fxId) motion.current.hitT = 0.35;
+    for (const e of events) {
+      if (e.id !== fxId) continue;
+      if (e.t === 'hurt') motion.current.hitT = 0.35;
+      else if (e.t === 'shot') {
+        const dur = e.heavy ? 0.34 : 0.25;
+        motion.current.attackT = dur;
+        motion.current.attackDur = dur;
+        motion.current.attackKind = e.w || 'sword';
+        motion.current.attackCombo = e.combo || 1;
+        motion.current.attackHeavy = Boolean(e.heavy);
+        if (Number.isFinite(e.a)) motion.current.attackYaw = Math.atan2(Math.cos(e.a), Math.sin(e.a));
+        jump.current.squash = e.heavy ? -0.14 : -0.07;
+      } else if (e.t === 'nova') {
+        motion.current.novaT = 0.45;
+        jump.current.squash = -0.18;
+      } else if (e.t === 'parry') {
+        motion.current.parryT = 0.32;
+      }
+    }
   }), [fxId]);
 
   useFrame(({ clock }, rawDt) => {
@@ -245,22 +267,30 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
     motion.current.speed = speed;
     motion.current.air = jump.current.y > 0.05;
     motion.current.hitT = Math.max(0, motion.current.hitT - dt);
+    motion.current.attackT = Math.max(0, motion.current.attackT - dt);
+    motion.current.novaT = Math.max(0, motion.current.novaT - dt);
+    motion.current.parryT = Math.max(0, motion.current.parryT - dt);
     motion.current.down = !!down;
     const moving = speed > 0.25 && !down;
     const speedRatio = Math.min(1.5, speed / 5.2);
 
-    // Smooth shortest-arc yaw rotation
-    if (moving) {
+    // Smooth shortest-arc yaw rotation (prioritizes attack aim while swinging!)
+    if (motion.current.attackT > 0 && motion.current.attackYaw !== null && !down) {
+      const diff = ((motion.current.attackYaw - ref.current.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      ref.current.rotation.y += diff * (1 - Math.exp(-28 * dt));
+    } else if (moving) {
       const targetYaw = Math.atan2(vx, vz);
       const diff = ((targetYaw - ref.current.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       ref.current.rotation.y += diff * (1 - Math.exp(-14 * dt));
-      stridePhase.current += dt * (8 + speedRatio * 5.5);
     }
+    if (moving) stridePhase.current += dt * (8 + speedRatio * 5.5);
 
-    // Procedural body bounce, forward lean, and squash/stretch
+    // Procedural body bounce, forward lean, attack lunge/spin, and squash/stretch
     if (body.current) {
       const walkBob = 0; // the model's own walk cycle bobs the body
-      body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + jump.current.y + walkBob;
+      const novaP = motion.current.novaT > 0 ? 1 - motion.current.novaT / 0.45 : 0;
+      const novaHop = novaP > 0 ? Math.sin(novaP * Math.PI) * 0.85 : 0;
+      body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + jump.current.y + walkBob + novaHop;
       const targetLean = moving ? speedRatio * 0.14 : 0;
       // Smooth the lean separately; the flip is applied on top so it always
       // sweeps a full turn instead of being dragged by the lean smoothing.
@@ -268,11 +298,35 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
       const flip = jump.current.flip;
       // Knocked down in a dungeon: sink back onto the floor until revived.
       lie.current += ((down ? 1 : 0) - lie.current) * (1 - Math.exp(-8 * dt));
-      body.current.rotation.x = jump.current.lean - flip - lie.current * 1.25;
+
+      // Attack lunge, recoil, and 360° whirlwind / nova spin
+      let attackPitch = 0;
+      let attackSpin = 0;
+      let attackLunge = 0;
+      if (motion.current.attackT > 0 && !down) {
+        const p = 1 - motion.current.attackT / (motion.current.attackDur || 0.25);
+        const env = Math.sin(p * Math.PI);
+        if (motion.current.attackKind === 'sword' && motion.current.attackHeavy) {
+          attackSpin = p * Math.PI * 2;
+          attackPitch = 0.16 * env;
+        } else if (motion.current.attackKind === 'bow') {
+          attackLunge = -0.14 * env;
+          attackPitch = -0.12 * env;
+        } else {
+          attackLunge = 0.24 * env;
+          attackPitch = 0.14 * env;
+        }
+      }
+      if (novaP > 0 && !down) {
+        attackSpin = novaP * Math.PI * 2;
+      }
+
+      body.current.rotation.x = jump.current.lean + attackPitch - flip - lie.current * 1.25;
+      body.current.rotation.y = attackSpin;
       // The body origin is at the feet; rotate around the torso instead.
       const pivot = 0.6;
       body.current.position.y += pivot * (1 - Math.cos(flip));
-      body.current.position.z = pivot * Math.sin(flip);
+      body.current.position.z = pivot * Math.sin(flip) + attackLunge;
       const sq = jump.current.squash;
       body.current.scale.set(1 + sq, 1 - sq, 1 + sq);
     }

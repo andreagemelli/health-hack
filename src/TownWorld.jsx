@@ -118,7 +118,7 @@ function makeSkyTexture() {
 }
 
 // ---------- Camera Rig (Cinematic Idle Orbit on Login -> Smooth Follow In-Game) ----------
-export function CameraRig({ posRef, active, yawRef }) {
+export function CameraRig({ posRef, active, yawRef, rightOrbit = false }) {
   const ctrlRef = useRef();
   const prev = useRef(null);
 
@@ -173,6 +173,7 @@ export function CameraRig({ posRef, active, yawRef }) {
       maxPolarAngle={Math.PI / 2.22}
       minDistance={6.5}
       maxDistance={32}
+      mouseButtons={rightOrbit ? { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : undefined}
     />
   );
 }

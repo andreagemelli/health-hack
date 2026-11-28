@@ -29,21 +29,33 @@ test('resolveArenaPos clamps to arena walls and pushes out of pillars', () => {
   assert.ok(Math.hypot(pil.x - -5, pil.z - -5) >= 1.14);
 });
 
-test('Archero stop-to-shoot fires projectiles when hero stands still and moves when input is non-zero', () => {
+test('manual attack fires aimed projectiles while standing or moving, and does not auto-shoot', () => {
   const room = makeRoom();
   const hero = join(room, 'c1', { color: '#6fa8dc' });
   wakeEnemies(room);
 
-  room.tick(0.1);
-  assert.ok(room.state.projectiles.size >= 1);
+  // Standing still does not auto-shoot
+  room.tick(0.2);
+  assert.equal(room.state.projectiles.size, 0);
 
+  // Manual aimed attack fires immediately along the chosen vector
+  assert.equal(room.manualAttack('c1', { dx: 1, dz: 0 }), true);
+  assert.equal(room.state.projectiles.size, 1);
+  const [proj] = [...room.state.projectiles.values()];
+  assert.ok(proj.vx > 0 && Math.abs(proj.vz) < 0.01);
+
+  // Respects fireDelay cooldown
+  assert.equal(room.manualAttack('c1', { dx: 1, dz: 0 }), false);
+
+  // Hero can move and attack once cooldown elapses
   const startX = hero.x;
   room.inputs.set('c1', { dx: 1, dz: 0 });
-  room.tick(0.2);
+  room.tick(0.5);
   assert.ok(hero.x > startX);
+  assert.equal(room.manualAttack('c1'), true);
 });
 
-test('enemies still spawning are harmless and cannot be targeted', () => {
+test('enemies still spawning are harmless and cannot be hit', () => {
   const room = makeRoom();
   join(room);
   room.tick(0.05);
@@ -110,12 +122,13 @@ test('applyUpgrade only accepts an offered choice and changes the hero', () => {
   assert.equal(room.applyUpgrade('c1', 'multishot'), false, 'one pick per offer');
 });
 
-test('multishot fires a spread of arrows', () => {
+test('multishot fires a spread of arrows on manual attack', () => {
   const room = makeRoom();
   const hero = join(room);
   wakeEnemies(room);
+  hero.weaponKind = 'bow';
   hero.multishot = 3;
-  room.tick(0.01);
+  assert.equal(room.manualAttack('c1'), true);
   assert.equal(room.state.projectiles.size, 3);
 });
 

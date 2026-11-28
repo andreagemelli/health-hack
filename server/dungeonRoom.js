@@ -195,7 +195,7 @@ export class DungeonRoom extends Room {
     ability: (client) => this.castAbility(client.sessionId),
     dash: (client) => this.castDash(client.sessionId),
     parry: (client) => this.castParry(client.sessionId),
-    attack: (client) => this.manualAttack(client.sessionId),
+    attack: (client, msg) => this.manualAttack(client.sessionId, msg),
     weapon: (client, msg) => this.switchWeapon(client.sessionId, String(msg?.kind || '')),
     upgrade: (client, msg) => this.applyUpgrade(client.sessionId, String(msg?.kind || '')),
     restart: () => {
@@ -595,32 +595,64 @@ export class DungeonRoom extends Room {
     return { nearest, bestDist };
   }
 
-  manualAttack(sessionId) {
+  manualAttack(sessionId, aim = {}) {
     const hero = this.state.heroes.get(sessionId);
     if (!hero || !hero.alive || this.state.status !== 'active') return false;
     if ((this.fireTimers.get(sessionId) ?? 0) > 0) return false;
     const { nearest, bestDist } = this.findNearestEnemy(hero);
-    if (!nearest || bestDist >= 18) return false;
-    this.performWeaponAttack(sessionId, hero, nearest, bestDist);
+
+    let baseAngle = null;
+    const adx = Number(aim?.dx);
+    const adz = Number(aim?.dz);
+    const hasAim = Number.isFinite(adx) && Number.isFinite(adz) && Math.hypot(adx, adz) > 0.05;
+    if (hasAim) {
+      baseAngle = Math.atan2(adz, adx);
+    } else if (nearest && bestDist < 18) {
+      baseAngle = Math.atan2(nearest.z - hero.z, nearest.x - hero.x);
+    } else {
+      const inp = this.inputs.get(sessionId) || { dx: 0, dz: 0 };
+      baseAngle = Math.hypot(inp.dx, inp.dz) > 0.05 ? Math.atan2(inp.dz, inp.dx) : -Math.PI / 2;
+    }
+
+    // For sword melee cleave: check whether any enemy lies within cleave reach along the aimed arc (or nearby for finisher).
+    const kind = hero.weaponKind || 'sword';
+    let meleeTargetInRange = false;
+    if (kind === 'sword') {
+      const nextCombo = (hero.combo % 3) + 1;
+      const range = nextCombo === 3 ? 4.3 : 3.85;
+      const maxArc = nextCombo === 3 ? Math.PI : 1.25;
+      this.state.enemies.forEach((e) => {
+        if (meleeTargetInRange || e.spawn > 0) return;
+        const dx = e.x - hero.x;
+        const dz = e.z - hero.z;
+        const d = Math.hypot(dx, dz);
+        if (d > range) return;
+        const ea = Math.atan2(dz, dx);
+        const diff = Math.abs(((ea - baseAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        if (diff <= maxArc) meleeTargetInRange = true;
+      });
+    }
+
+    this.performWeaponAttack(sessionId, hero, baseAngle, meleeTargetInRange);
     return true;
   }
 
-  performWeaponAttack(id, hero, nearest, bestDist) {
-    const baseAngle = Math.atan2(nearest.z - hero.z, nearest.x - hero.x);
+  performWeaponAttack(id, hero, baseAngle, meleeTargetInRange = false) {
     const nextCombo = (hero.combo % 3) + 1;
     hero.combo = nextCombo;
     const isFinisher = nextCombo === 3;
     const n = Math.max(1, hero.multishot);
     const kind = hero.weaponKind || 'sword';
+    const shotFx = { t: 'shot', id, x: hero.x, z: hero.z, a: baseAngle, w: kind, combo: nextCombo, heavy: isFinisher ? 1 : 0 };
 
-    if (kind === 'sword' && bestDist <= 3.85) {
+    if (kind === 'sword' && meleeTargetInRange) {
       // True Melee Cleave with 3-hit combo & knockback!
       const isWhirlwind = isFinisher;
       const range = isWhirlwind ? 4.3 : 3.85;
-      const maxArc = isWhirlwind ? Math.PI : 1.2; // 360° on 3rd hit, ~138° on hits 1-2
+      const maxArc = isWhirlwind ? Math.PI : 1.25; // 360° on 3rd hit, ~143° on hits 1-2
       const mult = isFinisher ? 1.65 : nextCombo === 2 ? 1.15 : 1.0;
       const kb = isFinisher ? 2.1 : 1.15;
-      this.emit({ t: 'slash', x: hero.x, z: hero.z, a: baseAngle, r: range, heavy: isFinisher ? 1 : 0 });
+      this.emit({ t: 'slash', id, x: hero.x, z: hero.z, a: baseAngle, r: range, heavy: isFinisher ? 1 : 0, combo: nextCombo });
       [...this.state.enemies.entries()].forEach(([eid, e]) => {
         if (e.spawn > 0) return;
         const dx = e.x - hero.x;
@@ -635,7 +667,7 @@ export class DungeonRoom extends Room {
           this.applyEnemyDamage(eid, e, hero.damage * mult, id, isFinisher ? 0.15 : 0, kx, kz);
         }
       });
-      this.emit({ t: 'shot', id });
+      this.emit(shotFx);
       this.fireTimers.set(id, (hero.fireDelay || BASE_FIRE_DELAY) * (isFinisher ? 1.15 : 0.92));
       return;
     }
@@ -650,7 +682,7 @@ export class DungeonRoom extends Room {
         const a = baseAngle + (i - (n - 1) / 2) * 0.12;
         this.spawnProjectile(hero.x, hero.z, Math.cos(a) * speed, Math.sin(a) * speed, false, color, Math.round(hero.damage * mult), bonusPierce, id, 'arrow');
       }
-      this.emit({ t: 'shot', id });
+      this.emit(shotFx);
       this.fireTimers.set(id, (hero.fireDelay || BASE_FIRE_DELAY) * 0.85);
       return;
     }
@@ -675,49 +707,37 @@ export class DungeonRoom extends Room {
           }
         });
       }
-      this.emit({ t: 'shot', id });
+      this.emit(shotFx);
       this.fireTimers.set(id, (hero.fireDelay || BASE_FIRE_DELAY) * 1.08);
       return;
     }
 
-    // Sword ranged fallback: Crescent Blade Wave
+    // Sword ranged fallback: Crescent Blade Wave + visible slash arc
+    this.emit({ t: 'slash', id, x: hero.x, z: hero.z, a: baseAngle, r: isFinisher ? 3.2 : 2.6, heavy: isFinisher ? 1 : 0, combo: nextCombo });
     for (let i = 0; i < n; i++) {
       const a = baseAngle + (i - (n - 1) / 2) * 0.15;
       this.spawnProjectile(hero.x, hero.z, Math.cos(a) * (PROJ_SPEED * 1.1), Math.sin(a) * (PROJ_SPEED * 1.1), false, '#ffd166', hero.damage, hero.pierce, id, 'wave');
     }
-    this.emit({ t: 'shot', id });
+    this.emit(shotFx);
     this.fireTimers.set(id, hero.fireDelay || BASE_FIRE_DELAY);
   }
 
-  moveHeroes(dt, canShoot) {
+  moveHeroes(dt) {
     const pillars = this.biomeCfg.pillars;
     this.state.heroes.forEach((hero, id) => {
       if (!hero.alive) return;
       hero.cooldown = Math.max(0, hero.cooldown - dt);
       hero.parryCd = Math.max(0, hero.parryCd - dt);
       hero.parryActive = Math.max(0, hero.parryActive - dt);
+      const curTimer = this.fireTimers.get(id) ?? 0;
+      if (curTimer > 0) this.fireTimers.set(id, Math.max(0, curTimer - dt));
       const inp = this.inputs.get(id) || { dx: 0, dz: 0 };
       const mag = Math.hypot(inp.dx, inp.dz);
       if (mag > 0.05) {
         const pos = resolveArenaPos(hero.x + (inp.dx / mag) * hero.speed * dt, hero.z + (inp.dz / mag) * hero.speed * dt, pillars);
         hero.x = pos.x;
         hero.z = pos.z;
-        const curTimer = this.fireTimers.get(id) ?? 0;
-        if (curTimer > 0) this.fireTimers.set(id, Math.max(0, curTimer - dt));
-        return;
       }
-      if (!canShoot) return;
-      const nextFire = (this.fireTimers.get(id) ?? 0) - dt;
-      if (nextFire > 0) {
-        this.fireTimers.set(id, nextFire);
-        return;
-      }
-      const { nearest, bestDist } = this.findNearestEnemy(hero);
-      if (!nearest || bestDist >= 18) {
-        this.fireTimers.set(id, 0.1);
-        return;
-      }
-      this.performWeaponAttack(id, hero, nearest, bestDist);
     });
   }
 
