@@ -972,6 +972,7 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 .invite-banner small { font-size: 0.75rem; color: #5f5c7b; }
 .invite-banner-btns { display: flex; gap: 6px; flex: none; }
 
+.minimap-river { left: -8%; width: 116%; transform: rotate(8.5deg); }
 /* ---------- GUI Audit Polish (viewport bounds, range inputs, contrast) ---------- */
 .menu { max-height: calc(100vh - 32px); }
 .demo-range { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
