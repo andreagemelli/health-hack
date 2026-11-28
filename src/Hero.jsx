@@ -3,8 +3,9 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { resolveCollision } from '../server/collision.js';
 import { KayKitBody } from './KayKitBody.jsx';
+import { fxBus } from './fx.js';
 
-// A Hero in town: movement, jumps, dust and labels here; the body is a rigged KayKit character (KayKitBody.jsx)
+// A Hero, in town and in dungeons alike: movement, jumps, dust and labels here; the body is a rigged KayKit character (KayKitBody.jsx)
 // chosen in the player's look, holding the gear they earned. The coloured ring at its feet is the player's colour.
 
 // Floating "+N steps" / "+1 water" bubbles and a little hop whenever the Hero's real-life numbers rise.
@@ -26,7 +27,10 @@ function useGains(hero) {
   return { gains, hop };
 }
 
-export function Hero({ hero, me, preview, myPosRef, localControl }) {
+// In a dungeon the server owns positions. `predict` ({ dirRef, speed, resolve }) moves your own Hero at once with the
+// same acceleration as in town, then eases it onto the server's position, so it feels the same as walking in town.
+// `fxId` makes the body flinch on hits, `down` lays it on the floor, and children ride along (HP bar, rings).
+export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId, down, children }) {
   const ref = useRef();
   const body = useRef();
   const leftLeg = useRef();
@@ -34,7 +38,7 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
   const leftArm = useRef();
   const rightArm = useRef();
   const capeRef = useRef();
-  const motion = useRef({ speed: 0, air: false }); // drives the model's animation
+  const motion = useRef({ speed: 0, air: false, hitT: 0, down: false }); // drives the model's animation
   const dustRefs = useRef([]);
   const vel = useRef({ x: 0, z: 0 });
   const jump = useRef({ y: 0, vy: 0, count: 0, squash: 0, prevSpace: false, flip: 0, lean: 0 });
@@ -43,6 +47,11 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
   const lastSent = useRef({ x: hero.x, z: hero.z });
   const stridePhase = useRef(0);
   const { gains, hop } = useGains(hero);
+  const lie = useRef(0);
+
+  useEffect(() => fxId && fxBus.on((events) => {
+    for (const e of events) if (e.t === 'hurt' && e.id === fxId) motion.current.hitT = 0.35;
+  }), [fxId]);
 
   useFrame(({ clock }, rawDt) => {
     if (!ref.current) return;
@@ -145,6 +154,28 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
           localControl.onSendMove(next);
         }
       }
+    } else if (me && predict && !preview) {
+      const d = down ? { dx: 0, dz: 0 } : predict.dirRef.current;
+      const mag = Math.hypot(d.dx, d.dz);
+      const sp = predict.speed || 6.5;
+      const accel = 1 - Math.exp(-16 * dt);
+      vel.current.x += ((mag > 0.01 ? (d.dx / mag) * sp : 0) - vel.current.x) * accel;
+      vel.current.z += ((mag > 0.01 ? (d.dz / mag) * sp : 0) - vel.current.z) * accel;
+      const ox = ref.current.position.x;
+      const oz = ref.current.position.z;
+      let px = ox + vel.current.x * dt;
+      let pz = oz + vel.current.z * dt;
+      // Ease onto the server: gently while walking (it lags a little), firmly when still, fast after a dash.
+      const err = Math.hypot(hero.x - px, hero.z - pz);
+      const k = err > 1.5 ? 18 : mag > 0.01 ? 2.5 : 7;
+      const a = 1 - Math.exp(-k * dt);
+      px += (hero.x - px) * a;
+      pz += (hero.z - pz) * a;
+      const next = predict.resolve ? predict.resolve(px, pz) : { x: px, z: pz };
+      ref.current.position.x = next.x;
+      ref.current.position.z = next.z;
+      vx = dt > 0 ? (next.x - ox) / dt : 0;
+      vz = dt > 0 ? (next.z - oz) / dt : 0;
     } else {
       const dx = hero.x - ref.current.position.x;
       const dz = hero.z - ref.current.position.z;
@@ -166,7 +197,9 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
     const speed = Math.hypot(vx, vz);
     motion.current.speed = speed;
     motion.current.air = jump.current.y > 0.05;
-    const moving = speed > 0.25;
+    motion.current.hitT = Math.max(0, motion.current.hitT - dt);
+    motion.current.down = !!down;
+    const moving = speed > 0.25 && !down;
     const speedRatio = Math.min(1.5, speed / 5.2);
 
     // Smooth shortest-arc yaw rotation
@@ -186,7 +219,9 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
       // sweeps a full turn instead of being dragged by the lean smoothing.
       jump.current.lean += (targetLean - jump.current.lean) * (1 - Math.exp(-12 * dt));
       const flip = jump.current.flip;
-      body.current.rotation.x = jump.current.lean - flip;
+      // Knocked down in a dungeon: sink back onto the floor until revived.
+      lie.current += ((down ? 1 : 0) - lie.current) * (1 - Math.exp(-8 * dt));
+      body.current.rotation.x = jump.current.lean - flip - lie.current * 1.25;
       // The body origin is at the feet; rotate around the torso instead.
       const pivot = 0.6;
       body.current.position.y += pivot * (1 - Math.cos(flip));
@@ -263,6 +298,7 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
       {!preview && <Html zIndexRange={[5, 0]} position={[0, 2.3, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
         {hero.level > 1 ? `Lv ${hero.level} · ` : ''}{hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
       </Html>}
+      {children}
       {gains.map((g) => (
         <Html key={g.id} position={[0, 2.85, 0]} center className={`gain ${g.kind}`}>{g.text}</Html>
       ))}

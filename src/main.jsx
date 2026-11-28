@@ -296,6 +296,7 @@ function App() {
   }, [emote]);
 
   const dungeonYawRef = useRef(0);
+  const dungeonDirRef = useRef({ dx: 0, dz: 0 }); // the direction we're asking the dungeon server to move us
   const myPosRef = useRef({ x: 0, z: 0 });
   const yawRef = useRef(0);
   const [authMode, setAuthMode] = useState('register');
@@ -405,28 +406,42 @@ function App() {
     onSendMove: (pos) => room.send('move', pos),
   } : null;
 
+  // Same controls as in town: WASD / stick move relative to the camera you orbit, E dashes.
+  const sendDungeonDir = (fwd, right) => {
+    if (!dungeonRoom) return;
+    let dx = 0;
+    let dz = 0;
+    if (fwd !== 0 || right !== 0) {
+      const yaw = dungeonYawRef.current || 0;
+      const mag = Math.max(1, Math.hypot(fwd, right));
+      const nf = fwd / mag;
+      const nr = right / mag;
+      dx = -Math.sin(yaw) * nf + Math.cos(yaw) * nr;
+      dz = -Math.cos(yaw) * nf - Math.sin(yaw) * nr;
+    }
+    dungeonDirRef.current = { dx, dz };
+    dungeonRoom.send('input', { dx, dz });
+  };
+
   useEffect(() => {
     if (!dungeonRoom) return;
     const keys = new Set();
-    const sendInput = () => {
+    const keyAxes = () => {
       let fwd = 0;
       let right = 0;
       if (keys.has('w') || keys.has('arrowup')) fwd += 1;
       if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
       if (keys.has('a') || keys.has('arrowleft')) right -= 1;
       if (keys.has('d') || keys.has('arrowright')) right += 1;
-      if (fwd === 0 && right === 0) {
-        dungeonRoom.send('input', { dx: 0, dz: 0 });
-      } else {
-        const yaw = dungeonYawRef.current || 0;
-        const mag = Math.hypot(fwd, right);
-        const nf = fwd / mag;
-        const nr = right / mag;
-        const dx = -Math.sin(yaw) * nf + Math.cos(yaw) * nr;
-        const dz = -Math.cos(yaw) * nf - Math.sin(yaw) * nr;
-        dungeonRoom.send('input', { dx, dz });
-      }
+      return [fwd, right];
     };
+    const sendInput = () => sendDungeonDir(...keyAxes());
+    // Orbiting the camera while holding a key turns the walk with it, like in town.
+    let lastYaw = dungeonYawRef.current;
+    const yawTimer = setInterval(() => {
+      if (keys.size && Math.abs(dungeonYawRef.current - lastYaw) > 0.03) sendInput();
+      lastYaw = dungeonYawRef.current;
+    }, 100);
     const onKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
       const k = e.key.toLowerCase();
@@ -435,8 +450,10 @@ function App() {
       } else if (k === ' ') {
         e.preventDefault();
         if (!e.repeat) dungeonRoom.send('ability');
-      } else if (k === 'shift' || k === 'e') {
+      } else if (k === 'e' || k === 'shift') {
         dungeonRoom.send('dash');
+      } else if (k === 'escape') {
+        setActiveModal(null);
       }
     };
     const onKeyUp = (e) => {
@@ -450,6 +467,8 @@ function App() {
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onBlur);
     return () => {
+      clearInterval(yawTimer);
+      dungeonDirRef.current = { dx: 0, dz: 0 };
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
@@ -471,7 +490,7 @@ function App() {
         const nextHeroes = {};
         s.heroes.forEach((h, id) => {
           nextHeroes[id] = {
-            name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield,
+            name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, speed: h.speed,
             cooldown: h.cooldown, abilityCd: h.abilityCd, alive: h.alive, revive: h.revive, level: h.level, damage: h.damage,
             kills: h.kills, dealt: h.dealt, upgrades: h.upgrades, choices: h.choices,
           };
@@ -618,7 +637,13 @@ function App() {
         gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
       >
         {inDungeon ? (
-          <DungeonArena state={dungeonState} myId={dungeonRoom.sessionId} />
+          <DungeonArena
+            state={dungeonState}
+            myId={dungeonRoom.sessionId}
+            looks={Object.fromEntries(Object.values(heroes).map((h) => [h.name, h]))}
+            dirRef={dungeonDirRef}
+            yawRef={dungeonYawRef}
+          />
         ) : (
           <TownWorld
             heroes={heroes}
@@ -687,6 +712,8 @@ function App() {
           onLeave={leaveDungeon}
           muted={muted}
           onToggleMute={toggleMute}
+          onDir={(fwd, right) => sendDungeonDir(fwd, right)}
+          heroClass={heroClass}
         />
       ) : (
         <>
