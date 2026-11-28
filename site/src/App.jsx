@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, Barbell, BookOpenText, DeviceMobile, Heartbeat, LinkSimple, MoonStars, PersonSimpleRun, QrCode, UsersThree,
+  ArrowRight, Barbell, BookOpenText, DeviceMobile, HandHeart, Heartbeat, LinkSimple, MoonStars, PersonSimpleRun, QrCode, ShieldCheck, Sword, TrendUp, UsersThree,
 } from '@phosphor-icons/react';
 
 // Where the live world and the Companion download live. Set at build time on Qovery (see site/README.md).
@@ -31,8 +31,10 @@ function Nav() {
     <header className="nav">
       <a className="brand" href="#top">Health Hack Town</a>
       <nav aria-label="Sections">
+        <a href="#loop">How it works</a>
         <a href="#quest">Daily quest</a>
         <a href="#hero">Your Hero</a>
+        <a href="#care">Care rules</a>
         <a href="#app">Companion</a>
       </nav>
       <Cta href={WORLD_URL}>Enter the world</Cta>
@@ -44,16 +46,43 @@ function HeroSection() {
   return (
     <section className="hero wrap" id="top">
       <div className="hero-copy">
+        <p className="eyebrow">Health prevention, as a multiplayer game</p>
         <h1>Real life levels up your Hero.</h1>
-        <p className="lead">A cosy 3D town where sleep, walks and a glass of water make your character stronger. Rest counts too.</p>
+        <p className="lead">Lutèce is a small 3D Paris you share with friends. Nothing you do inside it makes your Hero stronger. Sleep, walks, water and time with others do. Rest counts too.</p>
         <div className="actions">
           <Cta href={WORLD_URL}>Enter the world</Cta>
           <Cta href={APP_URL} ghost>Get the app</Cta>
         </div>
       </div>
       <div className="hero-shot">
-        <img src="/img/town.jpg" width="1800" height="1125" alt="A knight Hero in the Emerald Vale town square, with the inn, the dungeon gate, a minimap and the action bar." fetchPriority="high" />
+        <img src="/img/town.jpg" width="1600" height="1000" alt="Place de la Fontaine in Lutèce: the knight Hero Mira at level 2 with 8,200 steps, other Heroes around the fountain, Gus the innkeeper and the gate to the Catacombs." fetchPriority="high" />
       </div>
+    </section>
+  );
+}
+
+const LOOP = [
+  { n: '1', title: 'Live your day', text: 'Sleep, walk, drink water, train, read, see friends. The Companion on your phone counts it.' },
+  { n: '2', title: 'Your Hero grows', text: 'Each habit feeds one attribute. Steps become Dexterity, a good night becomes Wisdom, water becomes Mana.' },
+  { n: '3', title: 'Play it with friends', text: 'Take that strength into the Catacombs, alone or with up to eight Heroes. Friends make the party stronger.' },
+];
+
+function LoopSection() {
+  return (
+    <section className="wrap loop" id="loop">
+      <Reveal>
+        <h2>The only way to level up is outside the game.</h2>
+        <p className="sub">No grinding, no shop for stats. The game is the reward, your day is the controller.</p>
+      </Reveal>
+      <ol className="loop-grid">
+        {LOOP.map(({ n, title, text }, i) => (
+          <Reveal as="li" key={n} delay={i * 90}>
+            <span className="loop-n" aria-hidden>{n}</span>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </Reveal>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -92,12 +121,12 @@ function QuestSection() {
 }
 
 const ATTRS = [
-  { id: 'wisdom', Icon: MoonStars, name: 'Wisdom', from: 'A good night of sleep counts as real progress.', gain: '+1 WIS', cls: 'a-accent c3' },
-  { id: 'strength', Icon: Barbell, name: 'Strength', from: 'Gym and strength sessions.', gain: '+1 STR', cls: 'a-soft c3' },
-  { id: 'dexterity', Icon: PersonSimpleRun, name: 'Dexterity', from: 'A brisk walk or a light run.', gain: '+1 DEX', cls: 'a-stage c2' },
-  { id: 'constitution', Icon: Heartbeat, name: 'Constitution', from: 'Any sport you enjoy.', gain: '+1 CON', cls: 'a-plain c2' },
-  { id: 'charisma', Icon: UsersThree, name: 'Charisma', from: 'Doing it together.', gain: '+1 CHA', cls: 'a-soft c2' },
-  { id: 'intelligence', Icon: BookOpenText, name: 'Intelligence', from: 'Reading, learning and calm moments. Never lost, never reset.', gain: '+1 INT', cls: 'a-dots c6' },
+  { id: 'wisdom', Icon: MoonStars, name: 'Wisdom', from: 'A good night of sleep, or yoga. In the dungeon it becomes your shield.', gain: 'Sleep', cls: 'a-accent c3' },
+  { id: 'strength', Icon: Barbell, name: 'Strength', from: 'Gym and strength training. It becomes your attack.', gain: 'Gym', cls: 'a-soft c3' },
+  { id: 'dexterity', Icon: PersonSimpleRun, name: 'Dexterity', from: 'Running, cycling, brisk walks. It becomes your speed.', gain: 'Steps', cls: 'a-stage c2' },
+  { id: 'constitution', Icon: Heartbeat, name: 'Constitution', from: 'Any sport you enjoy, swimming included. It becomes your health.', gain: 'Any sport', cls: 'a-plain c2' },
+  { id: 'charisma', Icon: UsersThree, name: 'Charisma', from: 'Doing any of it with others. It heals and revives your party.', gain: 'Together', cls: 'a-soft c2' },
+  { id: 'intelligence', Icon: BookOpenText, name: 'Intelligence', from: 'Meditation, reading and the town quiz. It sharpens your critical hits.', gain: 'Calm and learning', cls: 'a-dots c6' },
 ];
 
 function Attributes() {
@@ -105,7 +134,7 @@ function Attributes() {
     <section className="wrap attrs">
       <Reveal>
         <h2>Six attributes, all earned outside the game.</h2>
-        <p className="sub">Nothing ever drops. Showing up always adds something.</p>
+        <p className="sub">Each one turns into a real power in the dungeon. Nothing ever drops, and showing up always adds something.</p>
       </Reveal>
       <div className="bento">
         {ATTRS.map(({ id, Icon, name, from, gain, cls }, i) => (
@@ -126,13 +155,57 @@ function GearSection() {
     <section className="band soft" id="hero">
       <div className="wrap gear">
         <Reveal className="gear-shot">
-          <img src="/img/hero-menu.jpg" width="1400" height="1035" loading="lazy" alt="The Hero menu: a rotating 3D knight, level and XP, six attributes, equipped gear and the next unlocks." />
+          <img src="/img/hero-menu.jpg" width="1600" height="1000" loading="lazy" alt="The Hero menu: Mira the knight at level 2, six attributes with what each one powers, equipped gear and the next three unlocks." />
         </Reveal>
         <Reveal className="gear-copy" delay={120}>
           <h2>Wear what you earned.</h2>
-          <p>New gear unlocks as your attributes grow. Dress your Hero on the phone and watch the town change.</p>
+          <p>Gear unlocks as your attributes grow, and the next unlock always shows how close you are. One more good night for the Laurel Wreath. Dress your Hero on the phone and the town sees it.</p>
           <Cta href={WORLD_URL}>Enter the world</Cta>
         </Reveal>
+      </div>
+    </section>
+  );
+}
+
+function DungeonSection() {
+  return (
+    <section className="wrap gear flip" id="dungeons">
+      <Reveal className="gear-copy">
+        <h2>Then spend it with friends.</h2>
+        <p>Four dungeons under the Catacombs, from a sunlit meadow to a floating citadel. Go solo or bring up to eight Heroes. A party of friends hits harder, so the best strategy is to move together.</p>
+        <Cta href={WORLD_URL}>Enter the world</Cta>
+      </Reveal>
+      <Reveal className="gear-shot" delay={120}>
+        <img src="/img/dungeons.jpg" width="1600" height="1000" loading="lazy" alt="The dungeon picker: Whispering Meadow, Shadow Crypt, Ember Caldera and Astral Citadel, with a party code to play with friends." />
+      </Reveal>
+    </section>
+  );
+}
+
+const CARE = [
+  { Icon: HandHeart, title: 'Rest is a valid answer', text: 'A rough night makes the quest smaller, with the same reward. Your streak stays safe.' },
+  { Icon: TrendUp, title: 'Consistency beats volume', text: 'Daily rewards are capped. Go past the cap and the game says: "That counts for today already. Rest is progress too."' },
+  { Icon: Sword, title: 'No shame, no loss', text: 'Attributes never drop. Your quest is sized against your own 14-day baseline, never against anyone else.' },
+  { Icon: ShieldCheck, title: 'A game, not a doctor', text: 'No diagnosis and no medical advice. These rules are enforced in code, never left to a prompt.' },
+];
+
+function CareSection() {
+  return (
+    <section className="band" id="care">
+      <div className="wrap">
+        <Reveal>
+          <h2>Kind by design.</h2>
+          <p className="sub">Most health games reward whoever pushes hardest. This one is built so it can never push someone who is run down.</p>
+        </Reveal>
+        <div className="care-grid">
+          {CARE.map(({ Icon, title, text }, i) => (
+            <Reveal key={title} className="care-item" delay={i * 70}>
+              <span className="step-icon"><Icon size={26} weight="duotone" aria-hidden /></span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </Reveal>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -141,7 +214,7 @@ function GearSection() {
 const STEPS = [
   { Icon: DeviceMobile, title: 'Install Expo Go', text: 'The Companion runs inside it, no store account needed.' },
   { Icon: QrCode, title: 'Open the Companion', text: 'Tap Get the app on your phone and open the link in Expo Go.' },
-  { Icon: LinkSimple, title: 'Pair with your code', text: 'Type the five characters shown under your Hero in town.' },
+  { Icon: LinkSimple, title: 'Pair with your code', text: 'Type the five characters shown next to your Hero name in town.' },
 ];
 
 function AppSection() {
@@ -150,7 +223,7 @@ function AppSection() {
       <div className="app-main">
         <Reveal className="app-copy">
           <h2>Carry your Hero in your pocket.</h2>
-          <p>The Companion counts your steps, logs a glass of water and keeps your Hero in sync with town. Only today's total leaves your phone.</p>
+          <p>The Companion counts your steps, logs a glass of water or a night of sleep, and your Hero in town changes while you watch. Only today's total leaves your phone.</p>
           <Cta href={APP_URL}>Get the app</Cta>
           <small>iPhone today. Android is next.</small>
         </Reveal>
@@ -163,9 +236,8 @@ function AppSection() {
           ))}
         </ol>
       </div>
-      <Reveal className="phones" delay={150}>
-        <img src="/img/phone-hero.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Hero tab: your character, level, XP bar and six attribute tiles." />
-        <img src="/img/phone-look.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Look tab: skin, hair style, hair colour and tunic pickers." />
+      <Reveal className="gear-shot" delay={150}>
+        <img src="/img/forge.jpg" width="1600" height="1000" loading="lazy" alt="The Hero forge in Lutèce: pick an archetype, a banner colour, headgear and a cape, then a playstyle and an account." />
       </Reveal>
     </section>
   );
@@ -188,9 +260,12 @@ export default function App() {
       <Nav />
       <main>
         <HeroSection />
+        <LoopSection />
         <QuestSection />
         <Attributes />
         <GearSection />
+        <DungeonSection />
+        <CareSection />
         <AppSection />
         <Finale />
       </main>
