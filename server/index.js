@@ -7,6 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom } from './town.js';
+import { DungeonRoom } from './dungeonRoom.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
 import { parseSummary, merge } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
@@ -155,5 +156,6 @@ gameServer.define('town', TownRoom).on('create', (room) => {
     db?.query('insert into heroes (name, color) values ($1, $2) on conflict (name) do nothing', [name, color])
       .catch((e) => console.error('db: hero insert failed', e.message));
 });
+gameServer.define('dungeon', DungeonRoom);
 await gameServer.listen(PORT);
 console.log(`listening on :${PORT}`);

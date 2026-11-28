@@ -4,6 +4,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { Client } from '@colyseus/sdk';
 import { resolveCollision } from '../server/collision.js';
+import { DungeonArena } from './DungeonArena.jsx';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = ['#6fa8dc', '#e06666', '#93c47d', '#f6b26b', '#8e7cc3', '#ffd966'];
@@ -470,6 +471,8 @@ function App() {
   })();
   const [room, setRoom] = useState(null);
   const [heroes, setHeroes] = useState({});
+  const [dungeonRoom, setDungeonRoom] = useState(null);
+  const [dungeonState, setDungeonState] = useState(null);
   const [authMode, setAuthMode] = useState('register');
   const [name, setName] = useState(saved?.name || '');
   const [password, setPassword] = useState('');
@@ -487,7 +490,7 @@ function App() {
   mineRef.current = mine;
 
   useEffect(() => {
-    if (!room) return;
+    if (!room || dungeonRoom) return;
     const keys = new Set();
     const onKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
@@ -523,7 +526,72 @@ function App() {
       window.removeEventListener('keyup', onKeyUp);
       clearInterval(iv);
     };
-  }, [room, starterHero]);
+  }, [room, dungeonRoom, starterHero]);
+
+  useEffect(() => {
+    if (!dungeonRoom) return;
+    const keys = new Set();
+    const sendInput = () => {
+      let dx = 0;
+      let dz = 0;
+      if (keys.has('w') || keys.has('arrowup')) dz -= 1;
+      if (keys.has('s') || keys.has('arrowdown')) dz += 1;
+      if (keys.has('a') || keys.has('arrowleft')) dx -= 1;
+      if (keys.has('d') || keys.has('arrowright')) dx += 1;
+      dungeonRoom.send('input', { dx, dz });
+    };
+    const onKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+        if (!keys.has(k)) { keys.add(k); sendInput(); }
+      } else if (k === ' ' || k === '1') {
+        e.preventDefault();
+        dungeonRoom.send('ability');
+      }
+    };
+    const onKeyUp = (e) => {
+      const k = e.key.toLowerCase();
+      if (keys.delete(k)) sendInput();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [dungeonRoom]);
+
+  const enterDungeon = async () => {
+    const token = localStorage.getItem('health_hack_token') || '';
+    try {
+      const dr = await new Client(wsUrl).joinOrCreate('dungeon', { token, color });
+      dr.onStateChange((s) => {
+        const nextHeroes = {};
+        s.heroes.forEach((h, id) => {
+          nextHeroes[id] = { name: h.name, color: h.color, x: h.x, z: h.z, hp: h.hp, maxHp: h.maxHp, shield: h.shield, cooldown: h.cooldown, alive: h.alive };
+        });
+        const nextEnemies = {};
+        s.enemies.forEach((e, id) => {
+          nextEnemies[id] = { kind: e.kind, x: e.x, z: e.z, hp: e.hp, maxHp: e.maxHp };
+        });
+        const nextProjectiles = {};
+        s.projectiles.forEach((p, id) => {
+          nextProjectiles[id] = { x: p.x, z: p.z, fromEnemy: p.fromEnemy, color: p.color };
+        });
+        setDungeonState({ wave: s.wave, score: s.score, status: s.status, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles });
+      });
+      setDungeonRoom(dr);
+    } catch (err) {
+      console.error('dungeon join failed', err);
+    }
+  };
+
+  const leaveDungeon = () => {
+    dungeonRoom?.leave();
+    setDungeonRoom(null);
+    setDungeonState(null);
+  };
 
   const join = async (e) => {
     if (e) e.preventDefault();
@@ -599,7 +667,11 @@ function App() {
   return (
     <>
       <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 18, 18], fov: 45 }}>
-        <Town heroes={heroes} myId={room?.sessionId} onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))} />
+        {dungeonRoom && dungeonState ? (
+          <DungeonArena state={dungeonState} myId={dungeonRoom.sessionId} />
+        ) : (
+          <Town heroes={heroes} myId={room?.sessionId} onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))} />
+        )}
       </Canvas>
       {!room ? (
         <form className="panel join" onSubmit={join}>
@@ -631,6 +703,27 @@ function App() {
           <button type="submit">Enter the town</button>
           {error && <p className="error">{error}</p>}
         </form>
+      ) : dungeonRoom && dungeonState ? (
+        <>
+          <div className="hud">
+            ⚔️ Wave {dungeonState.wave} · Score {dungeonState.score} · {Object.keys(dungeonState.heroes).length} in party · WASD dodge, STOP to shoot
+          </div>
+          <div className="panel" style={{ bottom: 16, top: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: 'auto' }}>
+            <button
+              type="button"
+              onClick={() => dungeonRoom.send('ability')}
+              disabled={(dungeonState.heroes[dungeonRoom.sessionId]?.cooldown ?? 0) > 0}
+            >
+              {(dungeonState.heroes[dungeonRoom.sessionId]?.cooldown ?? 0) > 0
+                ? `Nova (${Math.ceil(dungeonState.heroes[dungeonRoom.sessionId].cooldown)}s)`
+                : '✨ Nova [Space]'}
+            </button>
+            {dungeonState.status === 'gameover' && (
+              <button type="button" onClick={() => dungeonRoom.send('restart')}>Restart Run</button>
+            )}
+            <button type="button" onClick={leaveDungeon} style={{ background: 'var(--soft)', color: 'var(--ink)' }}>Back to Town</button>
+          </div>
+        </>
       ) : (
         <>
           <div className="hud">
@@ -646,7 +739,7 @@ function App() {
             <button type="button" onClick={() => room.send('checkin', { kind: 'water' })}>I drank a glass of water</button>
           </div>
           <QuestHud heroName={name || 'Hero'} />
-          <DungeonHud />
+          <button className="dungeon-btn" onClick={enterDungeon}>⚔️ Enter Co-op Dungeon</button>
           <Npc />
         </>
       )}
