@@ -9,6 +9,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom } from './town.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
 import { parseSummary, merge } from './ingest.js';
+import { createStarterHero } from './party.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -30,6 +31,15 @@ never comment on weight, food quantities or anyone's body, never shame. Resting 
 
 const app = express();
 app.use(express.json({ limit: '4kb' }));
+
+const starterStore = new Map();
+app.post('/api/hero/:name/starter', (req, res) => {
+  const name = String(req.params.name || '').trim().slice(0, 64);
+  if (!name) return res.status(400).json({ error: 'missing hero name' });
+  const hero = createStarterHero(req.body || {});
+  starterStore.set(name, hero);
+  res.json({ hero });
+});
 
 app.get('/health', async (_req, res) => {
   let database = 'none';
