@@ -32,10 +32,44 @@ Source: the organizers' challenge sheet and kickoff decks (Alan, Qovery, Thryve)
 - **18:00** submissions close on Devpost: https://ai-health-hack-2.devpost.com
 - 18:30 first pitch round · 19:45 final (top 5) · 20:30 winners
 
-## Our direction (to stress-test in the grill session)
-A health-stats RPG: devices and check-ins are classified into stats, an avatar levels up, earns credits, collects gear and joins simple raids and dungeons. Fantasy look in a friendly, Alan-like style, inventory mechanics borrowed from classic MMOs, and a parody tone. Healthy, not grinding:
-- **Fair Play:** rank by balance and personal improvement, not volume.
-- **Just-Right:** daily quests scale with sleep and recovery; rest earns rewards.
-- **Player stats:** periodic check-ins (and, as a stretch, at-home fitness tests) as the character sheet.
+## Our design (grill session, 28 Nov)
+Terms are defined in `GLOSSARY.md`; the big decisions are in `docs/adr/` (0002 stack, 0003 real life grows the Hero).
 
-Open questions: which topic leads the pitch, the stack, the name, what Claude does in production (narrator, quest generation, "why did I get this result?" explanations), and how the Thryve data populates the world.
+**Lead topic: Just-Right Challenge.** The pitch opens with it. Fair Play survives in how Parties are matched. Player stats becomes Check-ins.
+
+**Core loop.** Real life grows the Hero, and the game spends what real life earned:
+- **Attributes:** Strength from the gym, Dexterity from cardio, Constitution from any sport, Wisdom from Long Rest, Intelligence from mind Check-ins, Charisma from doing things with others.
+- **Profession:** Cooking grows from healthy-meal Check-ins and is optional.
+- **Mana:** filled by water Check-ins. Only water counts; alcohol is never tracked.
+
+**Today's Quest (Just-Right).** It has a tier: Rest, Light, Normal or Bold. Two signals set it: last night's Long Rest compared with the player's own 14-day baseline, and resting heart rate compared with their own baseline. Poor sleep or a raised resting heart rate always caps the tier at Light or Rest. The activity it asks for targets the Attribute the player has neglected most. The wording stays descriptive, never "you're sick".
+
+**XP and Level.** XP comes from completing today's Quest (whatever its size), from the streak of days shown up (rest days count), and from beating your own 14-day baseline. Raw totals never earn XP.
+
+**Never left out (enforced in code):**
+- No Attribute ever drops and no progress is lost.
+- Rest days don't break a streak.
+- After days away, the first Quest back is tiny and gives the full reward, plus a "welcome back" chest.
+- Small steps get small rewards: XP for every Check-in, cosmetic gear at 3, 7 and 14-day streaks.
+- Heroes are never compared on raw totals.
+- Parties are matched by Level, so a player who shows up less plays with Heroes at their own Level. Harder Dungeons drop better rewards.
+
+**The world.**
+- A shared real-time 3D town. Synthetic Heroes, driven by Thryve profiles, live alongside real players.
+- When the player is away, their Hero mirrors their day: it walks when they walk and camps when they sleep. The player can also take control.
+- **Dungeons** are pure play with friends, with no health task inside. The mechanic is survivors-like: waves come in, Heroes attack automatically, and each Hero has a class Ability the player triggers at the right moment. The difficulty scales with the Party's progression.
+- **NPCs** are villagers the player can talk to. Claude voices them, and code filters what they say against the care rules. Claude does nothing else in production.
+
+**Joining.**
+- Anyone can join from a QR code on the web, with a nickname only.
+- A player who shares data starts from it. Everyone else answers a few lifestyle questions and gets a Starter Hero.
+- The Companion is a native phone app, pitched as a Mo-style companion. It reads the phone's health store (Apple Health, Health Connect: anything a watch or app wrote there), sends daily summaries only (no raw samples, no location), and shows a preview of the Hero. It syncs whenever it's opened.
+- The Alan app has no API, so nothing comes from it.
+- Android audience members can install the Companion from an APK link. iPhone audience members join on the web.
+
+**Data.** The Thryve dataset is loaded into the app's database at runtime by a seed script run from a laptop. It never goes into git or the Docker image. The database is wiped after the event.
+
+**Open:**
+- How the Companion is built: which platform first, and whether data goes direct from the health store, through the Thryve SDK, or through a no-code push app. Research is running.
+- The demo script, parked.
+- The name.
