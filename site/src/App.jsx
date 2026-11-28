@@ -11,11 +11,11 @@ const APP_URL = import.meta.env.VITE_COMPANION_URL || '#app';
 const IMG = {
   town: [3840, 2400, [1200, 1800, 2400]],
   forge: [2646, 1782, [1000, 1600, 2200]],
-  dungeon: [1560, 2109, [600, 1000, 1560]],
-  menu: [2586, 2159, [800, 1200, 1700]],
+  dungeon: [2280, 1935, [600, 1000, 1560]],
+  menu: [2586, 1254, [800, 1200, 1700]],
   learn: [1170, 2532, [585, 1170]],
-  quest: [1170, 940, [585, 1170]],
-  nudge: [1170, 400, [585, 1170]],
+  quest: [1170, 873, [585, 1170]],
+  nudge: [1170, 318, [585, 1170]],
 };
 
 function Pic({ name, sizes, alt, eager = false }) {
@@ -83,7 +83,7 @@ function HeroSection() {
           <Pic name="town" eager sizes="(max-width: 900px) 100vw, 56vw" alt="A knight Hero in the town square beside the fountain, with the inn, the Catacombes dungeon portal, a neighbour Hero, the minimap and the action bar." />
         </div>
         <div className="hero-quest">
-          <Pic name="quest" eager sizes="(max-width: 900px) 46vw, 20vw" alt="The Companion's Today's Quest card: Grow Constitution with a walk, swim or yoga." />
+          <Pic name="quest" eager sizes="(max-width: 900px) 46vw, 20vw" alt="The Companion's Today's Quest card on a normal day: Grow Intelligence with a calm minute, the town quiz or some reading." />
         </div>
       </div>
     </section>
@@ -219,7 +219,7 @@ function GearSection() {
     <section className="band soft" id="hero">
       <div className="wrap gear">
         <Reveal className="gear-shot">
-          <Pic name="menu" sizes="(max-width: 900px) 94vw, 560px" alt="The Hero menu: a 3D knight, level and XP, six attributes with what each habit grows, equipped gear and the next unlocks." />
+          <Pic name="menu" sizes="(max-width: 900px) 94vw, 560px" alt="The Hero menu: Mira the knight at level 2, her XP bar, and six attributes with the power each one gives in the dungeon." />
         </Reveal>
         <Reveal className="gear-copy" delay={120}>
           <h2>Wear what you earned.</h2>
@@ -240,7 +240,7 @@ function DungeonSection() {
         <Cta href={WORLD_URL}>Enter the world</Cta>
       </Reveal>
       <Reveal className="gear-shot" delay={120}>
-        <img src="/img/dungeons.jpg" width="1600" height="1000" loading="lazy" alt="The dungeon picker: Whispering Meadow, Shadow Crypt, Ember Caldera and Astral Citadel, with a party code to play with friends." />
+        <img src="/img/dungeons.jpg" width="1600" height="1000" loading="lazy" alt="The dungeon picker in town: Whispering Meadow, Shadow Crypt, Ember Caldera and Astral Citadel, with a party code to play with friends." />
       </Reveal>
     </section>
   );
