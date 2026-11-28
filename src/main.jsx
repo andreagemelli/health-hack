@@ -301,19 +301,27 @@ function App() {
   const [color, setColor] = useState(COLORS[0]);
   const [focus, setFocus] = useState('cardio');
   const [sleep, setSleep] = useState('steady');
+  const [starterHero, setStarterHero] = useState(null);
   const [error, setError] = useState('');
   const [code] = useState(pairingCode);
   const mine = room && heroes[room.sessionId];
 
   const join = async (e) => {
     e.preventDefault();
+    setError('');
     try {
       const heroName = name || 'Hero';
-      await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
+      const sr = await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ focus, sleep }),
-      }).catch(() => {});
+      });
+      if (!sr.ok) {
+        setError('Could not create starter hero, try again.');
+        return;
+      }
+      const { hero } = await sr.json();
+      setStarterHero(hero);
       const r = await new Client(wsUrl).joinOrCreate('town', { name: heroName, color, code });
       r.onStateChange((s) => {
         const next = {};
@@ -362,7 +370,10 @@ function App() {
         </form>
       ) : (
         <>
-          <div className="hud">Tap the ground to walk · {Object.keys(heroes).length} heroes in town</div>
+          <div className="hud">
+            Tap the ground to walk · {Object.keys(heroes).length} heroes in town
+            {starterHero ? ` · ${starterHero.heroClass} (${starterHero.ability})` : ''}
+          </div>
           <div className="panel sheet">
             <div><strong>{mine?.name}</strong> <span className={`pill${mine?.linked ? ' on' : ''}`}>Companion code <b>{code}</b>{mine?.linked ? ' · linked' : ''}</span></div>
             <div className="row stats">
