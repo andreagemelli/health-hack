@@ -75,7 +75,9 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 
 /* Community: stacked, image then three plain columns */
 .community-head p { margin-top: 16px; }
-.community-shot { margin: 44px auto 0; max-width: 980px; border-radius: var(--r-card); overflow: hidden; box-shadow: 0 40px 80px -32px rgb(var(--shadow) / 0.5); }
+.community-shots { margin-top: 44px; display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); gap: 24px; align-items: center; }
+.community-shot { border-radius: var(--r-card); overflow: hidden; box-shadow: 0 40px 80px -32px rgb(var(--shadow) / 0.5); }
+.community-shot img { display: block; width: 100%; height: auto; }
 .pillars { margin-top: 48px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; }
 .pillars > * { display: grid; align-content: start; gap: 10px; }
 .pillars p { font-size: 1rem; }
@@ -163,6 +165,8 @@ section { padding-block: clamp(64px, 9vw, 120px); }
   .hero-quest { left: 4%; bottom: -12%; width: 46%; }
   .gear-shot { max-width: 100%; }
   .pillars { grid-template-columns: 1fr; gap: 28px; }
+  .community-shots { grid-template-columns: 1fr; }
+  .community-shot.dungeon { max-width: 420px; justify-self: center; }
   .hero { padding-block: 32px 48px; }
   .bento { grid-template-columns: repeat(2, 1fr); }
   .c3, .c2 { grid-column: span 1; } .c6 { grid-column: span 2; }

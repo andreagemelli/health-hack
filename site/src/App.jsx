@@ -11,6 +11,7 @@ const APP_URL = import.meta.env.VITE_COMPANION_URL || '#app';
 const IMG = {
   town: [3840, 2400, [1200, 1800, 2400]],
   forge: [2646, 1782, [1000, 1600, 2200]],
+  dungeon: [1560, 2109, [600, 1000, 1560]],
   menu: [2586, 2159, [800, 1200, 1700]],
   learn: [1170, 2532, [585, 1170]],
   quest: [1170, 940, [585, 1170]],
@@ -87,8 +88,8 @@ function HeroSection() {
 }
 
 const PILLARS = [
-  { Icon: UsersThree, title: 'Share the town', text: 'Walk the square, browse the market and chat with other players and townsfolk.' },
-  { Icon: Sword, title: 'Play together', text: 'Team up in the Catacombes dungeon. What you bring is the strength you earned in real life.' },
+  { Icon: UsersThree, title: 'Share the town', text: 'Every real gain makes your Hero cheer for everyone nearby. Chat, shop and meet new neighbours at the cafe.' },
+  { Icon: Sword, title: 'Play together', text: 'Invite friends with one link and take on a dungeon, up to eight Heroes with a Party bonus.' },
   { Icon: Scales, title: 'Fair for everyone', text: 'Parties are matched by level, never by raw step counts, so nobody gets left behind.' },
 ];
 
@@ -99,8 +100,13 @@ function Community() {
         <h2>Healthy habits are easier with company.</h2>
         <p>Most health games are a solo grind. Here your Hero lives in a shared town full of other people's Heroes.</p>
       </Reveal>
-      <Reveal className="community-shot" delay={100}>
-        <Pic name="forge" sizes="(max-width: 1040px) 94vw, 980px" alt="The Hero Forge: a live 3D knight you can customize with archetype, banner colour and gear before entering town." />
+      <Reveal className="community-shots" delay={100}>
+        <div className="community-shot forge">
+          <Pic name="forge" sizes="(max-width: 900px) 94vw, 640px" alt="The Hero Forge: a live 3D knight you can customize with archetype, banner colour and gear before entering town." />
+        </div>
+        <div className="community-shot dungeon">
+          <Pic name="dungeon" sizes="(max-width: 900px) 70vw, 380px" alt="Choose a Dungeon: four biomes from easy to epic, and a Play with Friends box to share an invite link or join a live lobby, up to eight Heroes." />
+        </div>
       </Reveal>
       <div className="pillars">
         {PILLARS.map(({ Icon, title, text }, i) => (
@@ -208,7 +214,7 @@ function AppSection() {
       <div className="app-main">
         <Reveal className="app-copy">
           <h2>Carry your Hero in your pocket.</h2>
-          <p>The Companion counts your steps, logs a glass of water and keeps your Hero in sync with town. Reminders are gentle and optional.</p>
+          <p>The Companion counts your steps and push-ups, logs a glass of water and keeps your Hero in sync with town. Reminders are gentle.</p>
           <Cta href={APP_URL}>Get the app</Cta>
           <small>iPhone and Android. Only daily totals and what you log leave your phone.</small>
         </Reveal>
