@@ -257,6 +257,6 @@ gameServer.define('town', TownRoom).on('create', (room) => {
     db?.query('insert into heroes (name, color) values ($1, $2) on conflict (name) do nothing', [name, color])
       .catch((e) => console.error('db: hero insert failed', e.message));
 });
-gameServer.define('dungeon', DungeonRoom);
+gameServer.define('dungeon', DungeonRoom).filterBy(['biome', 'partyCode']);
 await gameServer.listen(PORT);
 console.log(`listening on :${PORT}`);
