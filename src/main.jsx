@@ -341,6 +341,7 @@ function App() {
       level: mine.level || 1,
       xp: mine.xp || 0,
       mana: mine.mana || 0,
+      cooking: mine.cooking || 0,
       attributes: Object.fromEntries(ATTRIBUTES.map((a) => [a, mine[a] || 0])),
     },
   } : null;
