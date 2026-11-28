@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html, RoundedBox } from '@react-three/drei';
@@ -8,35 +8,13 @@ import { Weapon, Shield, Headgear } from './gear3d.jsx';
 
 // Chibi Hero in the spirit of brawler games and Memoji: big expressive head, chunky body, cel shading and
 // ink outlines. Look (skin, hair style + colour, tunic, boots) and earned gear come from the player's profile.
-const INK = '#1d1b3a';
 const HEAD_Y = 1.28;
 const HEAD_R = 0.42;
 
-// One shared 3-step gradient: flat toon light bands instead of smooth plastic shading.
-const toonRamp = (() => {
-  const tex = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 185, 185, 185, 255, 255, 255, 255, 255]), 3, 1);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.needsUpdate = true;
-  return tex;
-})();
-
-const Toon = ({ color, ...rest }) => <meshToonMaterial color={color} gradientMap={toonRamp} {...rest} />;
-const inkMaterial = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
-
-// Ink outline (inverted hull): a back-face copy of the parent mesh, grown by t world units. Place inside a <mesh>.
-function Ink({ t = 0.03 }) {
-  const ref = useRef();
-  useLayoutEffect(() => {
-    const ink = ref.current;
-    const geo = ink?.parent?.geometry;
-    if (!geo) return;
-    ink.geometry = geo;
-    if (!geo.boundingSphere) geo.computeBoundingSphere();
-    ink.scale.setScalar(1 + t / Math.max(0.05, geo.boundingSphere.radius));
-  });
-  return <mesh ref={ref} material={inkMaterial} raycast={() => null} />;
-}
+// Soft "personal avatar" shading: smooth, slightly glossy skin and hair, no outlines.
+const Toon = ({ color, ...rest }) => <meshStandardMaterial color={color} roughness={0.55} {...rest} />;
+const Skin = ({ color }) => <meshPhysicalMaterial color={color} roughness={0.5} sheen={0.6} sheenColor="#ffb4a8" clearcoat={0.08} />;
+const HairMat = ({ color }) => <meshPhysicalMaterial color={color} roughness={0.38} clearcoat={0.35} clearcoatRoughness={0.4} />;
 
 // Floating "+N steps" / "+1 water" bubbles and a little hop whenever the Hero's real-life numbers rise.
 function useGains(hero) {
@@ -57,76 +35,122 @@ function useGains(hero) {
   return { gains, hop };
 }
 
+// Sculpted, chunky hair shapes in a brawler-game style: a big swept pompadour, a heavy mane, a bun, a tall crest.
 function Hair({ style, color }) {
-  const dark = useMemo(() => new THREE.Color(color).multiplyScalar(0.8).getStyle(), [color]);
+  const dark = useMemo(() => new THREE.Color(color).multiplyScalar(0.78).getStyle(), [color]);
   if (style === 'bald') return null;
-  const cap = (
-    <mesh position={[0, HEAD_Y + 0.06, -0.02]} castShadow>
-      <sphereGeometry args={[HEAD_R + 0.03, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
-      <Toon color={color} /><Ink />
+  // the back and sides: sits behind the face, never over the brows
+  const shell = (
+    <mesh position={[0, HEAD_Y + 0.03, -0.06]} rotation={[-0.55, 0, 0]} castShadow>
+      <sphereGeometry args={[HEAD_R + 0.035, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
+      <HairMat color={style === 'mohawk' ? dark : color} />
     </mesh>
   );
-  const fringe = [-0.2, -0.06, 0.08, 0.21].map((x, i) => (
-    <mesh key={x} position={[x, HEAD_Y + 0.2 - (i % 2) * 0.03, 0.31]} rotation={[0.5, 0, x * 0.6]} castShadow>
-      <sphereGeometry args={[0.12, 12, 10]} />
-      <Toon color={color} />
-    </mesh>
-  ));
   if (style === 'mohawk') {
     return (
       <group>
-        <mesh position={[0, HEAD_Y + 0.05, -0.02]}><sphereGeometry args={[HEAD_R + 0.01, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.42]} /><Toon color={dark} /></mesh>
-        {[-0.24, -0.08, 0.08, 0.24].map((z, i) => (
-          <mesh key={z} position={[0, HEAD_Y + 0.45 - Math.abs(z) * 0.4, z]} rotation={[z * -1.2, 0, 0]} castShadow>
-            <coneGeometry args={[0.09, 0.32 - i * 0.02, 8]} /><Toon color={color} /><Ink t={0.022} />
-          </mesh>
-        ))}
+        {shell}
+        <mesh position={[0, HEAD_Y + 0.42, -0.02]} rotation={[-0.35, 0, 0]} scale={[0.5, 1, 1.5]} castShadow>
+          <sphereGeometry args={[0.22, 24, 18]} /><HairMat color={color} />
+        </mesh>
+        <mesh position={[0, HEAD_Y + 0.36, 0.26]} rotation={[0.7, 0, 0]} scale={[0.45, 0.6, 1]} castShadow>
+          <sphereGeometry args={[0.18, 20, 14]} /><HairMat color={color} />
+        </mesh>
       </group>
     );
   }
+  if (style === 'bun') {
+    return (
+      <group>
+        {shell}
+        <mesh position={[0, HEAD_Y + 0.33, 0.12]} rotation={[0.25, 0, 0]} scale={[1.15, 0.4, 0.9]} castShadow>
+          <sphereGeometry args={[0.36, 28, 18]} /><HairMat color={color} />
+        </mesh>
+        <mesh position={[0, HEAD_Y + 0.56, -0.12]} castShadow><sphereGeometry args={[0.19, 24, 18]} /><HairMat color={color} /></mesh>
+        <mesh position={[0, HEAD_Y + 0.43, -0.08]} rotation={[Math.PI / 2.3, 0, 0]}><torusGeometry args={[0.12, 0.035, 10, 20]} /><HairMat color={dark} /></mesh>
+      </group>
+    );
+  }
+  // short and long share a big swept pompadour over the forehead
   return (
     <group>
-      {cap}
-      {fringe}
-      {style === 'long' && (
-        <mesh position={[0, HEAD_Y - 0.28, -0.18]} castShadow>
-          <capsuleGeometry args={[0.3, 0.38, 6, 16]} />
-          <Toon color={color} /><Ink />
+      {shell}
+      <mesh position={[0.02, HEAD_Y + 0.27, 0.06]} rotation={[0.2, 0, -0.08]} scale={[1.12, 0.55, 1.05]} castShadow>
+        <sphereGeometry args={[0.36, 32, 22]} /><HairMat color={color} />
+      </mesh>
+      {/* the quiff: swept up and forward over the forehead */}
+      <mesh position={[0.06, HEAD_Y + 0.46, 0.24]} rotation={[-0.55, 0, -0.18]} scale={[0.95, 0.62, 0.9]} castShadow>
+        <sphereGeometry args={[0.26, 28, 20]} /><HairMat color={color} />
+      </mesh>
+      <mesh position={[0.16, HEAD_Y + 0.36, 0.38]} rotation={[0.6, 0, -0.5]} scale={[0.7, 0.45, 0.75]} castShadow>
+        <sphereGeometry args={[0.18, 22, 16]} /><HairMat color={color} />
+      </mesh>
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * (HEAD_R - 0.02), HEAD_Y + 0.04, -0.02]} scale={[0.35, 0.95, 0.7]} castShadow>
+          <sphereGeometry args={[0.2, 16, 14]} /><HairMat color={color} />
         </mesh>
-      )}
-      {style === 'bun' && (
-        <group>
-          <mesh position={[0, HEAD_Y + 0.48, -0.12]} castShadow><sphereGeometry args={[0.16, 16, 14]} /><Toon color={color} /><Ink /></mesh>
-          <mesh position={[0, HEAD_Y + 0.38, -0.1]} rotation={[Math.PI / 2.4, 0, 0]}><torusGeometry args={[0.1, 0.03, 8, 16]} /><Toon color={dark} /></mesh>
-        </group>
+      ))}
+      {style === 'long' && (
+        <mesh position={[0, HEAD_Y - 0.22, -0.2]} scale={[1.15, 1.1, 0.75]} castShadow>
+          <capsuleGeometry args={[0.3, 0.35, 8, 20]} /><HairMat color={color} />
+        </mesh>
       )}
     </group>
   );
 }
 
-function Face({ hair }) {
-  const brow = useMemo(() => new THREE.Color(hair || '#5c4033').multiplyScalar(0.7).getStyle(), [hair]);
+function Face({ hero }) {
+  const hair = hero.hair || '#5c4033';
+  const brow = useMemo(() => new THREE.Color(hero.hairStyle === 'bald' ? '#3b2a24' : hair).multiplyScalar(0.6).getStyle(), [hair, hero.hairStyle]);
+  const skinDark = useMemo(() => new THREE.Color(hero.skin || '#ffe0c7').multiplyScalar(0.85).getStyle(), [hero.skin]);
+  const z = HEAD_R;
   return (
     <group position={[0, HEAD_Y, 0]}>
       {[-0.15, 0.15].map((x) => (
-        <group key={x} position={[x, 0.02, HEAD_R - 0.04]}>
-          <mesh scale={[1, 1.2, 0.5]}><sphereGeometry args={[0.095, 16, 14]} /><meshBasicMaterial color="#ffffff" /><Ink t={0.012} /></mesh>
-          <mesh position={[0.01, -0.015, 0.04]} scale={[1, 1.15, 0.5]}><sphereGeometry args={[0.062, 14, 12]} /><meshBasicMaterial color="#3b2a24" /></mesh>
-          <mesh position={[0.035, 0.03, 0.07]}><sphereGeometry args={[0.022, 8, 8]} /><meshBasicMaterial color="#ffffff" /></mesh>
-          <mesh position={[0, 0.17, 0.02]} rotation={[0, 0, x > 0 ? -0.18 : 0.18]}>
-            <capsuleGeometry args={[0.022, 0.1, 4, 8]} />
-            <meshBasicMaterial color={brow} />
+        <group key={x} position={[x, 0.02, z - 0.07]}>
+          <mesh scale={[0.9, 1.2, 0.55]}><sphereGeometry args={[0.1, 22, 18]} /><meshStandardMaterial color="#ffffff" roughness={0.3} /></mesh>
+          <mesh position={[-Math.sign(x) * 0.008, -0.005, 0.05]} scale={[1, 1.15, 0.35]}><sphereGeometry args={[0.05, 18, 14]} /><meshStandardMaterial color={hero.eyes || '#5b3a29'} roughness={0.35} /></mesh>
+          <mesh position={[-Math.sign(x) * 0.008, -0.005, 0.067]} scale={[1, 1.15, 0.3]}><sphereGeometry args={[0.03, 14, 12]} /><meshBasicMaterial color="#120c10" /></mesh>
+          <mesh position={[0.02, 0.025, 0.08]}><sphereGeometry args={[0.014, 8, 8]} /><meshBasicMaterial color="#ffffff" /></mesh>
+          {/* thick, slightly angled brow: confident, not cute */}
+          <mesh position={[Math.sign(x) * 0.01, 0.135, 0.05]} rotation={[0.2, 0, Math.PI / 2 + Math.sign(x) * 0.28]} scale={[1, 1, 0.7]}>
+            <capsuleGeometry args={[0.032, 0.12, 6, 10]} /><meshStandardMaterial color={brow} roughness={0.6} />
           </mesh>
         </group>
       ))}
-      {[-0.25, 0.25].map((x) => (
-        <mesh key={x} position={[x, -0.13, HEAD_R - 0.1]} scale={[1, 0.6, 0.3]}>
-          <sphereGeometry args={[0.07, 10, 8]} /><meshBasicMaterial color="#ff7a7a" transparent opacity={0.45} />
+      {/* nose */}
+      <mesh position={[0, -0.09, z + 0.01]} scale={[1, 0.85, 0.9]}><sphereGeometry args={[0.06, 16, 12]} /><Skin color={skinDark} /></mesh>
+      {/* confident grin, a little lopsided */}
+      <group position={[0.02, -0.19, z - 0.05]} rotation={[-0.3, 0, 0.12]}>
+        <mesh scale={[1.3, 0.62, 0.35]} rotation={[0, 0, Math.PI]}><sphereGeometry args={[0.09, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshStandardMaterial color="#4a1822" roughness={0.6} /></mesh>
+        <mesh position={[0, -0.004, 0.022]} scale={[1.15, 0.25, 0.3]}><sphereGeometry args={[0.09, 18, 8]} /><meshStandardMaterial color="#ffffff" roughness={0.3} /></mesh>
+      </group>
+      {hero.beard === 'stubble' && (
+        <mesh position={[0, -0.24, 0.12]} scale={[1.05, 0.62, 0.8]}>
+          <sphereGeometry args={[0.3, 24, 16]} /><meshStandardMaterial color={hair} transparent opacity={0.22} roughness={0.9} depthWrite={false} />
         </mesh>
-      ))}
-      <mesh position={[0, -0.17, HEAD_R - 0.06]} rotation={[0, 0, Math.PI]}>
-        <torusGeometry args={[0.07, 0.018, 8, 16, Math.PI]} /><meshBasicMaterial color="#7a2e3a" />
-      </mesh>
+      )}
+      {hero.beard === 'beard' && (
+        <group>
+          <mesh position={[0, -0.33, 0.1]} scale={[1.05, 0.62, 0.85]} castShadow>
+            <sphereGeometry args={[0.3, 28, 18]} /><HairMat color={hair} />
+          </mesh>
+          {[-1, 1].map((sx) => (
+            <mesh key={sx} position={[sx * 0.33, -0.12, 0.05]} scale={[0.4, 1, 0.6]}><sphereGeometry args={[0.16, 14, 12]} /><HairMat color={hair} /></mesh>
+          ))}
+          <mesh position={[0, -0.135, z + 0.01]} scale={[1.9, 0.42, 0.55]}><sphereGeometry args={[0.07, 16, 10]} /><HairMat color={hair} /></mesh>
+        </group>
+      )}
+      {(hero.glasses === 'round' || hero.glasses === 'square') && (
+        <group position={[0, 0.02, z + 0.02]}>
+          {[-0.15, 0.15].map((x) => (
+            <mesh key={x} position={[x, 0, 0]} rotation={hero.glasses === 'square' ? [0, 0, Math.PI / 4] : [0, 0, 0]}>
+              <torusGeometry args={[0.13, 0.022, 10, hero.glasses === 'square' ? 4 : 28]} /><meshStandardMaterial color="#2a2438" roughness={0.35} metalness={0.2} />
+            </mesh>
+          ))}
+          <mesh><boxGeometry args={[0.08, 0.025, 0.02]} /><meshStandardMaterial color="#2a2438" /></mesh>
+        </group>
+      )}
     </group>
   );
 }
@@ -343,58 +367,60 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
       <group ref={body}>
         {/* stubby legs and chunky boots */}
         {[[leftLeg, -0.14], [rightLeg, 0.14]].map(([legRef, x]) => (
-          <group key={x} ref={legRef} position={[x, 0.32, 0]}>
-            <mesh position={[0, -0.06, 0]} castShadow><capsuleGeometry args={[0.08, 0.1, 4, 10]} /><Toon color={tunic} /></mesh>
-            <RoundedBox args={[0.2, 0.18, 0.28]} radius={0.07} position={[0, -0.22, 0.03]} castShadow>
-              <Toon color={boots} /><Ink />
+          <group key={x} ref={legRef} position={[x * 1.15, 0.32, 0]}>
+            <mesh position={[0, -0.05, 0]} castShadow><capsuleGeometry args={[0.1, 0.08, 6, 12]} /><Toon color={tunic} /></mesh>
+            <RoundedBox args={[0.24, 0.2, 0.34]} radius={0.08} position={[0, -0.22, 0.04]} castShadow>
+              <Toon color={boots} />
             </RoundedBox>
           </group>
         ))}
 
         {/* round torso */}
-        <mesh position={[0, 0.6, 0]} castShadow>
-          <capsuleGeometry args={[0.3, 0.2, 8, 20]} />
-          <Toon color={tunic} /><Ink />
+        <mesh position={[0, 0.62, 0]} scale={[1.18, 1, 0.9]} castShadow>
+          <capsuleGeometry args={[0.31, 0.22, 10, 24]} />
+          <Toon color={tunic} />
         </mesh>
         <mesh position={[0, 0.46, 0]} castShadow>
-          <cylinderGeometry args={[0.305, 0.305, 0.08, 20]} />
+          <cylinderGeometry args={[0.36, 0.36, 0.09, 24]} />
           <Toon color="#5c4033" />
         </mesh>
-        <RoundedBox args={[0.12, 0.1, 0.05]} radius={0.02} position={[0, 0.46, 0.3]}>
+        <RoundedBox args={[0.14, 0.11, 0.05]} radius={0.02} position={[0, 0.46, 0.3]}>
           <meshStandardMaterial color="#ffd166" metalness={0.4} roughness={0.3} />
         </RoundedBox>
 
         {cape && (
           <mesh ref={capeRef} position={[0, 0.62, -0.3]} rotation={[0.2, 0, 0]} castShadow>
             <boxGeometry args={[0.5, 0.62, 0.05]} />
-            <Toon color={cape.color} emissive={cape.glow ? cape.color : '#000'} emissiveIntensity={0.3} /><Ink t={0.022} />
+            <Toon color={cape.color} emissive={cape.glow ? cape.color : '#000'} emissiveIntensity={0.3} />
           </mesh>
         )}
 
         {/* arms with round mitten hands, gear in the hands */}
-        <group ref={leftArm} position={[-0.36, 0.78, 0]}>
-          <mesh position={[0, -0.12, 0]} castShadow><capsuleGeometry args={[0.085, 0.14, 4, 10]} /><Toon color={tunic} /><Ink t={0.022} /></mesh>
-          <mesh position={[0, -0.28, 0.02]} castShadow><sphereGeometry args={[0.1, 14, 12]} /><Toon color={skin} /><Ink t={0.022} /></mesh>
+        <group ref={leftArm} position={[-0.43, 0.82, 0]}>
+          <mesh position={[0, -0.04, 0]} castShadow><sphereGeometry args={[0.13, 18, 14]} /><Toon color={tunic} /></mesh>
+          <mesh position={[0, -0.17, 0]} castShadow><capsuleGeometry args={[0.085, 0.12, 6, 12]} /><Skin color={skin} /></mesh>
+          <mesh position={[0, -0.32, 0.02]} scale={[1, 0.95, 1.05]} castShadow><sphereGeometry args={[0.14, 20, 16]} /><Skin color={skin} /></mesh>
           <group scale={1.35}><Shield item={GEAR_BY_ID[hero.shield]} /></group>
         </group>
-        <group ref={rightArm} position={[0.36, 0.78, 0]}>
-          <mesh position={[0, -0.12, 0]} castShadow><capsuleGeometry args={[0.085, 0.14, 4, 10]} /><Toon color={tunic} /><Ink t={0.022} /></mesh>
-          <mesh position={[0, -0.28, 0.02]} castShadow><sphereGeometry args={[0.1, 14, 12]} /><Toon color={skin} /><Ink t={0.022} /></mesh>
+        <group ref={rightArm} position={[0.43, 0.82, 0]}>
+          <mesh position={[0, -0.04, 0]} castShadow><sphereGeometry args={[0.13, 18, 14]} /><Toon color={tunic} /></mesh>
+          <mesh position={[0, -0.17, 0]} castShadow><capsuleGeometry args={[0.085, 0.12, 6, 12]} /><Skin color={skin} /></mesh>
+          <mesh position={[0, -0.32, 0.02]} scale={[1, 0.95, 1.05]} castShadow><sphereGeometry args={[0.14, 20, 16]} /><Skin color={skin} /></mesh>
           <group scale={1.4} rotation={[-0.9, 0, 0]} position={[0, 0.05, 0.08]}><Weapon item={GEAR_BY_ID[hero.weapon]} /></group>
         </group>
 
         {/* big expressive head */}
         <group ref={head}>
           <mesh position={[0, HEAD_Y, 0]} castShadow>
-            <sphereGeometry args={[HEAD_R, 28, 24]} />
-            <Toon color={skin} /><Ink />
+            <sphereGeometry args={[HEAD_R, 40, 32]} />
+            <Skin color={skin} />
           </mesh>
           {[-1, 1].map((s) => (
             <mesh key={s} position={[s * (HEAD_R - 0.02), HEAD_Y - 0.02, 0]} castShadow>
-              <sphereGeometry args={[0.08, 10, 10]} /><Toon color={skin} />
+              <sphereGeometry args={[0.09, 14, 12]} /><Skin color={skin} />
             </mesh>
           ))}
-          <Face hair={hero.hair} />
+          <Face hero={hero} />
           <Hair style={hero.hairStyle || 'short'} color={hero.hair || '#5c4033'} />
           {/* gear3d headgear was made for a 0.27 head at y 1.18: scale it onto this head */}
           <group position={[0, HEAD_Y - 1.18 * (HEAD_R / 0.27), 0]} scale={HEAD_R / 0.27}>

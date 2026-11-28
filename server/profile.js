@@ -9,6 +9,9 @@ export const profiles = new Map(); // code -> profile
 export const SKINS = ['#ffe0c7', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5c3a21'];
 export const HAIR_STYLES = ['short', 'long', 'bun', 'mohawk', 'bald'];
 export const BOOTS = ['#4a3728', '#2b2b2b', '#7a5c3e', '#3b4d6b', '#8e2f2f'];
+export const EYES = ['#5b3a29', '#2e6fb5', '#3f8f5a', '#8a5a2b', '#6b6f78'];
+export const GLASSES = ['none', 'round', 'square'];
+export const BEARDS = ['none', 'stubble', 'beard'];
 
 // What a player can register. `grows` is shown on the phone so the effect is clear before tapping.
 // Sports go through hero.js applyDay (Constitution from any sport, Strength or Dexterity by kind, Charisma with others).
@@ -41,7 +44,7 @@ export function getProfile(code, { hero, name, color }) {
   let p = profiles.get(code);
   if (!p) {
     p = {
-      hero, name, color: TUNICS.includes(color) ? color : TUNICS[0], hair: HAIRS[0], skin: SKINS[0], hairStyle: 'short', boots: BOOTS[0],
+      hero, name, color: TUNICS.includes(color) ? color : TUNICS[0], hair: HAIRS[0], skin: SKINS[0], hairStyle: 'short', boots: BOOTS[0], eyes: EYES[0], glasses: 'none', beard: 'none',
       loadout: { ...DEFAULT_LOADOUT }, day: 0, counts: {}, log: [],
     };
     profiles.set(code, p);
@@ -104,12 +107,15 @@ export function equip(p, slot, id) {
   return true;
 }
 
-export function setLook(p, { color, hair, skin, hairStyle, boots }) {
+export function setLook(p, { color, hair, skin, hairStyle, boots, eyes, glasses, beard }) {
   if (TUNICS.includes(color)) p.color = color;
   if (HAIRS.includes(hair)) p.hair = hair;
   if (SKINS.includes(skin)) p.skin = skin;
   if (HAIR_STYLES.includes(hairStyle)) p.hairStyle = hairStyle;
   if (BOOTS.includes(boots)) p.boots = boots;
+  if (EYES.includes(eyes)) p.eyes = eyes;
+  if (GLASSES.includes(glasses)) p.glasses = glasses;
+  if (BEARDS.includes(beard)) p.beard = beard;
 }
 
 // Everything the phone needs to draw the Hero menu.
@@ -117,7 +123,7 @@ export function view(p, day = today()) {
   const { hero } = p;
   const counts = p.day === day ? p.counts : {};
   return {
-    name: p.name, color: p.color, hair: p.hair, skin: p.skin, hairStyle: p.hairStyle, boots: p.boots, loadout: p.loadout,
+    name: p.name, color: p.color, hair: p.hair, skin: p.skin, hairStyle: p.hairStyle, boots: p.boots, eyes: p.eyes, glasses: p.glasses, beard: p.beard, loadout: p.loadout,
     heroClass: hero.heroClass || 'Adventurer', level: hero.level,
     xp: hero.xp, xpInto: hero.xp % XP_PER_LEVEL, xpPerLevel: XP_PER_LEVEL,
     attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, hero.attributes[k] ?? 0])),
@@ -128,6 +134,6 @@ export function view(p, day = today()) {
     })),
     log: p.log,
     gear: GEAR.map((x) => ({ id: x.id, slot: x.slot, name: x.name, icon: x.icon, rarity: x.rarity, kind: x.kind, color: x.color, glow: !!x.glow, ...progress(x, hero), unlocked: isUnlocked(x, hero) })),
-    look: { tunics: TUNICS, hairs: HAIRS, skins: SKINS, hairStyles: HAIR_STYLES, boots: BOOTS },
+    look: { tunics: TUNICS, hairs: HAIRS, skins: SKINS, hairStyles: HAIR_STYLES, boots: BOOTS, eyes: EYES, glasses: GLASSES, beards: BEARDS },
   };
 }

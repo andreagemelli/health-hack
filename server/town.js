@@ -12,6 +12,7 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   steps: t.number(), mana: t.number(), linked: t.boolean(),
   heroClass: t.string(), level: t.number(), xp: t.number(), hair: t.string(),
   skin: t.string(), hairStyle: t.string(), boots: t.string(), meditating: t.boolean(),
+  eyes: t.string(), glasses: t.string(), beard: t.string(),
   constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
   weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string() });
 const TownState = schema({ heroes: t.map(Hero) });
@@ -140,6 +141,9 @@ export class TownRoom extends Room {
     hero.skin = p.skin;
     hero.hairStyle = p.hairStyle;
     hero.boots = p.boots;
+    hero.eyes = p.eyes;
+    hero.glasses = p.glasses;
+    hero.beard = p.beard;
     hero.mana = Math.max(hero.mana, p.hero.mana / 10);
     hero.heroClass = p.hero.heroClass || 'Adventurer';
     hero.level = p.hero.level;
