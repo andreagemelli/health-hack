@@ -71,6 +71,8 @@ function resolveArenaPos(x, z, pillars) {
   return { x: nx, z: nz };
 }
 
+const ENEMY_COLORS = { slime: '#2e8b57', goblin: '#b91c1c', boss: '#5b21b6' };
+
 // Cohesive rigged KayKit enemy presets matching the Hero art style with distinct sizes & silhouettes.
 const ENEMY_PRESET = {
   slime: {

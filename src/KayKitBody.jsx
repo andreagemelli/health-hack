@@ -128,13 +128,14 @@ export function KayKitBody({
   useFrame(() => {
     const m = motion?.current || { speed: 0, air: false };
     const next = m.down || hero.meditating ? 'Sit_Floor_Idle' : m.hitT > 0 ? 'Hit_A' : m.air ? 'Jump_Full_Short' : m.speed > 5.5 ? 'Running_A' : m.speed > 0.25 ? 'Walking_A' : 'Idle';
-    if (playing.current !== next && actions[next]) {
+    const resolvedName = actions[next] ? next : (actions.Idle ? 'Idle' : Object.keys(actions)[0]);
+    if (resolvedName && playing.current !== resolvedName && actions[resolvedName]) {
       const first = playing.current === null;
       actions[playing.current]?.fadeOut(0.2);
-      const a = actions[next].reset().setEffectiveTimeScale(next === 'Walking_A' ? Math.max(0.8, m.speed / 3.5) : 1);
+      const a = actions[resolvedName].reset().setEffectiveTimeScale(resolvedName === 'Walking_A' ? Math.max(0.8, m.speed / 3.5) : 1);
       if (first) a.time = phaseOffset % (a.getClip()?.duration || 1);
       (first ? a : a.fadeIn(0.2)).play();
-      playing.current = next;
+      playing.current = resolvedName;
     }
     if (emissiveRef?.current && materials.length) {
       const { color, intensity } = emissiveRef.current;
