@@ -57,7 +57,7 @@ export default function Meditate({ t, f, server, code, name, onReward }) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       const msg = r.withOthers ? 'Calm shared. Wisdom and Charisma grow.' : 'Calm found. Wisdom grows.';
       setResult(msg);
-      onReward?.(msg);
+      onReward?.(msg, r);
     } else {
       setResult('A minute of breathing makes it count. Any calm is still good for you.');
     }
