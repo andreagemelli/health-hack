@@ -53,14 +53,24 @@ export default function App() {
   const [error, setError] = useState('');
   const [restored, setRestored] = useState(false);
 
-  const link = useCallback(async (c = code, s = server) => {
+  const created = useRef(false); // code was made here (phone-first), so it can be re-registered after a server restart
+
+  const newCode = (s, c) =>
+    fetch(`${s}/api/companion/new`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c ? { code: c } : {}) });
+
+  // Link with a code from the game, or (make = true) create the code here and bind the world to it later.
+  const link = useCallback(async (c = code, s = server, make = false, mine = created.current) => {
     setLinking(true);
     setError('');
     try {
-      const r = await fetch(`${s}/api/companion/${c}`);
+      if (make) { c = (await (await newCode(s)).json()).code; mine = true; }
+      let r = await fetch(`${s}/api/companion/${c}`);
+      if (r.status === 404 && mine) { await newCode(s, c); r = await fetch(`${s}/api/companion/${c}`); }
       if (!r.ok) throw new Error('missing');
+      created.current = mine;
+      setCode(c);
       setHero(await r.json());
-      SecureStore.setItemAsync(STORE_KEY, JSON.stringify({ code: c, server: s })).catch(() => {});
+      SecureStore.setItemAsync(STORE_KEY, JSON.stringify({ code: c, server: s, created: mine })).catch(() => {});
     } catch (e) {
       setError(e.message === 'missing'
         ? 'No Hero with that code is in town. Open the game and check the code under your Hero.'
@@ -77,7 +87,7 @@ export default function App() {
       if (saved?.code) {
         setCode(saved.code);
         setServer(saved.server || DEFAULT_SERVER);
-        link(saved.code, saved.server || DEFAULT_SERVER);
+        link(saved.code, saved.server || DEFAULT_SERVER, false, !!saved.created);
       }
     }).catch(() => {}).finally(() => setRestored(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,6 +96,7 @@ export default function App() {
     SecureStore.deleteItemAsync(STORE_KEY).catch(() => {});
     setHero(null);
     setCode('');
+    created.current = false;
   };
 
   if (!fontsLoaded || !restored) {
@@ -99,13 +110,13 @@ export default function App() {
       {hero
         ? <HeroScreen t={t} hero={hero} setHero={setHero} code={code} server={server} onUnlink={unlink} />
         : <LinkScreen t={t} code={code} setCode={setCode} server={server} setServer={setServer}
-            linking={linking} error={error} onLink={() => link()} />}
+            linking={linking} error={error} onLink={() => link()} onCreate={() => link(code, server, true)} />}
     </SafeAreaView>
     </SafeAreaProvider>
   );
 }
 
-function LinkScreen({ t, code, setCode, server, setServer, linking, error, onLink }) {
+function LinkScreen({ t, code, setCode, server, setServer, linking, error, onLink, onCreate }) {
   const input = useRef(null);
   const [showServer, setShowServer] = useState(false);
   const ready = code.length === 5 && !linking;
@@ -142,6 +153,10 @@ function LinkScreen({ t, code, setCode, server, setServer, linking, error, onLin
       <PrimaryButton t={t} disabled={!ready} onPress={onLink}
         label={linking ? 'Linking' : 'Link Hero'}
         icon={linking ? <ActivityIndicator color={t.onAccent} /> : <ArrowRight size={20} color={t.onAccent} weight="bold" />} />
+
+      <Pressable onPress={onCreate} disabled={linking} style={[styles.secondary, { borderColor: t.line }]} accessibilityRole="button">
+        <Text style={[styles.secondaryText, { color: t.text }]}>No game open? Create my Hero here</Text>
+      </Pressable>
 
       <Pressable onPress={() => setShowServer((v) => !v)} style={styles.inline} accessibilityRole="button">
         <Gear size={18} color={t.muted} />
@@ -265,7 +280,7 @@ function HeroScreen({ t, hero, setHero, code, server, onUnlink }) {
         </Animated.Text>
       </View>
       <Text style={[styles.small, styles.center, { color: t.muted }]}>
-        {hero.online ? 'Walk and your Hero walks with you in town.' : 'Open the game to see your Hero move.'}
+        {hero.online ? 'Walk and your Hero walks with you in town.' : `Open the game and type ${code} under "Code from your app", then press Bind.`}
       </Text>
 
       <View style={[styles.stats, { borderColor: t.line }]}>

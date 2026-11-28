@@ -30,6 +30,7 @@ export class TownRoom extends Room {
 
   messages = {
     move: (client, msg) => this.targets.set(client.sessionId, { x: clamp(msg?.x), z: clamp(msg?.z) }),
+    bind: (client, msg) => this.bind(client.sessionId, String(msg?.code || '').toUpperCase()),
     checkin: (client, msg) => {
       const code = [...this.codes].find(([, id]) => id === client.sessionId)?.[0];
       if (code && msg?.kind === 'water') this.applySummary(code, merge(code, { checkin: 'water' }).next);
@@ -64,11 +65,7 @@ export class TownRoom extends Room {
     }
     this.state.heroes.set(client.sessionId, new Hero({
       name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false }));
-    const code = String(options.code || '').toUpperCase();
-    if (CODE.test(code)) {
-      this.codes.set(code, client.sessionId);
-      if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });
-    }
+    this.bind(client.sessionId, String(options.code || '').toUpperCase());
     this.onHeroJoined?.(name, color);
   }
 
@@ -86,6 +83,21 @@ export class TownRoom extends Room {
     this.angles.delete(id);
     this.players.delete(id);
     for (const [code, sid] of this.codes) if (sid === id) this.codes.delete(code);
+  }
+
+  // Point a session's Hero at a Companion code (the phone's data then drives it). Unbinds its previous code.
+  bind(id, code) {
+    if (!CODE.test(code) || !this.state.heroes.has(id)) return false;
+    const prev = this.codes.get(code);
+    if (prev && prev !== id) return false; // held by another live Hero (forget() frees a gone Hero's codes)
+    for (const [old, sid] of this.codes) if (sid === id) this.codes.delete(old);
+    this.codes.set(code, id);
+    const hero = this.state.heroes.get(id);
+    hero.linked = false;
+    hero.steps = 0;
+    hero.mana = 0;
+    if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });
+    return true;
   }
 
   heroByCode(code) {

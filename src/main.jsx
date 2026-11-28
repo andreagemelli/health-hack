@@ -8,6 +8,7 @@ import { DungeonArena } from './DungeonArena.jsx';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = ['#6fa8dc', '#e06666', '#93c47d', '#f6b26b', '#8e7cc3', '#ffd966'];
+const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // matches server/ingest.js CODE
 
 // The pairing code the Companion uses. Kept in this browser so a reload keeps the same Hero link.
@@ -481,7 +482,16 @@ function App() {
   const [sleep, setSleep] = useState(saved?.sleep || 'steady');
   const [starterHero, setStarterHero] = useState(null);
   const [error, setError] = useState('');
-  const [code] = useState(pairingCode);
+  const [code, setCode] = useState(pairingCode);
+  const bindCode = (e) => { // phone-first: the app made the code, this Hero adopts it
+    e.preventDefault();
+    const next = new FormData(e.target).get('code').toString().trim().toUpperCase();
+    if (!CODE_RE.test(next)) return;
+    room.send('bind', { code: next });
+    try { localStorage.setItem('pairingCode', next); } catch {}
+    setCode(next);
+    e.target.reset();
+  };
   const [player] = useState(() => saved?.player // randomUUID needs https; LAN phones run on http
     || Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''));
   const joining = useRef(false);
@@ -737,6 +747,10 @@ function App() {
               <span>💧 Mana {mine?.mana ?? 0}</span>
             </div>
             <button type="button" onClick={() => room.send('checkin', { kind: 'water' })}>I drank a glass of water</button>
+            <form className="row" onSubmit={bindCode}>
+              <input name="code" placeholder="Code from your app" maxLength={5} autoCapitalize="characters" />
+              <button type="submit">Bind</button>
+            </form>
           </div>
           <QuestHud heroName={name || 'Hero'} />
           <button className="dungeon-btn" onClick={enterDungeon}>⚔️ Enter Co-op Dungeon</button>
