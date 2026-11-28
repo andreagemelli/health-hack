@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ArrowRight, Barbell, BookOpenText, DeviceMobile, Heartbeat, LinkSimple, MoonStars, PersonSimpleRun, QrCode, UsersThree,
+  ArrowRight, Barbell, BookOpenText, DeviceMobile, Heartbeat, LinkSimple, MoonStars, PersonSimpleRun, QrCode, Scales, Sword, UsersThree,
 } from '@phosphor-icons/react';
 
 // Where the live world and the Companion download live. Set at build time on Qovery (see site/README.md).
@@ -31,6 +31,7 @@ function Nav() {
     <header className="nav">
       <a className="brand" href="#top">Health Hack Town</a>
       <nav aria-label="Sections">
+        <a href="#together">Together</a>
         <a href="#quest">Daily quest</a>
         <a href="#hero">Your Hero</a>
         <a href="#app">Companion</a>
@@ -44,15 +45,44 @@ function HeroSection() {
   return (
     <section className="hero wrap" id="top">
       <div className="hero-copy">
-        <h1>Real life levels up your Hero.</h1>
-        <p className="lead">A cosy 3D town where sleep, walks and a glass of water make your character stronger. Rest counts too.</p>
+        <h1>Healthy habits, played together.</h1>
+        <p className="lead">Bring your own Hero into a shared 3D town where real sleep, walks and water level you up.</p>
         <div className="actions">
           <Cta href={WORLD_URL}>Enter the world</Cta>
           <Cta href={APP_URL} ghost>Get the app</Cta>
         </div>
       </div>
       <div className="hero-shot">
-        <img src="/img/town.jpg" width="1800" height="1125" alt="A knight Hero in the Emerald Vale town square, with the inn, the dungeon gate, a minimap and the action bar." fetchPriority="high" />
+        <img src="/img/town.jpg" width="1800" height="1125" alt="Several Heroes and townsfolk in the Lutece town square beside a fountain and the dungeon portal, with a minimap and action bar." fetchPriority="high" />
+      </div>
+    </section>
+  );
+}
+
+const PILLARS = [
+  { Icon: UsersThree, title: 'Share the town', text: 'Walk the square, browse the market and chat with other players and townsfolk.' },
+  { Icon: Sword, title: 'Play together', text: 'Team up in the Catacombes dungeon. What you bring is the strength you earned in real life.' },
+  { Icon: Scales, title: 'Fair for everyone', text: 'Parties are matched by level, never by raw step counts, so nobody gets left behind.' },
+];
+
+function Community() {
+  return (
+    <section className="wrap community" id="together">
+      <Reveal className="community-head">
+        <h2>Healthy habits are easier with company.</h2>
+        <p>Most health games are a solo grind. Here your Hero lives in a shared town full of other people's Heroes.</p>
+      </Reveal>
+      <Reveal className="community-shot" delay={100}>
+        <img src="/img/forge.jpg" width="1400" height="910" loading="lazy" alt="The Hero Forge: a live 3D knight you can customize with archetype, banner colour and gear before entering town." />
+      </Reveal>
+      <div className="pillars">
+        {PILLARS.map(({ Icon, title, text }, i) => (
+          <Reveal key={title} delay={i * 90}>
+            <span className="step-icon"><Icon size={26} weight="duotone" aria-hidden /></span>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </Reveal>
+        ))}
       </div>
     </section>
   );
@@ -126,11 +156,11 @@ function GearSection() {
     <section className="band soft" id="hero">
       <div className="wrap gear">
         <Reveal className="gear-shot">
-          <img src="/img/hero-menu.jpg" width="1400" height="1035" loading="lazy" alt="The Hero menu: a rotating 3D knight, level and XP, six attributes, equipped gear and the next unlocks." />
+          <img src="/img/hero-menu.jpg" width="1200" height="1209" loading="lazy" alt="The Hero menu: a 3D knight, level and XP, six attributes with what each habit grows, equipped gear and the next unlocks." />
         </Reveal>
         <Reveal className="gear-copy" delay={120}>
           <h2>Wear what you earned.</h2>
-          <p>New gear unlocks as your attributes grow. Dress your Hero on the phone and watch the town change.</p>
+          <p>New gear unlocks as your habits grow. Equip it on the phone and watch it appear in town.</p>
           <Cta href={WORLD_URL}>Enter the world</Cta>
         </Reveal>
       </div>
@@ -164,8 +194,8 @@ function AppSection() {
         </ol>
       </div>
       <Reveal className="phones" delay={150}>
-        <img src="/img/phone-hero.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Hero tab: your character, level, XP bar and six attribute tiles." />
-        <img src="/img/phone-look.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Look tab: skin, hair style, hair colour and tunic pickers." />
+        <img src="/img/phone-learn.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Learn tab: a town-wide quiz question that everyone in town answers at once." />
+        <img src="/img/phone-train.jpg" width="780" height="633" loading="lazy" alt="The Companion's Today's Quest card, sized to the day: Grow Constitution with a walk, swim or yoga." />
       </Reveal>
     </section>
   );
@@ -188,6 +218,7 @@ export default function App() {
       <Nav />
       <main>
         <HeroSection />
+        <Community />
         <QuestSection />
         <Attributes />
         <GearSection />
