@@ -13,6 +13,9 @@ import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
+import { profiles, getProfile, logActivity, equip, setLook, view } from './profile.js';
+import { createQuiz } from './quiz.js';
+import { createCircle, stepMilestones } from './meditation.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -133,29 +136,107 @@ let town = null;
 app.post('/api/ingest', (req, res) => {
   const s = parseSummary(req.body);
   if (!s) return res.status(400).json({ error: 'expected { code, steps? | sleepMinutes? | restingHr? | checkin: "water" }' });
-  const { next } = merge(s.code, s);
+  const { prev, next } = merge(s.code, s);
   const live = town?.applySummary(s.code, next) ?? false;
-  res.json({ ok: true, live, day: next });
+  // Walking grows the Hero at every 2,500 steps of the day (limited per day like any activity).
+  const p = profileFor(s.code);
+  const grown = [];
+  if (p) for (let i = 0; i < stepMilestones(prev.steps || 0, next.steps || 0); i++) {
+    const r = logActivity(p, { type: 'steps' });
+    if (r.counted) grown.push(r.entry);
+  }
+  if (grown.length) town?.refresh(s.code);
+  res.json({ ok: true, live, day: next, grown });
 });
 
 // The Companion checks its code before streaming: which Hero is it, and is it in town?
-app.get('/api/companion/:code', (req, res) => {
-  const code = String(req.params.code).toUpperCase();
-  const hero = town?.heroByCode(code);
-  if (hero) return res.json({ name: hero.name, color: hero.color, steps: hero.steps, mana: hero.mana, online: true });
-  // Phone-first: the code exists, the world has not bound to it yet.
-  if (issued.has(code) || latest.has(code)) {
-    const day = latest.get(code);
-    return res.json({ name: 'Your Hero', color: '#6fa8dc', steps: day?.steps ?? 0, mana: day?.water ?? 0, online: false });
-  }
-  res.status(404).json({ error: 'no Hero with that code' });
-});
-
 // Phone-first pairing: the app asks for a code (or re-registers the one it remembered), then the world binds to it.
 app.post('/api/companion/new', (req, res) => {
   const code = issueCode(req.body?.code, { isBound: (c) => !!town?.heroByCode(c) });
   if (!code) return res.status(503).json({ error: 'too many unused codes, try later' });
   res.json({ code });
+});
+
+// The whole Hero menu for a code: stats, gear, look. The profile exists from the first time the phone
+// or the world uses the code, so the phone can grow the Hero before it ever enters town.
+function profileFor(code) {
+  const live = town?.heroByCode(code);
+  if (profiles.has(code)) return profiles.get(code);
+  if (!live && !issued.has(code) && !latest.has(code)) return null;
+  return getProfile(code, { hero: createStarterHero(), name: live?.name || 'Your Hero', color: live?.color || '#6fa8dc' });
+}
+const companion = (req, res, next) => {
+  req.code = String(req.params.code).toUpperCase();
+  req.profile = profileFor(req.code);
+  if (!req.profile) return res.status(404).json({ error: 'no Hero with that code' });
+  next();
+};
+const sheet = (req) => {
+  const live = town?.heroByCode(req.code);
+  const day = latest.get(req.code);
+  return { ...view(req.profile), online: !!live, steps: live?.steps ?? day?.steps ?? 0, mana: live?.mana ?? day?.water ?? 0 };
+};
+
+app.get('/api/companion/:code', companion, (req, res) => res.json(sheet(req)));
+
+app.post('/api/companion/:code/activity', companion, (req, res) => {
+  const type = String(req.body?.type);
+  const r = logActivity(req.profile, { type, withOthers: req.body?.withOthers === true });
+  if (r.error) return res.status(400).json(r);
+  if (type === 'water' && r.counted) town?.applySummary(req.code, merge(req.code, { checkin: 'water' }).next);
+  town?.refresh(req.code);
+  res.json({ ...r, sheet: sheet(req) });
+});
+
+// Live town quiz (questions written by Claude, checked in code). A right answer grows Intelligence.
+const reward = (code, type, withOthers = false) => {
+  const p = profileFor(code);
+  if (!p) return null;
+  const r = logActivity(p, { type, withOthers });
+  town?.refresh(code);
+  return r;
+};
+const quiz = createQuiz({ claude, onCorrect: (code) => reward(code, 'quiz') });
+const codeOf = (v) => { const c = String(v || '').toUpperCase(); return /^[A-HJ-NP-Z2-9]{5}$/.test(c) ? c : null; };
+app.get('/api/quiz', (req, res) => {
+  const code = codeOf(req.query.code);
+  res.json({ ...quiz.current(), mine: code ? quiz.myAnswer(code) ?? null : null });
+});
+app.post('/api/quiz/answer', (req, res) => {
+  const code = codeOf(req.body?.code);
+  if (!code || !profileFor(code)) return res.status(404).json({ error: 'no Hero with that code' });
+  res.json(quiz.answer(code, String(req.body?.id), Number(req.body?.choice)));
+});
+
+// Meditate with the Sage: a minute of breathing, together with whoever else is in the circle.
+const circle = createCircle();
+app.get('/api/meditate/status', (req, res) => {
+  const code = codeOf(req.query.code);
+  res.json(code ? circle.status(code) : { meditating: false, others: circle.names() });
+});
+app.post('/api/meditate/:action', (req, res) => {
+  const code = codeOf(req.body?.code);
+  const p = code && profileFor(code);
+  if (!p) return res.status(404).json({ error: 'no Hero with that code' });
+  if (req.params.action === 'start') { town?.setMeditating(code, true); return res.json(circle.start(code, p.name)); }
+  if (req.params.action !== 'finish') return res.status(404).json({ error: 'unknown action' });
+  const done = circle.finish(code);
+  town?.setMeditating(code, false);
+  if (!done.counted) return res.json(done);
+  res.json({ ...done, ...reward(code, 'meditate', done.withOthers) });
+});
+app.get('/api/town/activity', (_req, res) => res.json({ meditating: circle.names() }));
+
+app.post('/api/companion/:code/equip', companion, (req, res) => {
+  if (!equip(req.profile, String(req.body?.slot), String(req.body?.id || ''))) return res.status(400).json({ error: 'cannot equip that' });
+  town?.refresh(req.code);
+  res.json(sheet(req));
+});
+
+app.post('/api/companion/:code/look', companion, (req, res) => {
+  setLook(req.profile, req.body || {});
+  town?.refresh(req.code);
+  res.json(sheet(req));
 });
 
 // Dev (`npm run dev`): Vite runs inside this server, one port, hot reload. Prod serves the built dist/.

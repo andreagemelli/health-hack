@@ -1,0 +1,133 @@
+// One profile per pairing code: the Hero's progression, gear and look. The Companion edits it, the town shows it.
+// ponytail: in-memory like ingest.js; move to the heroes table in Postgres if progress must survive a restart.
+import { applyDay, XP_PER_LEVEL, ATTRIBUTES } from './hero.js';
+import { DEFAULT_LOADOUT, GEAR, GEAR_BY_ID, HAIRS, SLOTS, TUNICS, isUnlocked, progress, unlockedIds } from './gear.js';
+
+export const profiles = new Map(); // code -> profile
+
+// Look: everything the player can change about their Hero's appearance (gear is separate and earned).
+export const SKINS = ['#ffe0c7', '#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#5c3a21'];
+export const HAIR_STYLES = ['short', 'long', 'bun', 'mohawk', 'bald'];
+export const BOOTS = ['#4a3728', '#2b2b2b', '#7a5c3e', '#3b4d6b', '#8e2f2f'];
+
+// What a player can register. `grows` is shown on the phone so the effect is clear before tapping.
+// Sports go through hero.js applyDay (Constitution from any sport, Strength or Dexterity by kind, Charisma with others).
+export const ACTIVITIES = {
+  run: { kind: 'sport', label: 'Run', as: 'run', grows: ['dexterity', 'constitution'] },
+  walk: { kind: 'sport', label: 'Walk', as: 'walk', grows: ['dexterity', 'constitution'] },
+  cycling: { kind: 'sport', label: 'Cycling', as: 'cycling', grows: ['dexterity', 'constitution'] },
+  swim: { kind: 'sport', label: 'Swim', as: 'cardio', grows: ['dexterity', 'constitution'] },
+  gym: { kind: 'sport', label: 'Gym', as: 'gym', grows: ['strength', 'constitution'] },
+  yoga: { kind: 'sport', label: 'Yoga', as: 'yoga', grows: ['constitution', 'wisdom'], extra: 'wisdom' },
+  water: { kind: 'checkin', label: 'Glass of water', grows: ['mana'] },
+  cooking: { kind: 'checkin', label: 'Cooked a healthy meal', grows: ['cooking'] },
+  mind: { kind: 'checkin', label: 'Read or learned', grows: ['intelligence'] },
+  social: { kind: 'checkin', label: 'Time with friends', grows: ['charisma'] },
+  sleep: { kind: 'rest', label: 'Good night of sleep', grows: ['wisdom'] },
+  meditate: { kind: 'calm', label: 'Meditated', grows: ['wisdom'] },
+  quiz: { kind: 'mind', label: 'Quiz answer', grows: ['intelligence'] },
+  steps: { kind: 'steps', label: '2,500 steps', as: 'walk', grows: ['dexterity', 'constitution'] },
+};
+// How many times a day each kind grows the Hero. Consistency over volume; rest is a valid day.
+export const DAILY_LIMIT = { sport: 2, checkin: 3, rest: 1, calm: 2, mind: 3, steps: 4 };
+export const WATER_LIMIT = 8;
+const SPORT_XP = 10;
+const CALM_XP = 10;
+const LOG_SIZE = 20;
+
+const today = () => Math.floor(Date.now() / 86_400_000);
+
+export function getProfile(code, { hero, name, color }) {
+  let p = profiles.get(code);
+  if (!p) {
+    p = {
+      hero, name, color: TUNICS.includes(color) ? color : TUNICS[0], hair: HAIRS[0], skin: SKINS[0], hairStyle: 'short', boots: BOOTS[0],
+      loadout: { ...DEFAULT_LOADOUT }, day: 0, counts: {}, log: [],
+    };
+    profiles.set(code, p);
+  }
+  if (name) p.name = name;
+  return p;
+}
+
+const snapshot = (h) => ({ xp: h.xp, level: h.level, mana: h.mana, cooking: h.professions?.cooking ?? 0, ...h.attributes });
+
+// Register something the player really did. Returns exactly what it changed, so the phone can show it.
+export function logActivity(p, { type, withOthers = false }, day = today()) {
+  const a = ACTIVITIES[type];
+  if (!a) return { error: 'unknown activity' };
+  if (p.day !== day) { p.day = day; p.counts = {}; }
+  const limit = type === 'water' ? WATER_LIMIT : DAILY_LIMIT[a.kind];
+  const key = type === 'water' ? 'water' : a.kind;
+  if ((p.counts[key] || 0) >= limit) {
+    return { counted: false, message: a.kind === 'sport' ? 'That counts for today already. Rest is progress too.' : 'Already counted today. See you tomorrow.' };
+  }
+
+  const before = snapshot(p.hero);
+  const unlockedBefore = new Set(unlockedIds(p.hero));
+  const h = p.hero;
+  const grow = (attr, n = 1) => { h.attributes[attr] += n; h.lastGrown[attr] = day; };
+
+  if (a.kind === 'sport' || a.kind === 'steps') {
+    p.hero = applyDay(h, { dayIndex: day, workouts: [{ type: a.as, withOthers: !!withOthers }] }, [], false).hero;
+    p.hero.xp += SPORT_XP;
+    if (a.extra) { p.hero.attributes[a.extra] += 1; p.hero.lastGrown[a.extra] = day; }
+  } else if (a.kind === 'checkin') {
+    p.hero = applyDay(h, { dayIndex: day, checkins: { [type]: 1 } }, [], false).hero;
+  } else if (a.kind === 'rest') {
+    p.hero = applyDay(h, { dayIndex: day, sleepMin: 450 }, [], false).hero;
+  } else if (a.kind === 'calm') {
+    grow('wisdom');
+    if (withOthers) grow('charisma');
+    h.xp += CALM_XP;
+  } else if (a.kind === 'mind') {
+    p.hero = applyDay(h, { dayIndex: day, checkins: { mind: 1 } }, [], false).hero;
+  }
+  p.hero.level = 1 + Math.floor(p.hero.xp / XP_PER_LEVEL);
+  p.counts[key] = (p.counts[key] || 0) + 1;
+
+  const after = snapshot(p.hero);
+  const gains = Object.fromEntries(Object.keys(after).filter((k) => k !== 'level' && after[k] > before[k]).map((k) => [k, after[k] - before[k]]));
+  const unlocked = unlockedIds(p.hero).filter((id) => !unlockedBefore.has(id));
+  const entry = { at: Date.now(), type, label: a.label + (withOthers ? ' with others' : ''), gains, unlocked };
+  p.log = [entry, ...p.log].slice(0, LOG_SIZE);
+  return { counted: true, entry, gains, leveledUp: after.level > before.level, unlocked };
+}
+
+export function equip(p, slot, id) {
+  if (!SLOTS.includes(slot)) return false;
+  if (id) {
+    const item = GEAR_BY_ID[id];
+    if (!item || item.slot !== slot || !isUnlocked(item, p.hero)) return false;
+  }
+  p.loadout[slot] = id || '';
+  return true;
+}
+
+export function setLook(p, { color, hair, skin, hairStyle, boots }) {
+  if (TUNICS.includes(color)) p.color = color;
+  if (HAIRS.includes(hair)) p.hair = hair;
+  if (SKINS.includes(skin)) p.skin = skin;
+  if (HAIR_STYLES.includes(hairStyle)) p.hairStyle = hairStyle;
+  if (BOOTS.includes(boots)) p.boots = boots;
+}
+
+// Everything the phone needs to draw the Hero menu.
+export function view(p, day = today()) {
+  const { hero } = p;
+  const counts = p.day === day ? p.counts : {};
+  return {
+    name: p.name, color: p.color, hair: p.hair, skin: p.skin, hairStyle: p.hairStyle, boots: p.boots, loadout: p.loadout,
+    heroClass: hero.heroClass || 'Adventurer', level: hero.level,
+    xp: hero.xp, xpInto: hero.xp % XP_PER_LEVEL, xpPerLevel: XP_PER_LEVEL,
+    attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, hero.attributes[k] ?? 0])),
+    cooking: hero.professions?.cooking ?? 0, manaPool: hero.mana, maxMana: hero.maxMana,
+    activities: Object.entries(ACTIVITIES).map(([id, a]) => ({
+      id, label: a.label, kind: a.kind, grows: a.grows,
+      left: Math.max(0, (id === 'water' ? WATER_LIMIT : DAILY_LIMIT[a.kind]) - (counts[id === 'water' ? 'water' : a.kind] || 0)),
+    })),
+    log: p.log,
+    gear: GEAR.map((x) => ({ id: x.id, slot: x.slot, name: x.name, icon: x.icon, rarity: x.rarity, kind: x.kind, color: x.color, glow: !!x.glow, ...progress(x, hero), unlocked: isUnlocked(x, hero) })),
+    look: { tunics: TUNICS, hairs: HAIRS, skins: SKINS, hairStyles: HAIR_STYLES, boots: BOOTS },
+  };
+}
