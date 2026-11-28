@@ -46,7 +46,7 @@ test('meditation counts after a minute, and together when someone else joins', (
   circle.start('BBBBB', 'Danny');
   assert.deepEqual(circle.status('AAAAA').others, ['Danny']);
   t += MIN_MS;
-  assert.deepEqual(circle.finish('AAAAA'), { counted: true, withOthers: true });
+  assert.deepEqual(circle.finish('AAAAA'), { counted: true, withOthers: true, extra: {} });
   circle.start('CCCCC', 'Solo');
   t += 5_000;
   assert.equal(circle.finish('CCCCC').counted, false); // too short, no penalty

@@ -1,4 +1,4 @@
-// Meditate with the Sage: one minute of guided breathing, together with whoever else is in the circle.
+// Père Anselme's breath circle at Notre-Dame: one minute of guided breathing, together with whoever else is in the circle.
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
@@ -55,7 +55,7 @@ export default function Meditate({ t, f, server, code, name, onReward }) {
     scale.setValue(0.6);
     if (r?.counted) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      const msg = r.withOthers ? 'Calm shared. Wisdom and Charisma grow.' : 'Calm found. Wisdom grows.';
+      const msg = r.withOthers ? 'Calm shared. Intelligence, Charisma and Écus grow.' : 'Calm found. Intelligence grows.';
       setResult(msg);
       onReward?.(msg, r);
     } else {
@@ -83,7 +83,7 @@ export default function Meditate({ t, f, server, code, name, onReward }) {
       </View>
 
       <Text style={[styles.cue, { color: t.text, fontFamily: f.semi }]}>
-        {state === 'breathing' ? PHASES[phase][0] : state === 'done' ? 'Nicely done' : 'Sit with the Sage'}
+        {state === 'breathing' ? PHASES[phase][0] : state === 'done' ? 'Nicely done' : 'Sit with Père Anselme'}
       </Text>
       <Text style={[styles.small, styles.center, { color: t.muted, fontFamily: f.regular }]}>
         {state === 'breathing'

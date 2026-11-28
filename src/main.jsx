@@ -13,6 +13,7 @@ import { DemoModal } from './DemoModal.jsx';
 import { DungeonHud } from './DungeonHud.jsx';
 import { TownWorld } from './TownWorld.jsx';
 import { WorldMinimap } from './WorldMinimap.jsx';
+import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
 import { fxBus, isMuted, playFxSounds, setMuted, sfx } from './fx.js';
 
@@ -151,59 +152,13 @@ function QuestModal({ open, onClose, code, room }) {
         </div>
         <div className="rpg-quest-actions">
           <button type="button" disabled={busy} onClick={() => logCheckin('water', 'Hydration')}>💧 + Water (Mana)</button>
-          <button type="button" disabled={busy} onClick={() => logCheckin('meditate', 'Mindfulness')}>🧘 + Mind (WIS)</button>
+          <button type="button" disabled={busy} onClick={() => logCheckin('meditate', 'A calm minute')}>🧘 + Calm (INT)</button>
           <button type="button" disabled={busy} onClick={() => logCheckin('walk', 'Brisk Walk')}>👣 + Walk (DEX)</button>
-          <button type="button" disabled={busy} onClick={() => logCheckin('rest', 'Rest Day')}>🌙 + Rest (WIS)</button>
+          <button type="button" disabled={busy} onClick={() => logCheckin('sleep', 'Long Rest')}>🌙 + Rest (WIS)</button>
         </div>
+        <p className="rpg-status" style={{ opacity: 0.8 }}>Better together: meditate with Père Anselme at Notre-Dame, run with Coach Margaux at the Eiffel Tower, train with Maître Bastien at the Arc.</p>
         {status && <p className="rpg-status">{status}</p>}
       </div>
-    </div>
-  );
-}
-
-function GusDialogModal({ open, onClose }) {
-  const [text, setText] = useState('');
-  const [reply, setReply] = useState('Welcome to the Hearth & Kettle, traveler! Pull up a stool, hydrate, and tell me how your day is going.');
-  const [loading, setLoading] = useState(false);
-
-  if (!open) return null;
-
-  const ask = async (e) => {
-    e.preventDefault();
-    if (!text.trim() || loading) return;
-    // Hand keyboard focus back to the game so WASD/Space work without a click.
-    document.activeElement?.blur?.();
-    setLoading(true);
-    setReply('…');
-    try {
-      const r = await fetch('/api/npc', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
-      });
-      setReply((await r.json()).reply || 'Gus smiles warmly and slides you a mug of herbal tea.');
-    } catch {
-      setReply('Gus is busy with another guest, try again in a moment.');
-    } finally {
-      setLoading(false);
-    }
-    setText('');
-  };
-
-  return (
-    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="rpg-modal" onSubmit={ask}>
-        <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
-        <div className="rpg-modal-head">
-          <strong>🍺 Gus, Innkeeper of Hearth &amp; Kettle</strong>
-          <small>Tavern keeper &amp; friendly realm guide</small>
-        </div>
-        <p className="rpg-callout" style={{ borderLeftColor: '#f59e0b' }}>{reply}</p>
-        <div className="row">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask Gus anything…" maxLength={300} autoFocus />
-          <button type="submit" style={{ flex: 'none', padding: '10px 20px' }} disabled={loading}>Say</button>
-        </div>
-      </form>
     </div>
   );
 }
@@ -254,7 +209,7 @@ function useProgressToast(me) {
   return text;
 }
 
-// Town chat: talk to other players, and name Gus to get an answer from the innkeeper.
+// Town chat: talk to other players; name a townsperson (Gus, Anselme, Margaux, Bastien, Colette, Mo) and they answer.
 function ChatBox({ room }) {
   const [lines, setLines] = useState([]);
   const [text, setText] = useState('');
@@ -271,7 +226,7 @@ function ChatBox({ room }) {
       <div className="chat-log">
         {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
       </div>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Say hi, or ask Gus…" maxLength={140} aria-label="Chat" />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Say hi, or name Gus, Anselme, Margaux…" maxLength={140} aria-label="Chat" />
     </form>
   );
 }
@@ -286,9 +241,11 @@ function App() {
 
   const [room, setRoom] = useState(null);
   const [heroes, setHeroes] = useState({});
+  const [npcs, setNpcs] = useState({});
+  const [talkTo, setTalkTo] = useState('gus'); // which NPC the 'npc' modal is about
   const [dungeonRoom, setDungeonRoom] = useState(null);
   const [dungeonState, setDungeonState] = useState(null);
-  const [activeModal, setActiveModal] = useState(null); // null | 'hero' | 'dungeon' | 'quest' | 'stats' | 'demo' | 'gus' | 'quiz' | 'companion'
+  const [activeModal, setActiveModal] = useState(null); // null | 'hero' | 'dungeon' | 'quest' | 'stats' | 'demo' | 'npc' | 'shop' | 'quiz' | 'companion'
   const [emote, setEmote] = useState('');
   useEffect(() => {
     if (!emote) return;
@@ -636,6 +593,7 @@ function App() {
           next[id] = h.toJSON();
         });
         setHeroes(next);
+        setNpcs(s.npcs ? s.npcs.toJSON() : {});
       });
       setRoom(r);
       try {
@@ -687,11 +645,12 @@ function App() {
         ) : (
           <TownWorld
             heroes={heroes}
+            npcs={npcs}
             myId={room?.sessionId}
             myPosRef={myPosRef}
             onTap={room ? walkTo : undefined}
             onEnterDungeon={room ? () => { sfx('ui'); setActiveModal('dungeon'); } : undefined}
-            onTalkGus={room ? () => { sfx('ui'); setActiveModal('gus'); } : undefined}
+            onTalkNpc={room ? (id) => { sfx('ui'); setTalkTo(id); setActiveModal('npc'); } : undefined}
             yawRef={yawRef}
             localControl={localControl}
           />
@@ -703,7 +662,7 @@ function App() {
           <div className="login-overlay">
             <div className="rpg-login loading-card">
               <div className="spinner" />
-              <p>Entering Emerald Vale…</p>
+              <p>Entering Lutèce…</p>
             </div>
           </div>
         ) : (
@@ -770,6 +729,7 @@ function App() {
               <div className="unit-stats">
                 <span>👣 {(mine?.steps ?? 0).toLocaleString()}</span>
                 <span>💧 {mine?.mana ?? 0} Mana</span>
+                <span title="Écus: earned in the Catacombs and by doing things together">🪙 {mine?.ecus ?? 0}</span>
                 <button
                   type="button"
                   className="mini-chip water"
@@ -838,9 +798,9 @@ function App() {
                 <span className="hb-icon">🛡️</span>
                 <span className="hb-lbl">Roster</span>
               </button>
-              <button type="button" className={`hb-btn${activeModal === 'gus' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('gus'); }}>
-                <span className="hb-icon">🍺</span>
-                <span className="hb-lbl">Gus</span>
+              <button type="button" className={`hb-btn${activeModal === 'shop' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('shop'); }}>
+                <span className="hb-icon">🛍️</span>
+                <span className="hb-lbl">Boutique</span>
               </button>
               <button type="button" className={`hb-btn${activeModal === 'quiz' ? ' active' : ''}`} onClick={() => { sfx('ui'); setActiveModal('quiz'); }}>
                 <span className="hb-icon">🧠</span>
@@ -859,7 +819,8 @@ function App() {
           <QuestModal open={activeModal === 'quest'} onClose={() => setActiveModal(null)} code={code} room={room} />
           <StatsModal open={activeModal === 'stats'} onClose={() => setActiveModal(null)} profile={profile} heroes={heroes} />
           <DemoModal open={activeModal === 'demo'} onClose={() => setActiveModal(null)} />
-          <GusDialogModal open={activeModal === 'gus'} onClose={() => setActiveModal(null)} />
+          {activeModal === 'npc' && <NpcModal key={talkTo} id={talkTo} live={npcs[talkTo]} code={code} onClose={() => setActiveModal(null)} onOpen={setActiveModal} />}
+          {activeModal === 'shop' && <ShopModal code={code} heroes={heroes} myId={room.sessionId} onClose={() => setActiveModal(null)} />}
           <TownQuizModal open={activeModal === 'quiz'} onClose={() => setActiveModal(null)} code={code} />
           <CompanionModal open={activeModal === 'companion'} onClose={() => setActiveModal(null)} code={code} linked={Boolean(mine?.linked)} onBind={bindCode} />
 

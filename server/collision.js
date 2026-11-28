@@ -17,13 +17,11 @@ export const PLATFORMS = [
   // Heartstone Plaza Fountain tiers
   { type: 'circle', x: 0, z: 0, r: 1.85, y: 0.72 },
   { type: 'circle', x: 0, z: 0, r: 0.85, y: 1.82 },
-  // Sage's Whispering Sanctuary dais
-  { type: 'circle', x: -6, z: 2, r: 2.9, y: 0.16 },
   // Tavern climb route: barrels -> awning -> tavern roof
   { type: 'circle', x: -1.65, z: -4.85, r: 0.85, y: 0.82 },
   { type: 'box', x: 0, z: -4.82, hw: 1.0, hd: 0.6, y: 2.08 },
   { type: 'box', x: 0, z: -7, hw: 2.6, hd: 2.05, y: 3.15 },
-  // Sunspire Watchtower spiral stone ledges -> battlement balcony
+  // Alan HQ balconies -> roof terrace
   { type: 'box', x: -16, z: -12.2, hw: 1.15, hd: 0.9, y: 1.25 },
   { type: 'box', x: -13.1, z: -15, hw: 0.9, hd: 1.15, y: 2.75 },
   { type: 'box', x: -16, z: -17.8, hw: 1.15, hd: 0.9, y: 4.35 },
@@ -31,10 +29,7 @@ export const PLATFORMS = [
   // Market stall canopies
   { type: 'box', x: -11, z: -10, hw: 1.6, hd: 1.1, y: 2.62 },
   { type: 'box', x: -15.5, z: -8.5, hw: 1.6, hd: 1.1, y: 2.62 },
-  // Ember Forge crate step & roof
-  { type: 'box', x: 18.2, z: 6.2, hw: 0.85, hd: 0.85, y: 1.05 },
-  { type: 'box', x: 21, z: 7, hw: 2.6, hd: 2.0, y: 3.18 },
-  // Ancient Moonstone Ruins levitating parkour slabs
+  // Ruines de Lutèce levitating parkour slabs
   { type: 'box', x: 20.4, z: 24, hw: 1.1, hd: 1.1, y: 1.25 },
   { type: 'box', x: 24, z: 20.4, hw: 1.1, hd: 1.1, y: 2.65 },
   { type: 'box', x: 27.6, z: 24, hw: 1.1, hd: 1.1, y: 4.05 },
@@ -59,28 +54,38 @@ export const OBSTACLES = [
   { type: 'circle', x: 4.5, z: 3.2, r: 0.45 },
   { type: 'circle', x: -4.5, z: -3.2, r: 0.45 },
   { type: 'circle', x: 4.5, z: -3.2, r: 0.45 },
-  // Sunspire Watchtower & Market Stalls (NW)
-  { type: 'circle', x: -16, z: -15, r: 2.3, topY: 5.85 }, // watchtower base
+  // Alan HQ & Marché stalls (NW)
+  { type: 'circle', x: -16, z: -15, r: 2.4, topY: 5.85 }, // Alan HQ tower
   { type: 'box', x: -11, z: -10, hw: 1.6, hd: 1.1, topY: 2.62 }, // market stall 1
   { type: 'box', x: -15.5, z: -8.5, hw: 1.6, hd: 1.1, topY: 2.62 }, // market stall 2
-  // Blacksmith Forge & Training Yard (E)
-  { type: 'box', x: 21, z: 7, hw: 2.5, hd: 1.9, topY: 3.18 }, // forge building
+  // Arc de Triomphe piers & strength yard (E)
+  { type: 'box', x: 19.8, z: 7, hw: 0.9, hd: 1.5 },
+  { type: 'box', x: 24.2, z: 7, hw: 0.9, hd: 1.5 },
+  { type: 'box', x: 21, z: 11.6, hw: 0.8, hd: 0.25 }, // squat rack
   { type: 'circle', x: 16.5, z: 10.5, r: 0.6 }, // training dummy 1
   { type: 'circle', x: 18.5, z: 11.5, r: 0.6 }, // training dummy 2
-  // Ancient Moonstone Ruins (SE)
+  // Eiffel Tower legs (W)
+  ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([sx, sz]) => ({ type: 'circle', x: -33 + sx * 3.1, z: 2 + sz * 3.1, r: 0.75 })),
+  // Notre-Dame (S of the Seine)
+  { type: 'box', x: 6, z: 34.25, hw: 3.1, hd: 5.25 },
+  // Louvre pyramid, small pyramids & Morris column (NE)
+  { type: 'box', x: 20, z: -16, hw: 2.35, hd: 2.35 },
+  { type: 'circle', x: 15.7, z: -16, r: 0.7 },
+  { type: 'circle', x: 24.3, z: -16, r: 0.7 },
+  { type: 'circle', x: 20, z: -20.3, r: 0.7 },
+  { type: 'circle', x: 16.4, z: -11.2, r: 0.65 },
+  // Canal Saint-Martin by Alan HQ, crossed by the footbridge at z -16..-14
+  { type: 'box', x: -22.5, z: -23, hw: 1.1, hd: 7 },
+  { type: 'box', x: -22.5, z: -10, hw: 1.1, hd: 4 },
+  // Ruines de Lutèce (SE)
   { type: 'circle', x: 24, z: 24, r: 1.5 }, // central obelisk pedestal
-  // Campfire Glade (W)
-  { type: 'circle', x: -24, z: 14, r: 1.1 }, // campfire ring
-  { type: 'box', x: -27.5, z: 12.5, hw: 1.6, hd: 1.4 }, // adventurer tent
-  // Cottage in the East Woods
-  { type: 'box', x: 20, z: -16, hw: 2.3, hd: 1.9 },
   // Original & expanded trees (trunks)
   ...[
     [-10, -4], [9, -8], [-7, 9], [11, 6],
     [3, 12], [-13, 3], [13, -2], [-4, -12],
-    [-22, -6], [-26, -18], [-8, -22], [6, -20], [16, -24], [28, -10],
-    [30, 2], [32, 16], [14, 28], [-12, 26], [-28, 4], [-34, -10],
-    [-20, 28], [4, 34], [34, -22], [-32, 24], [38, 10], [-38, -2],
+    [-26, -18], [-8, -22], [6, -20], [16, -24], [28, -10],
+    [30, 2], [32, 16], [14, 28], [-12, 26], [-34, -10],
+    [-20, 28], [34, -22], [-32, 24], [38, 10], [-38, -2],
     [12, -32], [-16, -32], [28, 34], [-26, -30], [40, -14], [-40, 14],
   ].map(([x, z]) => ({ type: 'circle', x, z, r: 0.85 })),
   // Boulders (climbable!)

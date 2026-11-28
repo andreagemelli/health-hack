@@ -2,31 +2,38 @@ import { useEffect, useState } from 'react';
 import { TOWN_RADIUS } from '../server/collision.js';
 
 export const WORLD_POIS = [
-  { id: 'plaza', name: 'Heartstone Plaza', x: 0, z: 0, icon: '⛲', color: '#38bdf8' },
-  { id: 'tavern', name: 'Hearth & Kettle Tavern', x: 0, z: -7, icon: '🍺', color: '#f59e0b' },
-  { id: 'dungeon', name: 'Arcane Dungeon Gate', x: 7.5, z: -3.5, icon: '⚔️', color: '#a855f7' },
-  { id: 'sage', name: 'Whispering Sanctuary', x: -6, z: 2, icon: '🧘', color: '#818cf8' },
-  { id: 'market', name: 'Sunspire Watch & Market', x: -14, z: -12, icon: '🏰', color: '#f472b6' },
-  { id: 'forge', name: 'Ember Forge & Yard', x: 21, z: 7, icon: '⚒️', color: '#fb923c' },
-  { id: 'bridge', name: 'Azure River Bridge', x: 0, z: 18, icon: '🌉', color: '#2dd4bf' },
-  { id: 'ruins', name: 'Moonstone Ruins', x: 24, z: 24, icon: '💎', color: '#22d3ee' },
-  { id: 'camp', name: 'Campfire Glade', x: -24, z: 14, icon: '🔥', color: '#fbbf24' },
+  { id: 'plaza', name: 'Place de la Fontaine', x: 0, z: 0, icon: '⛲', color: '#38bdf8' },
+  { id: 'cafe', name: 'Café du Chaudron (Gus)', x: 0, z: -7, icon: '☕', color: '#f59e0b' },
+  { id: 'dungeon', name: 'Les Catacombes', x: 7.5, z: -3.5, icon: '💀', color: '#a855f7' },
+  { id: 'notredame', name: 'Notre-Dame · breath circle', x: 6, z: 31, icon: '🕯️', color: '#818cf8' },
+  { id: 'eiffel', name: 'Eiffel Tower · Run Club', x: -28, z: 2, icon: '🗼', color: '#f97316' },
+  { id: 'arc', name: 'Arc de Triomphe · strength', x: 22, z: 7, icon: '🏋️', color: '#fb923c' },
+  { id: 'louvre', name: 'Louvre Boutique', x: 20, z: -16, icon: '🛍️', color: '#f472b6' },
+  { id: 'alan', name: 'Alan HQ · Quests', x: -16, z: -15, icon: '💜', color: '#7c74ff' },
+  { id: 'bridge', name: 'Pont sur la Seine', x: 0, z: 18, icon: '🌉', color: '#2dd4bf' },
+  { id: 'ruins', name: 'Ruines de Lutèce', x: 24, z: 24, icon: '🏛️', color: '#22d3ee' },
+];
+
+const ZONES = [
+  ['Café du Chaudron', 0, -7, 5],
+  ['Les Catacombes', 7.5, -3.5, 4.5],
+  ['Notre-Dame', 6, 31, 9],
+  ['Champ de Mars', -27, 2, 10],
+  ['Arc de Triomphe', 22, 7, 8],
+  ['Louvre', 20, -16, 8],
+  ['Alan HQ & Canal Saint-Martin', -18, -15, 8],
+  ['Ruines de Lutèce', 24, 24, 9],
+  ['Place de la Fontaine', 0, 0, 9.5],
 ];
 
 export function getZoneName(x, z) {
-  if (Math.hypot(x - 0, z - -7) < 6) return 'Hearth & Kettle Tavern';
-  if (Math.hypot(x - 7.5, z - -3.5) < 5.5) return 'Arcane Dungeon Gate';
-  if (Math.hypot(x - -6, z - 2) < 5.5) return 'Whispering Sanctuary';
-  if (Math.hypot(x - -14, z - -12) < 10) return 'Sunspire Watch & Market';
-  if (Math.hypot(x - 21, z - 7) < 10) return 'Ember Forge & Training Yard';
-  if (Math.hypot(x - 24, z - 24) < 10) return 'Ancient Moonstone Ruins';
-  if (Math.hypot(x - -24, z - 14) < 9) return 'Campfire Glade';
-  if (z > 13 && z < 32 && x > -22 && x < 14) return 'Azure River & Falls';
-  if (Math.hypot(x, z) < 9.5) return 'Heartstone Plaza';
-  if (z < -16) return 'Northern Pine Highlands';
-  if (x > 24) return 'Eastern Timberlands';
-  if (x < -24) return 'Western Whispering Woods';
-  return 'Emerald Vale';
+  const hit = ZONES.find(([, zx, zz, r]) => Math.hypot(x - zx, z - zz) < r);
+  if (hit) return hit[0];
+  if (z > 13 && z < 32 && x > -24 && x < 14) return 'Quais de Seine';
+  if (z < -16) return 'Montmartre boulevards';
+  if (x > 24) return 'Rive droite';
+  if (x < -24) return 'Rive gauche';
+  return 'Lutèce, fantasy Paris';
 }
 
 export function WorldMinimap({ heroes, myId, myPosRef, yawRef, onNavigate }) {
