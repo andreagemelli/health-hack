@@ -55,5 +55,7 @@ export function createCircle({ now = () => Date.now(), minMs = MIN_MS } = {}) {
 // Steps grow the Hero at milestones of the day's total, so walking counts without rewarding raw volume:
 // each milestone is one "walk" activity, and the daily activity cap still applies on top.
 export const STEP_MILESTONE = 2_500;
+export const STRIDE = 250; // every 250 steps: a little XP and a cheer in town
+export const strides = (prevSteps, steps) => Math.max(0, Math.floor(steps / STRIDE) - Math.floor(prevSteps / STRIDE));
 export const stepMilestones = (prevSteps, steps) =>
   Math.max(0, Math.floor(steps / STEP_MILESTONE) - Math.floor(prevSteps / STEP_MILESTONE));
