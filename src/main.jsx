@@ -5,6 +5,7 @@ import { Html } from '@react-three/drei';
 import { Client } from '@colyseus/sdk';
 import { resolveCollision } from '../server/collision.js';
 import { DungeonArena } from './DungeonArena.jsx';
+import { DemoModal } from './DemoModal.jsx';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = ['#6fa8dc', '#e06666', '#93c47d', '#f6b26b', '#8e7cc3', '#ffd966'];
@@ -889,6 +890,7 @@ function App() {
           </div>
           <QuestHud heroName={name || 'Hero'} />
           <button className="dungeon-btn" onClick={enterDungeon}>⚔️ Enter Co-op Dungeon</button>
+          <DemoModal />
           <Npc />
         </>
       )}
