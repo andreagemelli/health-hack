@@ -807,6 +807,48 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 }
 .pick-icon { display: grid; place-items: center; color: var(--accent); }
 
+/* ---------- First-Time Onboarding Guide & 3D Quest Markers ---------- */
+.quest-highlight {
+  border: 2px solid #f59e0b !important;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.35), 0 6px 18px rgba(29, 27, 58, 0.25) !important;
+}
+.quest-bang {
+  position: absolute; top: -16px; right: -12px;
+  width: 24px; height: 24px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: linear-gradient(135deg, #facc15, #f59e0b);
+  color: #1d1b3a; font-size: 0.92rem; font-weight: 900; line-height: 1;
+  border: 2px solid #fff;
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.55);
+  animation: questBob 1.1s ease-in-out infinite;
+}
+@keyframes questBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+
+.intro-guide {
+  position: fixed; top: 96px; left: 14px; z-index: 9;
+  width: min(312px, calc(100vw - 28px)); box-sizing: border-box;
+  background: var(--surface); color: var(--ink);
+  border: 2px solid #f59e0b; border-radius: 20px; padding: 13px 15px;
+  box-shadow: 0 12px 30px rgba(29, 27, 58, 0.22);
+  display: flex; flex-direction: column; gap: 7px;
+  animation: pop 0.24s ease-out;
+}
+.intro-guide-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.intro-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+  border-radius: 999px; padding: 2px 10px; font-size: 0.72rem; font-weight: 900;
+}
+.intro-skip {
+  background: transparent; color: var(--ink-dim); padding: 2px 8px;
+  font-size: 0.74rem; font-weight: 700; border-radius: 999px;
+}
+.intro-skip:hover { background: var(--soft); color: var(--accent); filter: none; }
+.intro-guide strong { font-size: 0.96rem; font-weight: 800; color: var(--ink); }
+.intro-guide p { margin: 0; font-size: 0.81rem; line-height: 1.4; color: var(--ink-dim); }
+.intro-actions { display: flex; gap: 8px; margin-top: 2px; }
+.intro-actions button { flex: 1; padding: 8px 12px; font-size: 0.8rem; }
+.intro-npc-callout { background: #fef9e7; border-left-color: #f59e0b; color: var(--ink); font-size: 0.84rem; line-height: 1.4; }
 /* ---------- Co-op Dungeon Lobby & In-Run Invite ---------- */
 .coop-box {
   display: flex; flex-direction: column; gap: 8px;
@@ -931,3 +973,8 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 .invite-banner-btns { display: flex; gap: 6px; flex: none; }
 
 .minimap-river { left: -8%; width: 116%; transform: rotate(8.5deg); }
+/* ---------- GUI Audit Polish (viewport bounds, range inputs, contrast) ---------- */
+.menu { max-height: calc(100vh - 32px); }
+.demo-range { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.biome-warn { background: rgba(0, 0, 0, 0.34); padding: 2px 8px; border-radius: 999px; color: #fef08a; }
+.shop-item button:disabled { background: rgba(29, 27, 58, 0.1); color: #475569; opacity: 1; }

@@ -70,7 +70,6 @@ Terms are defined in `GLOSSARY.md`; the big decisions are in `docs/adr/` (0002 s
 
 **Data.** The Thryve dataset is loaded into the app's database at runtime by a seed script run from a laptop. It never goes into git or the Docker image. The database is wiped after the event.
 
-**Open:**
-- How the Companion is built: which platform first, and whether data goes direct from the health store, through the Thryve SDK, or through a no-code push app. Research is running.
-- The demo script, parked.
-- The name.
+**Built since** (see `README.md` for the full tour): the Companion runs in Expo Go on iPhone and Android (steps from the phone's sensor, Apple Watch through an iOS Shortcut), the town became Lutèce with habit-owning townsfolk and Écus (ADR 0004), Heroes are rigged KayKit characters, and co-op dungeons, friends and chat are in.
+
+**Open:** the demo script; the final name ("Health Hack Town" for now).

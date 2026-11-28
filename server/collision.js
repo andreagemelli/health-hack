@@ -8,8 +8,8 @@ const RIVER_HALF_W = 3.25;
 // Climbable 3D platforms (bridges, fountain tiers, roofs, parkour ledges, river stepping stones)
 export const PLATFORMS = [
   // Walkable Parisian limestone bridges across the Seine (Pont de Lutèce & Pont de l'Est)
-  { type: 'box', x: 0, z: 18.5, hw: 1.75, hd: 4.1, y: 0.48 },
-  { type: 'box', x: 20, z: 21.5, hw: 1.75, hd: 4.1, y: 0.48 },
+  { type: 'box', x: 0, z: 18.5, hw: 1.75, hd: 4.2, y: 0.48 },
+  { type: 'box', x: 20, z: 21.5, hw: 1.75, hd: 4.2, y: 0.48 },
   // River stepping-stone pillars (parkour river crossing)
   { type: 'circle', x: 6.2, z: 19.4, r: 1.05, y: 0.85 },
   { type: 'circle', x: 9.2, z: 19.9, r: 1.05, y: 1.65 },

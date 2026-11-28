@@ -19,7 +19,7 @@ import { NPCS, GATHERINGS } from './paris.js';
 import { buy, give } from './shop.js';
 import { createQuiz } from './quiz.js';
 import { createCircle, stepMilestones, strides } from './meditation.js';
-import { buildSyntheticHeroes, loadSyntheticFromDir, parseWearableProfiles } from './synthetic.js';
+import { buildSyntheticHeroes, loadSyntheticFromDir, parseWearableProfiles, seedAuth } from './synthetic.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -183,9 +183,6 @@ app.post('/api/friends/cheer', (req, res) => {
   }
   const line = CHEER_LINES[Math.floor(Math.random() * CHEER_LINES.length)];
   const delivered = town?.notifyUser(target, 'friend_event', { kind: 'cheer', from: user.username, text: line }) ?? false;
-  // Cheering a friend counts as a gentle social check-in (+CHA, daily-capped)
-  const myCode = codeByUser.get(user.username.toLowerCase());
-  if (myCode) reward(myCode, 'social');
   res.json({ ok: true, delivered, text: line });
 });
 
@@ -529,11 +526,8 @@ const seedSummary = () => ({
 
 app.get('/api/seed/synthetic', (_req, res) => res.json(seedSummary()));
 app.post('/api/seed/synthetic', express.json({ limit: '2mb' }), (req, res) => {
-  const expected = process.env.SEED_TOKEN || '';
-  if (expected) {
-    const auth = String(req.headers.authorization || '');
-    if (auth !== `Bearer ${expected}`) return res.status(401).json({ error: 'unauthorized' });
-  }
+  const auth = seedAuth(req.headers.authorization, process.env.SEED_TOKEN);
+  if (auth !== 'ok') return res.status(auth === 'disabled' ? 503 : 401).json({ error: auth === 'disabled' ? 'seeding disabled: SEED_TOKEN not set' : 'unauthorized' });
   const raw = req.body?.profiles ?? req.body?.csv ?? req.body;
   const parsed = parseWearableProfiles(raw);
   if (parsed.length === 0) return res.status(400).json({ error: 'no wearable profiles found in payload' });

@@ -4,7 +4,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { Hero } from './Hero.jsx';
 import { BeerStein, FlowerLotus, Skull, Sword } from '@phosphor-icons/react';
-import { AlanHq, ArcDeTriomphe, Canal, ChampDeMars, EiffelTower, LouvrePyramid, NotreDame, ParisSkyline, SacreCoeur, Townsfolk } from './ParisLandmarks.jsx';
+import { AlanHq, ArcDeTriomphe, Canal, ChampDeMars, EiffelTower, LouvrePyramid, NotreDame, ParisSkyline, QuestMarker3D, SacreCoeur, Townsfolk } from './ParisLandmarks.jsx';
 
 // ---------- Procedural Canvas Textures (Zero external assets, painterly MMORPG feel) ----------
 export function makeGrassTexture() {
@@ -583,7 +583,7 @@ function HearthTavern() {
 }
 
 // ---------- Arcane Dungeon Portal (Runic Arch + Orbiting Shards + Braziers) ----------
-function DungeonPortal({ onEnter }) {
+function DungeonPortal({ onEnter, highlighted = false }) {
   const ring = useRef();
   const shards = useRef();
   useFrame(({ clock }) => {
@@ -638,8 +638,12 @@ function DungeonPortal({ onEnter }) {
         </group>
       ))}
       <pointLight position={[0, 1.7, 0.9]} color="#a855f7" intensity={7} distance={10} />
+      {highlighted && <QuestMarker3D y={4.45} />}
       <Html zIndexRange={[3, 0]} position={[0, 3.75, 0]} center>
-        <div className="world-tag portal-tag" onClick={() => onEnter?.()}><Skull size={13} weight="fill" /> Les Catacombes · Dungeons</div>
+        <div className={`world-tag portal-tag${highlighted ? ' quest-highlight' : ''}`} onClick={() => onEnter?.()}>
+          {highlighted && <span className="quest-bang" aria-hidden="true">!</span>}
+          <Skull size={13} weight="fill" /> Les Catacombes · Dungeons
+        </div>
       </Html>
     </group>
   );
@@ -1089,7 +1093,7 @@ const FLOWER_PATCHES = [
   [1.5, 25.5, '#c084fc'], [10.5, 25.5, '#c084fc'], [18.5, 24, '#facc15'], [29.5, 24, '#f472b6'],
 ];
 
-export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon, onTalkNpc, yawRef, localControl }) {
+export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon, onTalkNpc, yawRef, localControl, introStep = -1 }) {
   const downPos = useRef(null);
   const grassTex = useMemo(() => makeGrassTexture(), []);
   const cobbleTex = useMemo(() => makeCobbleTexture(), []);
@@ -1165,7 +1169,7 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
       ))}
       <HearthTavern />
       <ParisianStreetFurniture />
-      <DungeonPortal onEnter={onEnterDungeon} />
+      <DungeonPortal onEnter={onEnterDungeon} highlighted={introStep === 2} />
       <MarketStalls />
       <AzureRiverAndBridge />
       <MoonstoneRuins />
@@ -1180,7 +1184,7 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
       <Canal />
       <SacreCoeur />
       <ParisSkyline />
-      <Townsfolk npcs={npcs} onTalk={onTalkNpc} />
+      <Townsfolk npcs={npcs} onTalk={onTalkNpc} highlightNpc={introStep === 0 ? 'gus' : introStep === 1 ? 'mo' : null} />
 
       {/* Stylized Boulevard & Park Trees */}
       {TREE_LIST.map(([x, z, s, kind]) => (

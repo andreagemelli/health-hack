@@ -17,7 +17,7 @@ import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
 import { FriendsModal } from './FriendsModal.jsx';
 import { fxBus, isMuted, playFxSounds, setMuted, sfx, cheerBus } from './fx.js';
-import { BeerStein, Brain, ChartBar, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
+import { BeerStein, Brain, ChartBar, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, Question, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = TUNICS;
@@ -119,20 +119,20 @@ function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
           <strong><Target size={20} weight="fill" /> Today&apos;s Real-Life Quest</strong>
           <small>Stats grow strictly from real-life habits synced via your Companion phone</small>
         </div>
-        <div className="rpg-callout" style={{ borderLeftColor: 'var(--ok)' }}>
-          <div style={{ fontWeight: 800, color: 'var(--ink)' }}>Just-Right Tier: {tier}</div>
-          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-dim)' }}>{tierCopy}</p>
+        <div className="rpg-callout" style={{ borderLeftColor: '#34d399' }}>
+          <div style={{ fontWeight: 700 }}>Just-Right Tier: {tier}</div>
+          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', opacity: 0.85 }}>{tierCopy}</p>
         </div>
-        <div className="rpg-stat-card" style={{ background: '#fff' }}>
-          <div className="rpg-stat-top" style={{ alignItems: 'center' }}>
-            <span>📱 Companion Pairing Code</span>
-            <b className="npc-power-badge" style={{ fontSize: '0.92rem', letterSpacing: '0.14em' }}>{code}</b>
+        <div className="rpg-stat-card">
+          <div className="rpg-stat-top">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><DeviceMobile size={15} weight="fill" /> Companion Pairing Code</span>
+            <b style={{ color: 'var(--accent)', letterSpacing: '0.12em' }}>{code}</b>
           </div>
           <small>Log real workouts (STR/DEX/CON), sleep (WIS), hydration (Mana), and meals (Cooking) on the Companion app — then spend your power in the Catacombs!</small>
         </div>
         <div className="row">
-          <button type="button" onClick={onOpenCompanion}>Link / Switch Phone Code</button>
-          <button type="button" className="ghost" onClick={onClose}>Back to Lutèce</button>
+          <button type="button" onClick={onOpenCompanion}>Companion Code</button>
+          <button type="button" className="coop-btn" onClick={onClose} style={{ justifyContent: 'center' }}>Back to Lutèce</button>
         </div>
       </div>
     </div>
@@ -202,7 +202,7 @@ function ChatBox({ room }) {
       <div className="chat-log">
         {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
       </div>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Chat, or name Gus, Margaux, Colette…" maxLength={140} aria-label="Chat" />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Chat, or name Gus, Anselme…" maxLength={140} aria-label="Chat" />
     </form>
   );
 }
@@ -222,6 +222,7 @@ function App() {
   const [dungeonRoom, setDungeonRoom] = useState(null);
   const [dungeonState, setDungeonState] = useState(null);
   const [activeModal, setActiveModal] = useState(null); // null | 'hero' | 'dungeon' | 'quest' | 'stats' | 'demo' | 'npc' | 'shop' | 'quiz' | 'companion'
+  const [introStep, setIntroStep] = useState(-1); // -1 = done/off, 0 = Meet Gus, 1 = Companion Phone, 2 = Les Catacombes
   const [emote, setEmote] = useState('');
   useEffect(() => {
     if (!emote) return;
@@ -593,6 +594,15 @@ function App() {
         setNpcs(s.npcs ? s.npcs.toJSON() : {});
       });
       setRoom(r);
+      const introKey = `hh_intro_done_${heroName.toLowerCase()}`;
+      if (e && authMode === 'register') {
+        try { localStorage.removeItem(introKey); } catch {}
+        setIntroStep(0);
+      } else {
+        try {
+          if (!localStorage.getItem(introKey)) setIntroStep(0);
+        } catch {}
+      }
       try {
         localStorage.setItem('health_hack_hero', JSON.stringify({
           name: heroName, color: heroColor, model: heroModel, head: heroHead, cape: heroCape,
@@ -666,6 +676,22 @@ function App() {
     room?.send('move', target);
   };
 
+  const finishIntro = (celebrate = false) => {
+    setIntroStep(-1);
+    const key = (mine?.name || name || 'hero').toLowerCase();
+    try { localStorage.setItem(`hh_intro_done_${key}`, '1'); } catch {}
+    if (celebrate) {
+      setFlashMsg("You're all set! Explore Lutèce or dive into Les Catacombes.");
+      setTimeout(() => setFlashMsg(''), 4200);
+    }
+  };
+
+  const openModal = (next) => {
+    setActiveModal(next);
+    if (next === 'companion' && introStep >= 0 && introStep <= 1) setIntroStep(2);
+    if (next === 'dungeon' && introStep === 2) finishIntro(true);
+  };
+
   const inDungeon = Boolean(dungeonRoom && dungeonState);
   const heroClass = mine?.heroClass || starterHero?.heroClass || 'Adventurer';
   const xpPct = ((mine?.xp ?? 0) % XP_PER_LEVEL);
@@ -694,10 +720,11 @@ function App() {
             myId={room?.sessionId}
             myPosRef={myPosRef}
             onTap={room ? walkTo : undefined}
-            onEnterDungeon={room ? () => { sfx('ui'); setActiveModal('dungeon'); } : undefined}
-            onTalkNpc={room ? (id) => { sfx('ui'); setTalkTo(id); setActiveModal('npc'); } : undefined}
+            onEnterDungeon={room ? () => { sfx('ui'); openModal('dungeon'); } : undefined}
+            onTalkNpc={room ? (id) => { sfx('ui'); setTalkTo(id); openModal('npc'); } : undefined}
             yawRef={yawRef}
             localControl={localControl}
+            introStep={introStep}
           />
         )}
       </Canvas>
@@ -778,7 +805,7 @@ function App() {
                 <button
                   type="button"
                   className={`mini-chip${mine?.linked ? ' linked' : ''}`}
-                  onClick={() => setActiveModal('companion')}
+                  onClick={() => openModal('companion')}
                   title="Pair Companion phone to sync real-life workouts, sleep & water"
                 >
                   <DeviceMobile size={12} weight="fill" /> {code}
@@ -787,9 +814,52 @@ function App() {
             </div>
           </div>
 
+          {/* New-Player Onboarding Guide (3 quick steps with 3D golden ! markers) */}
+          {introStep >= 0 && (
+            <div className="intro-guide" role="region" aria-label="Welcome guide">
+              <div className="intro-guide-top">
+                <span className="intro-badge">! Welcome Guide · {introStep + 1}/3</span>
+                <button type="button" className="intro-skip" onClick={() => finishIntro(false)}>Skip</button>
+              </div>
+              {introStep === 0 && (
+                <>
+                  <strong>Meet Gus at Café du Chaudron</strong>
+                  <p>Follow the golden <b>!</b> above Gus and click him to learn how your real-life habits power your Hero.</p>
+                  <div className="intro-actions">
+                    <button type="button" onClick={() => { walkTo({ x: 2.6, z: -3.2 }); }}>Walk to Gus</button>
+                    <button type="button" className="ghost" onClick={() => { setTalkTo('gus'); openModal('npc'); }}>Talk Now</button>
+                  </div>
+                </>
+              )}
+              {introStep === 1 && (
+                <>
+                  <strong>Link Your Companion Phone</strong>
+                  <p>Your Hero&apos;s stats never grow from clicking buttons here — they sync from real-life steps, sleep, water &amp; workouts on your phone.</p>
+                  <div className="intro-actions">
+                    <button type="button" onClick={() => openModal('companion')}>View Pairing Code</button>
+                    <button type="button" className="ghost" onClick={() => setIntroStep(2)}>Next</button>
+                  </div>
+                </>
+              )}
+              {introStep === 2 && (
+                <>
+                  <strong>Discover Les Catacombes</strong>
+                  <p>Bring your real-life strength into co-op Dungeons! Click the glowing portal with the golden <b>!</b> or press <kbd>M</kbd>.</p>
+                  <div className="intro-actions">
+                    <button type="button" onClick={() => openModal('dungeon')}>Open Dungeons</button>
+                    <button type="button" className="ghost" onClick={() => finishIntro(true)}>Finish Tour</button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* Top-Right Interactive Minimap + Zone + System Buttons */}
           <div className="top-right-hud">
             <div className="sys-btns">
+              <button type="button" className="rpg-icon-btn" onClick={() => { sfx('ui'); setIntroStep(0); }} aria-label="Replay welcome tour" title="Welcome guide">
+                <Question size={18} weight="bold" />
+              </button>
               <button type="button" className="rpg-icon-btn" onClick={toggleMute} aria-label={muted ? 'Unmute' : 'Mute'} title={muted ? 'Unmute' : 'Mute'}>
                 {muted ? <SpeakerSlash size={18} weight="bold" /> : <SpeakerHigh size={18} weight="bold" />}
               </button>
@@ -821,7 +891,7 @@ function App() {
                 <span className="hb-lbl">Hero</span>
                 <kbd>C</kbd>
               </button>
-              <button type="button" className="hb-btn primary" onClick={() => { sfx('ui'); setActiveModal('dungeon'); }}>
+              <button type="button" className="hb-btn primary" onClick={() => { sfx('ui'); openModal('dungeon'); }}>
                 <span className="hb-icon"><Sword size={22} weight="fill" /></span>
                 <span className="hb-lbl">Dungeons</span>
                 <kbd>M</kbd>
@@ -877,8 +947,15 @@ function App() {
               live={npcs[talkTo]}
               hero={mine}
               code={code}
-              onClose={() => setActiveModal(null)}
-              onOpen={setActiveModal}
+              isIntro={introStep === 0 && talkTo === 'gus'}
+              onClose={() => {
+                setActiveModal(null);
+                if (introStep === 0 && talkTo === 'gus') setIntroStep(1);
+              }}
+              onOpen={(m) => {
+                if (introStep === 0 && talkTo === 'gus') setIntroStep(1);
+                openModal(m);
+              }}
               onEmote={setEmote}
             />
           )}

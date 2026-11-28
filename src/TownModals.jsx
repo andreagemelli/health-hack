@@ -72,7 +72,7 @@ function Gathering({ id, code, onStatus }) {
 
 // Rich, lore-accurate NPC interactions: NO in-game stat farming buttons!
 // Real-life workouts, hydration, cooking, and sleep come strictly from the Companion phone / wearable.
-export function NpcModal({ id, live, hero, code, onClose, onOpen, onEmote }) {
+export function NpcModal({ id, live, hero, code, isIntro = false, onClose, onOpen, onEmote }) {
   const def = NPCS[id];
   const [history, setHistory] = useState(() => [{ who: 'npc', text: def.lines[0] }]);
   const [text, setText] = useState('');
@@ -141,11 +141,17 @@ export function NpcModal({ id, live, hero, code, onClose, onOpen, onEmote }) {
           <small>{def.title}{live?.doing ? ` · ${live.doing}` : ''}</small>
         </div>
 
+        {isIntro && (
+          <div className="rpg-callout intro-npc-callout">
+            <b>Welcome to Lutèce, Hero!</b> Your stats never come from clicking buttons in town — they grow strictly from your real-life steps, sleep, water, meals &amp; workouts synced from the Companion phone. Bring that power to Les Catacombes!
+          </div>
+        )}
+
         {appraisal && (
-          <div className="rpg-stat-card" style={{ borderColor: def.color, background: '#fff' }}>
-            <div className="rpg-stat-top" style={{ flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+          <div className="rpg-stat-card" style={{ borderColor: def.color }}>
+            <div className="rpg-stat-top">
               <span>{appraisal.stat}</span>
-              <span className="npc-power-badge">{appraisal.power}</span>
+              <span style={{ color: 'var(--accent)', fontSize: '0.74rem', fontWeight: 700 }}>{appraisal.power}</span>
             </div>
             <small>{appraisal.tip}</small>
           </div>
@@ -153,11 +159,11 @@ export function NpcModal({ id, live, hero, code, onClose, onOpen, onEmote }) {
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
           {history.map((m, i) => (
-            <p key={i} className="rpg-callout" style={{ borderLeftColor: m.who === 'me' ? '#6366f1' : def.color, background: m.who === 'me' ? 'var(--soft)' : 'var(--tint)', padding: '8px 11px', fontSize: '0.86rem' }}>
+            <p key={i} className="rpg-callout" style={{ borderLeftColor: m.who === 'me' ? '#6366f1' : def.color, opacity: m.who === 'me' ? 0.85 : 1, padding: '8px 11px', fontSize: '0.86rem' }}>
               {m.who === 'me' ? <><b>You:</b> {m.text}</> : m.text}
             </p>
           ))}
-          {loading && <p className="rpg-callout" style={{ borderLeftColor: def.color, padding: '8px 11px', color: 'var(--ink-dim)' }}>…</p>}
+          {loading && <p className="rpg-callout" style={{ borderLeftColor: def.color, padding: '8px 11px', opacity: 0.7 }}>…</p>}
         </div>
 
         <div className="row">
@@ -167,15 +173,15 @@ export function NpcModal({ id, live, hero, code, onClose, onOpen, onEmote }) {
 
         <div className="npc-service">
           {def.gathering && <Gathering id={def.gathering} code={code} onStatus={setStatus} />}
-          {def.shop && <button type="button" className="npc-primary" onClick={() => onOpen('shop')}><Storefront size={16} weight="fill" /> Open the Boutique</button>}
-          {def.quest && <button type="button" className="npc-primary" onClick={() => onOpen('quest')}><Target size={16} weight="fill" /> View Today&apos;s Quest</button>}
-          {id === 'bastien' && <button type="button" className="npc-primary" onClick={() => onOpen('dungeon')}><Sword size={16} weight="fill" /> Enter the Catacombs</button>}
+          {def.shop && <button type="button" onClick={() => onOpen('shop')}><Storefront size={16} weight="fill" /> Open the Boutique</button>}
+          {def.quest && <button type="button" onClick={() => onOpen('quest')}><Target size={16} weight="fill" /> View Today&apos;s Quest</button>}
+          {id === 'bastien' && <button type="button" onClick={() => onOpen('dungeon')}><Sword size={16} weight="fill" /> Enter the Catacombs</button>}
           {id === 'gus' && (
-            <button type="button" className="npc-primary" onClick={() => { onEmote?.('☕ Santé at Café du Chaudron!'); setStatus('You raised a glass of fresh water with the terrace!'); }}>
+            <button type="button" onClick={() => { onEmote?.('☕ Santé at Café du Chaudron!'); setStatus('You raised a glass of fresh water with the terrace!'); }}>
               <Sparkle size={16} weight="fill" /> Raise a Toast on the Terrace
             </button>
           )}
-          <button type="button" className="ghost" onClick={() => onOpen('companion')}><ShieldCheck size={16} weight="fill" /> Sync Companion Phone</button>
+          <button type="button" onClick={() => onOpen('companion')}><ShieldCheck size={16} weight="fill" /> Sync Companion Phone</button>
         </div>
         {status && <p className="rpg-status">{status}</p>}
       </form>
@@ -231,14 +237,14 @@ export function ShopModal({ code, heroes, myId, onClose }) {
               {sheet.discount > 0 && <small>Charisma discount: {Math.round(sheet.discount * 100)}%</small>}
             </div>
             <div className="shop-grid">
-              {sheet.shop.map((x) => {
+              {[...sheet.shop].sort((a, b) => a.price - b.price).map((x) => {
                 const worn = sheet.loadout[x.slot] === x.id;
                 return (
                   <div key={x.id} className={`shop-item ${x.rarity}`}>
                     <span className="slot-icon"><GearIcon name={x.icon} size={24} /></span>
                     <b>{x.name}</b>
                     {x.owned
-                      ? <button type="button" className={worn ? 'wearing' : ''} disabled={worn} onClick={() => wear(x.slot, x.id)}>{worn ? '✓ Wearing' : 'Wear'}</button>
+                      ? <button type="button" disabled={worn} onClick={() => wear(x.slot, x.id)}>{worn ? 'Wearing' : 'Wear'}</button>
                       : <button type="button" disabled={sheet.ecus < x.price} onClick={() => buy(x.id)}><Coins size={14} weight="fill" /> {x.price}</button>}
                   </div>
                 );

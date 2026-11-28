@@ -62,7 +62,7 @@ export function StatsModal({ open, onClose, profile, heroes }) {
                 <i style={{ background: h.color || '#6fa8dc' }} />
                 <b>{h.name}</b>{h.synthetic ? <em className="synth-tag">NPC</em> : null}
               </span>
-              <small>Lv{h.level ?? 1} · {(h.steps ?? 0).toLocaleString()} steps · {h.mana ?? 0} Mana</small>
+              <small>Lv {h.level ?? 1} · {(h.steps ?? 0).toLocaleString()} steps · {h.mana ?? 0} Mana</small>
             </div>
           ))}
         </div>
