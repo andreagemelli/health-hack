@@ -183,11 +183,9 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
   }), [myId, state.biome]);
 
   const boss = Object.values(state.enemies).find((e) => e.kind === 'boss' && !(e.spawn > 0));
-  const choices = me?.choices ? me.choices.split(',') : [];
   const owned = (me?.upgrades ? me.upgrades.split(',') : []).reduce((m, k) => ({ ...m, [k]: (m[k] || 0) + 1 }), {});
   const party = Object.entries(state.heroes);
   const lowHp = me?.alive && me.hp / Math.max(1, me.maxHp) < 0.3;
-  const pick = (k) => room.send('upgrade', { kind: k });
   const enemiesLeft = Object.keys(state.enemies).length;
 
   return (
@@ -264,10 +262,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
         </div>
       )}
 
-      {state.status === 'intermission' && choices.length > 0 && (
-        <UpgradePicker choices={choices} onPick={pick} />
-      )}
-      {state.status === 'intermission' && choices.length === 0 && (
+      {state.status === 'intermission' && (
         <div className="next-wave">Next wave in <b>{Math.ceil(state.countdown)}</b></div>
       )}
 

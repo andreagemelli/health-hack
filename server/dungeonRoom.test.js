@@ -83,27 +83,23 @@ test('different biomes configure distinct state and scaling', () => {
   assert.ok(vHp > mHp);
 });
 
-test('clearing a wave opens an intermission with three upgrade choices', () => {
+test('clearing a wave opens a brief intermission with no in-dungeon upgrade picks', () => {
   const room = makeRoom();
   const hero = join(room);
   room.state.enemies.clear();
   room.tick(0.05);
   assert.equal(room.state.status, 'intermission');
-  const choices = hero.choices.split(',');
-  assert.equal(choices.length, 3);
-  assert.equal(new Set(choices).size, 3);
-  choices.forEach((c) => assert.ok(UPGRADES[c]));
+  assert.equal(hero.choices, '');
+  assert.ok(room.state.countdown > 0 && room.state.countdown <= 3);
 });
 
-test('the next wave waits for upgrade picks, then starts after the countdown', () => {
+test('the next wave starts automatically after the short intermission countdown', () => {
   const room = makeRoom();
-  const hero = join(room);
+  join(room);
   room.state.enemies.clear();
   room.tick(0.05);
-  for (let i = 0; i < 10; i++) room.tick(1);
-  assert.equal(room.state.status, 'intermission', 'still waiting on the pick');
-  assert.equal(room.applyUpgrade('c1', hero.choices.split(',')[0]), true);
-  for (let i = 0; i < 5; i++) room.tick(1);
+  assert.equal(room.state.status, 'intermission');
+  for (let i = 0; i < 4; i++) room.tick(1);
   assert.equal(room.state.status, 'active');
   assert.equal(room.state.wave, 2);
   assert.ok(room.state.enemies.size > 0);
@@ -216,30 +212,17 @@ test('weapon switch changes stance between sword, bow, and staff', () => {
   assert.equal(room.switchWeapon('w1', 'invalid'), false);
 });
 
-test('a Hero joining during intermission is offered an upgrade too', () => {
+test('a Hero joining during intermission has no upgrade offer and enters the next wave smoothly', () => {
   const room = makeRoom();
   join(room, 'c1');
   room.state.enemies.clear();
   room.tick(0.05);
   assert.equal(room.state.status, 'intermission');
   const late = join(room, 'c2');
-  assert.equal(late.choices.split(',').length, 3);
-});
-
-test('PICK_TIMEOUT starts the next wave and drops unpicked offers', () => {
-  const room = makeRoom();
-  const a = join(room, 'c1');
-  const b = join(room, 'c2');
-  room.state.enemies.clear();
-  room.tick(0.05);
-  room.applyUpgrade('c1', a.choices.split(',')[0]);
-  assert.ok(b.choices);
-  for (let i = 0; i < 12; i++) room.tick(1);
-  assert.equal(room.state.status, 'intermission', 'still inside the pick window');
-  for (let i = 0; i < 10; i++) room.tick(1);
+  assert.equal(late.choices, '');
+  for (let i = 0; i < 4; i++) room.tick(1);
   assert.equal(room.state.status, 'active');
   assert.equal(room.state.wave, 2);
-  assert.equal(b.choices, '');
 });
 
 // One 100-hp enemy with a stationary projectile sitting on it; the Hero is parked so it cannot shoot.
