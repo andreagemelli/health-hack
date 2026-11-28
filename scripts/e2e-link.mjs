@@ -23,13 +23,22 @@ async function expect(label, read, ok, wait = 3000) {
 
 // 1. A player signs up in the browser; the phone creates a code first (phone-first flow), the world binds to it.
 const user = `e2e${Date.now() % 1e6}`;
-const { token, error } = await post('/api/auth/register', { username: user, password: process.env.E2E_PASSWORD || `e2e-${randomUUID()}`, color: '#6fa8dc' });
+const password = process.env.E2E_PASSWORD || `e2e-${randomUUID()}`;
+const { token, error } = await post('/api/auth/register', { username: user, password, color: '#6fa8dc' });
 if (!token) { console.error('register failed:', error); process.exit(2); }
 const { code } = await post('/api/companion/new', {});
 const room = await new Client(ws).joinOrCreate('town', { token, code, color: '#6fa8dc', player: user });
 const hero = () => room.state.heroes?.get(room.sessionId);
 await expect('world Hero exists after join', () => !!hero(), Boolean);
 const start = { ...hero()?.toJSON?.() ?? hero() };
+
+// The phone signs in with the same game account and finds this Hero's code.
+const signin = await post('/api/companion/signin', { username: user, password });
+results.push(`${signin.code === code ? 'PASS' : 'FAIL'}  the phone signs in with the game account and gets this Hero's code`);
+if (signin.code !== code) failed++;
+const wrong = await post('/api/companion/signin', { username: user, password: 'not-the-password' });
+results.push(`${wrong.code ? 'FAIL' : 'PASS'}  a wrong password gets no code`);
+if (wrong.code) failed++;
 
 // 2. The phone: everything the Companion can do, one by one.
 await post('/api/ingest', { code, steps: 2600 });

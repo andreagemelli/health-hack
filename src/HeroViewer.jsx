@@ -9,16 +9,21 @@ import { KayKitBody } from './KayKitBody.jsx';
 const POLL_MS = 3000; // equips and model changes on the phone show up here within a few seconds
 
 function Viewer({ code }) {
-  const [hero, setHero] = useState(null);
+  const [saved, setSaved] = useState(null);
+  const [trying, setTrying] = useState({}); // pieces the phone is trying on, e.g. { weapon: 'sun_blade' }
   const motion = useRef({ speed: 0, air: false });
   useEffect(() => {
-    const load = () => fetch(`/api/companion/${code}`).then((r) => r.ok && r.json()).then((s) => s && setHero({
+    const load = () => fetch(`/api/companion/${code}`).then((r) => r.ok && r.json()).then((s) => s && setSaved({
       model: s.model, meditating: false, weapon: s.loadout.weapon, shield: s.loadout.shield, head: s.loadout.head, cape: s.loadout.cape,
     })).catch(() => {});
+    // The Companion drives these from its WebView: try a piece on, or reload right after an equip.
+    window.heroTry = (patch) => setTrying(patch || {});
+    window.heroReload = load;
     load();
     const id = setInterval(load, POLL_MS);
     return () => clearInterval(id);
   }, [code]);
+  const hero = saved && { ...saved, ...trying };
   return (
     <Canvas dpr={[1, 2]} camera={{ position: [0, 1.3, 4.8], fov: 32 }} gl={{ alpha: true }}>
       <hemisphereLight args={['#ffffff', '#f6dfcd', 1.6]} />

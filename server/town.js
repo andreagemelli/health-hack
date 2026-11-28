@@ -37,6 +37,9 @@ const SYNTHETIC = [
   ['Gym Lover Gus', '#e06666'], ['Couch Hero Camille', '#76a5af'],
 ];
 
+// account (lower-case username) -> the Companion code its Hero last used in town, so the phone can sign in with the game account
+export const codeByUser = new Map();
+
 export class TownRoom extends Room {
   maxClients = 80;
   state = new TownState();
@@ -135,6 +138,7 @@ export class TownRoom extends Room {
     for (const [old, sid] of this.codes) if (sid === id) this.codes.delete(old);
     this.codes.set(code, id);
     const hero = this.state.heroes.get(id);
+    if (!hero.synthetic) codeByUser.set(hero.name.toLowerCase(), code);
     hero.linked = false;
     hero.steps = 0;
     hero.mana = 0;

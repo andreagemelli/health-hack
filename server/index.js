@@ -6,7 +6,7 @@ import pg from 'pg';
 import Anthropic from '@anthropic-ai/sdk';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { TownRoom } from './town.js';
+import { TownRoom, codeByUser } from './town.js';
 import { DungeonRoom } from './dungeonRoom.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
 import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
@@ -165,6 +165,16 @@ app.post('/api/ingest', (req, res) => {
   }
   if (grown.length) town?.refresh(s.code);
   res.json({ ok: true, live, day: next, grown });
+});
+
+// The phone signs in with the same account as the game and gets its Hero's code (the Hero must have entered town once).
+app.post('/api/companion/signin', (req, res) => {
+  const { username, password } = req.body || {};
+  const r = authStore.login(username, password);
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  const code = codeByUser.get(r.user.username.toLowerCase());
+  if (!code) return res.status(404).json({ error: 'Enter the town once in the browser with this account, then sign in here.' });
+  res.json({ code });
 });
 
 // The Companion checks its code before streaming: which Hero is it, and is it in town?

@@ -165,13 +165,15 @@ export default function HeroHome({ t, code, server, initial, onUnlink }) {
 }
 
 // The same KayKit Hero as in town, drawn by the server's /hero viewer page (src/HeroViewer.jsx).
-function HeroStage({ t, server, code, height = 300 }) {
+// webRef lets the Hero tab try gear on (window.heroTry) and refresh right after an equip (window.heroReload).
+export function HeroStage({ t, server, code, height = 300, webRef, children, bleed = false }) {
   const [loading, setLoading] = useState(true);
   return (
-    <View style={[styles.stage, { backgroundColor: t.stage, height }]}>
-      <WebView source={{ uri: `${server}/hero?code=${code}&bg=${encodeURIComponent(t.stage)}` }} style={{ backgroundColor: 'transparent' }}
+    <View style={[styles.stage, bleed && styles.bleed, { backgroundColor: t.stage, height }]}>
+      <WebView ref={webRef} source={{ uri: `${server}/hero?code=${code}&bg=${encodeURIComponent(t.stage)}` }} style={{ backgroundColor: 'transparent' }}
         onLoadEnd={() => setLoading(false)} scrollEnabled={false} bounces={false} overScrollMode="never" originWhitelist={['*']} />
       {loading && <ActivityIndicator style={StyleSheet.absoluteFill} color={t.accent} />}
+      {children}
     </View>
   );
 }
@@ -190,33 +192,108 @@ function Section({ t, title, children, collapsible = false }) {
   );
 }
 
+const RARITY = { common: '#7a7891', rare: '#2f7de1', epic: '#9b4dff' };
+
 function HeroTab({ t, sheet, api, code, server, setSheet }) {
+  const web = useRef(null);
+  const [slot, setSlot] = useState('weapon');
+  const [trying, setTrying] = useState(null); // a locked piece shown on the 3D Hero
   const pct = Math.round((sheet.xpInto / sheet.xpPerLevel) * 100);
+  const js = (code_) => web.current?.injectJavaScript(`${code_};true;`);
+  const tryOn = (patch) => js(`window.heroTry && window.heroTry(${JSON.stringify(patch)})`);
   const set = (patch) => {
     setSheet((s) => ({ ...s, ...patch }));
     Haptics.selectionAsync().catch(() => {});
-    api(`/api/companion/${code}/look`, patch).then(setSheet).catch(() => {});
+    api(`/api/companion/${code}/look`, patch).then((r) => { setSheet(r); js('window.heroReload && window.heroReload()'); }).catch(() => {});
   };
-  const equip = (slot, id) => {
-    setSheet((s) => ({ ...s, loadout: { ...s.loadout, [slot]: id } }));
-    api(`/api/companion/${code}/equip`, { slot, id }).then((r) => r.error || setSheet(r)).catch(() => {});
+  const pick = (g) => {
+    Haptics.selectionAsync().catch(() => {});
+    tryOn({ [g.slot]: g.id }); // shows at once on the 3D Hero
+    if (!g.unlocked) return setTrying(g);
+    setTrying(null);
+    setSheet((s) => ({ ...s, loadout: { ...s.loadout, [g.slot]: g.id } }));
+    api(`/api/companion/${code}/equip`, { slot: g.slot, id: g.id })
+      .then((r) => { if (!r.error) setSheet(r); tryOn({}); js('window.heroReload && window.heroReload()'); }).catch(() => {});
   };
+  const backToMine = () => { setTrying(null); tryOn({}); };
+  const equipped = (sl) => sheet.gear.find((g) => g.id === sheet.loadout[sl]);
+  const pieces = sheet.gear.filter((g) => g.slot === slot);
 
   return (
     <>
-      <HeroStage t={t} server={server} code={code} />
-      <View style={styles.field}>
-        <View style={styles.between}>
-          <Text style={[styles.label, { color: t.text }]}>Level {sheet.level}</Text>
-          <Text style={[styles.small, { color: t.muted }]}>{sheet.xpInto} / {sheet.xpPerLevel} XP to level {sheet.level + 1}</Text>
+      <HeroStage t={t} server={server} code={code} height={400} webRef={web} bleed>
+        <View style={styles.stageTop} pointerEvents="none">
+          <View style={[styles.lvlBadge, { backgroundColor: t.accent }]}><Text style={[styles.lvlText, { color: t.onAccent }]}>Lv {sheet.level}</Text></View>
+          <Text style={[styles.label, { color: t.text }]}>{MODEL_NAMES[sheet.model] || sheet.heroClass}</Text>
         </View>
+        {trying && (
+          <View style={[styles.tryBar, { backgroundColor: t.surface }]}>
+            <View style={styles.flex}>
+              <Text style={[styles.label, { color: t.text }]}>Trying on {trying.name}</Text>
+              <Text style={[styles.tiny, { color: t.muted }]}>Unlocks at {trying.label} ({trying.have}/{trying.need}). Real life earns it.</Text>
+            </View>
+            <Pressable onPress={backToMine} accessibilityRole="button" style={[styles.choice, { backgroundColor: t.soft }]}>
+              <Text style={[styles.chipText, { color: t.text }]}>My gear</Text>
+            </Pressable>
+          </View>
+        )}
+      </HeroStage>
+
+      <View style={styles.field}>
         <View style={[styles.xpTrack, { backgroundColor: t.soft }]}><View style={[styles.xpFill, { width: `${pct}%`, backgroundColor: '#ffb84d' }]} /></View>
         <View style={styles.between}>
-          <Text style={[styles.small, { color: t.muted }]}>Mana {sheet.manaPool} / {sheet.maxMana}</Text>
-          <Text style={[styles.small, { color: t.muted }]}>Cooking {sheet.cooking}</Text>
+          <Text style={[styles.small, { color: t.muted }]}>{sheet.xpInto} / {sheet.xpPerLevel} XP to level {sheet.level + 1}</Text>
+          <Text style={[styles.small, { color: t.muted }]}>Mana {sheet.manaPool}/{sheet.maxMana} · Cooking {sheet.cooking}</Text>
         </View>
       </View>
 
+      <Text style={[styles.h2, { color: t.text }]}>Gear, earned in real life</Text>
+      <View style={styles.slotRow}>
+        {Object.entries(SLOT_NAMES).map(([sl, name]) => {
+          const on = slot === sl;
+          const e = equipped(sl);
+          return (
+            <Pressable key={sl} onPress={() => { setSlot(sl); backToMine(); }} accessibilityRole="tab" accessibilityState={{ selected: on }}
+              style={[styles.slot, { backgroundColor: on ? t.accent : t.surface, borderColor: on ? t.accent : t.line }]}>
+              <Text style={styles.slotIcon}>{e?.icon || '·'}</Text>
+              <Text style={[styles.tiny, { color: on ? t.onAccent : t.muted, fontFamily: F.semi }]}>{name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gearRow}>
+        {(slot === 'head' || slot === 'cape') && (
+          <Pressable onPress={() => pick({ slot, id: '', unlocked: true })} style={[styles.gear, { backgroundColor: t.surface, borderColor: !sheet.loadout[slot] ? t.accent : t.line, borderWidth: !sheet.loadout[slot] ? 3 : 1 }]}>
+            <Text style={styles.gearIcon}>∅</Text>
+            <Text style={[styles.label, { color: t.text }]}>None</Text>
+          </Pressable>
+        )}
+        {pieces.map((g) => {
+          const on = sheet.loadout[slot] === g.id;
+          const tried = trying?.id === g.id;
+          return (
+            <Pressable key={g.id} onPress={() => pick(g)} accessibilityLabel={`${g.name}, ${g.unlocked ? (on ? 'equipped' : 'tap to equip') : 'locked, tap to try on'}`}
+              style={[styles.gear, { backgroundColor: t.surface, borderColor: on || tried ? t.accent : t.line, borderWidth: on || tried ? 3 : 1 }]}>
+              <View style={[styles.gearIconWrap, { backgroundColor: g.color + '33' }]}>
+                <Text style={[styles.gearIcon, !g.unlocked && styles.dim]}>{g.icon}</Text>
+                {!g.unlocked && <View style={[styles.lock, { backgroundColor: t.text }]}><Lock size={11} color={t.bg} weight="fill" /></View>}
+              </View>
+              <Text style={[styles.label, { color: t.text }]} numberOfLines={1}>{g.name}</Text>
+              <Text style={[styles.tiny, { color: RARITY[g.rarity], fontFamily: F.semi }]}>{g.rarity.toUpperCase()}{g.glow ? ' · glows' : ''}</Text>
+              {g.unlocked
+                ? <Text style={[styles.tiny, { color: on ? t.ok : t.muted }]}>{on ? 'Equipped' : 'Tap to equip'}</Text>
+                : (
+                  <>
+                    <View style={[styles.miniTrack, { backgroundColor: t.soft }]}><View style={[styles.miniFill, { width: `${Math.min(100, (g.have / g.need) * 100)}%`, backgroundColor: t.accent }]} /></View>
+                    <Text style={[styles.tiny, { color: t.muted }]}>{g.label} · {g.have}/{g.need}</Text>
+                  </>
+                )}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <Text style={[styles.h2, { color: t.text }]}>Attributes</Text>
       <View style={styles.grid}>
         {Object.entries(ATTR).map(([k, a]) => (
           <View key={k} style={[styles.attr, { backgroundColor: t.surface, borderColor: t.line }]}>
@@ -226,32 +303,6 @@ function HeroTab({ t, sheet, api, code, server, setSheet }) {
           </View>
         ))}
       </View>
-
-      <Section t={t} title="Gear, earned in real life">
-        {Object.entries(SLOT_NAMES).map(([slot, name]) => (
-          <View key={slot} style={styles.field}>
-            <Text style={[styles.label, { color: t.text }]}>{name}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gearRow}>
-              {(slot === 'head' || slot === 'cape') && (
-                <Pressable onPress={() => equip(slot, '')} style={[styles.gear, { backgroundColor: t.surface, borderColor: !sheet.loadout[slot] ? t.accent : t.line, borderWidth: !sheet.loadout[slot] ? 3 : 1 }]}>
-                  <Text style={[styles.label, { color: t.text }]}>None</Text>
-                </Pressable>
-              )}
-              {sheet.gear.filter((g) => g.slot === slot).map((g) => {
-                const on = sheet.loadout[slot] === g.id;
-                return (
-                  <Pressable key={g.id} disabled={!g.unlocked} onPress={() => equip(slot, g.id)} accessibilityLabel={g.name}
-                    style={[styles.gear, { backgroundColor: t.surface, borderColor: on ? t.accent : t.line, borderWidth: on ? 3 : 1, opacity: g.unlocked ? 1 : 0.6 }]}>
-                    <View style={[styles.gearSwatch, { backgroundColor: g.color }]}>{!g.unlocked && <Lock size={14} color="#fff" weight="fill" />}</View>
-                    <Text style={[styles.label, { color: t.text }]} numberOfLines={1}>{g.name}</Text>
-                    <Text style={[styles.tiny, { color: g.unlocked ? t.muted : t.warn }]}>{g.unlocked ? g.rarity : `${g.label} (${g.have}/${g.need})`}</Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        ))}
-      </Section>
 
       <Section t={t} title="Customise" collapsible>
         <Text style={[styles.label, { color: t.text }]}>Hero</Text>
@@ -538,6 +589,20 @@ const styles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5 },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 24, padding: 12, marginHorizontal: 20, marginTop: 8 },
   stage: { borderRadius: 24, overflow: 'hidden' },
+  bleed: { marginHorizontal: -20, marginTop: -16, borderRadius: 0, borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  stageTop: { position: 'absolute', top: 14, left: 20, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  lvlBadge: { borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
+  lvlText: { fontFamily: F.bold, fontSize: 14 },
+  tryBar: { position: 'absolute', left: 16, right: 16, bottom: 16, borderRadius: 20, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  slotRow: { flexDirection: 'row', gap: 8 },
+  slot: { flex: 1, alignItems: 'center', borderWidth: 1, borderRadius: 18, paddingVertical: 10, gap: 2 },
+  slotIcon: { fontSize: 24 },
+  gearIconWrap: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  gearIcon: { fontSize: 30 },
+  dim: { opacity: 0.45 },
+  lock: { position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  miniTrack: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  miniFill: { height: 6, borderRadius: 3 },
   field: { gap: 8 },
   xpTrack: { height: 12, borderRadius: 6, overflow: 'hidden' },
   xpFill: { height: 12, borderRadius: 6 },
@@ -564,8 +629,7 @@ const styles = StyleSheet.create({
   swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   swatch: { width: 40, height: 40, borderRadius: 20 },
   gearRow: { gap: 10, paddingRight: 20 },
-  gear: { width: 130, borderRadius: 24, padding: 12, gap: 6, borderWidth: 1 },
-  gearSwatch: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  gear: { width: 140, borderRadius: 24, padding: 12, gap: 6, borderWidth: 1 },
   segment: { flexDirection: 'row', borderRadius: 999, padding: 4 },
   segmentItem: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, paddingVertical: 10 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 24, padding: 12 },
