@@ -178,12 +178,12 @@ export function Hero({ hero, me, preview, myPosRef }) {
         <circleGeometry args={[0.45, 24]} />
         <meshBasicMaterial color="#000" transparent opacity={0.16} />
       </mesh>
-      {!preview && hero.meditating && <Html position={[0, 2.5, 0]} center className="label calm">Meditating</Html>}
-      {!preview && <Html position={[0, 2.05, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
+      {!preview && hero.meditating && <Html zIndexRange={[5, 0]} position={[0, 2.5, 0]} center className="label calm">Meditating</Html>}
+      {!preview && <Html zIndexRange={[5, 0]} position={[0, 2.05, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
         {hero.level > 1 ? `Lv ${hero.level} · ` : ''}{hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
       </Html>}
       {gains.map((g) => (
-        <Html key={g.id} position={[0, 2.6, 0]} center className={`gain ${g.kind}`}>{g.text}</Html>
+        <Html key={g.id} zIndexRange={[5, 0]} position={[0, 2.6, 0]} center className={`gain ${g.kind}`}>{g.text}</Html>
       ))}
     </group>
   );
