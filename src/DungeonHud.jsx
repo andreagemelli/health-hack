@@ -27,6 +27,7 @@ function Bar({ value, max, className = '' }) {
 // Virtual thumb-stick for phones: drag anywhere in the pad, input is sent only when the direction changes.
 function Joystick({ onDir }) {
   const pad = useRef(null);
+  const activePtr = useRef(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const lastSent = useRef('0,0');
   const send = (dx, dz) => {
@@ -47,7 +48,10 @@ function Joystick({ onDir }) {
     if (m < 0.2) send(0, 0);
     else send(dx, dy);
   };
-  const end = () => {
+  const end = (e) => {
+    e.stopPropagation();
+    if (activePtr.current !== null && e.pointerId !== activePtr.current) return;
+    activePtr.current = null;
     setKnob({ x: 0, y: 0 });
     send(0, 0);
   };
@@ -55,8 +59,16 @@ function Joystick({ onDir }) {
     <div
       ref={pad}
       className="joy"
-      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); move(e); }}
-      onPointerMove={(e) => { if (e.buttons || e.pointerType === 'touch') move(e); }}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        activePtr.current = e.pointerId;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        move(e);
+      }}
+      onPointerMove={(e) => {
+        e.stopPropagation();
+        if (activePtr.current === e.pointerId) move(e);
+      }}
       onPointerUp={end}
       onPointerCancel={end}
     >
@@ -76,6 +88,7 @@ function AbilityButton({ me, onCast, isTouch }) {
       className={`ability${ready ? ' ready' : ''}`}
       style={{ '--p': `${pct}%` }}
       disabled={!ready}
+      onPointerDown={(e) => e.stopPropagation()}
       onClick={onCast}
       aria-label="Cast Nova"
     >
@@ -272,7 +285,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
               {me?.weaponKind === 'sword' ? 'Sword: Melee Cleave + 3-Hit Whirlwind · Dash-Strike (E)' : me?.weaponKind === 'bow' ? 'Bow: Fast Volley + Charged Pierce · Caltrop Dash (E)' : 'Staff: AoE Arcane Blast + Chain Lightning · Blink (E)'}
             </div>
           )}
-          <nav className="hotbar" aria-label="Combat actions">
+          <nav className="hotbar" aria-label="Combat actions" onPointerDown={(e) => e.stopPropagation()}>
             {[
               { kind: 'sword', icon: 'Sword', lbl: 'Sword', k: '1' },
               { kind: 'bow', icon: 'Crosshair', lbl: 'Bow', k: '2' },
@@ -311,7 +324,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
             </button>
           </nav>
           <div className="controls-strip">
-            {isTouch ? 'Pad Move · Tap Strike · 1-3 Weapons · Parry reflects bolts' : 'WASD Move · Click / J Strike · 1/2/3 Weapons · Q Parry · E Dash · Space Nova · Right-Drag Orbit'}
+            {isTouch ? 'Left Pad Move · Tap Arena to Attack · Parry reflects bolts' : 'WASD Move · Click / J Strike · 1/2/3 Weapons · Q Parry · E Dash · Space Nova · Right-Drag Orbit'}
           </div>
         </div>
       )}
