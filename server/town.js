@@ -45,6 +45,9 @@ export class TownRoom extends Room {
   onJoin(client, options = {}) {
     const name = String(options.name || 'Hero').slice(0, 20);
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
+    for (const [id, h] of this.state.heroes.entries()) {
+      if (!h.synthetic && h.name === name) this.state.heroes.delete(id);
+    }
     this.state.heroes.set(client.sessionId, new Hero({
       name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false }));
     const code = String(options.code || '').toUpperCase();

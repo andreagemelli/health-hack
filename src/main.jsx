@@ -452,22 +452,26 @@ function Npc() {
 }
 
 function App() {
+  const saved = (() => {
+    try { return JSON.parse(localStorage.getItem('health_hack_hero') || 'null'); } catch { return null; }
+  })();
   const [room, setRoom] = useState(null);
   const [heroes, setHeroes] = useState({});
-  const [name, setName] = useState('');
-  const [color, setColor] = useState(COLORS[0]);
-  const [focus, setFocus] = useState('cardio');
-  const [sleep, setSleep] = useState('steady');
+  const [name, setName] = useState(saved?.name || '');
+  const [color, setColor] = useState(saved?.color || COLORS[0]);
+  const [focus, setFocus] = useState(saved?.focus || 'cardio');
+  const [sleep, setSleep] = useState(saved?.sleep || 'steady');
   const [starterHero, setStarterHero] = useState(null);
   const [error, setError] = useState('');
   const [code] = useState(pairingCode);
   const mine = room && heroes[room.sessionId];
 
   const join = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     setError('');
     try {
       const heroName = name || 'Hero';
+      localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color, focus, sleep }));
       const sr = await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -493,6 +497,9 @@ function App() {
       console.error(err);
     }
   };
+  useEffect(() => {
+    if (saved?.name && !room) join();
+  }, []);
   useEffect(() => () => room?.leave(), [room]);
 
   return (
