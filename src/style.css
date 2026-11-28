@@ -427,6 +427,10 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 }
 .gain.steps { color: #86efac; }
 .gain.mana { color: #7dd3fc; }
+.gain.grow, .gain.stride, .gain.rep { color: #fff; background: var(--accent); padding: 3px 10px; border-radius: 999px; text-shadow: none; font-size: 12px; }
+.gain.together { color: #fff; background: linear-gradient(90deg, #7c74ff, #c084fc); padding: 4px 12px; border-radius: 999px; text-shadow: none; font-size: 13px; }
+.gain.rep { background: #2e2b55; }
+.label.calm.together { background: linear-gradient(90deg, #7c74ff, #c084fc); color: #fff; border-color: transparent; }
 @keyframes rise { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-40px); opacity: 0; } }
 
 /* ---------- Unified Dark-Fantasy RPG Modals ---------- */

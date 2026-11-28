@@ -15,7 +15,7 @@ import { TownWorld } from './TownWorld.jsx';
 import { WorldMinimap } from './WorldMinimap.jsx';
 import { NpcModal, ShopModal } from './TownModals.jsx';
 import { RegistrationFlow } from './RegistrationFlow.jsx';
-import { fxBus, isMuted, playFxSounds, setMuted, sfx } from './fx.js';
+import { fxBus, isMuted, playFxSounds, setMuted, sfx, cheerBus } from './fx.js';
 import { BeerStein, Brain, ChartBar, Coins, DeviceMobile, Drop, FlowerLotus, House, Moon, PersonSimpleWalk, Plus, SignOut, Sneaker, SpeakerHigh, SpeakerSlash, Storefront, Sword, Target, UsersThree } from '@phosphor-icons/react';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
@@ -575,6 +575,7 @@ function App() {
         code,
         player,
       });
+      r.onMessage('cheer', (m) => cheerBus.emit(m)); // any Hero in town: jump, bubble, sound (Hero.jsx)
       r.onMessage('code', (c) => { // an account's own Hero code (e.g. created on the phone) wins over this browser's
         setCode(c);
         try { localStorage.setItem('pairingCode', c); } catch {}
