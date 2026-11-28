@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState } from 'react';
+import { Component, StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
@@ -829,7 +829,7 @@ function App() {
     }
   };
   useEffect(() => {
-    if (saved?.name && !room) join();
+    if (saved?.name && localStorage.getItem('health_hack_token') && !room) join();
   }, []);
   useEffect(() => () => room?.leave(), [room]);
   useEffect(() => {
@@ -868,12 +868,13 @@ function App() {
         )}
       </Canvas>
       {!room ? (
+        <div className="modal-backdrop">
         <form className="panel join" onSubmit={join}>
           <h1>Health Hack Town</h1>
           <p>Your habits power your Hero. Pick a name and a colour.</p>
           <div className="row">
-            <button type="button" onClick={() => setAuthMode('register')} style={{ opacity: authMode === 'register' ? 1 : 0.6 }}>Register</button>
-            <button type="button" onClick={() => setAuthMode('login')} style={{ opacity: authMode === 'login' ? 1 : 0.6 }}>Login</button>
+            <button type="button" onClick={() => setAuthMode('register')} style={authMode === 'register' ? { background: 'var(--accent)', color: '#fff' } : {}}>Register</button>
+            <button type="button" onClick={() => setAuthMode('login')} style={authMode === 'login' ? { background: 'var(--accent)', color: '#fff' } : {}}>Login</button>
           </div>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Username" maxLength={20} required />
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 4 chars)" minLength={4} required />
@@ -894,9 +895,10 @@ function App() {
               <option value="short">Sleep: Short</option>
             </select>
           </div>
-          <button type="submit">Enter the town</button>
+          <button type="submit">{authMode === 'login' ? 'Log in & Enter Town' : 'Register & Enter Town'}</button>
           {error && <p className="error">{error}</p>}
         </form>
+        </div>
       ) : dungeonRoom && dungeonState ? (
         <>
           <div className="hud">
@@ -970,7 +972,7 @@ function App() {
           <QuestHud heroName={name || 'Hero'} />
           <button className="dungeon-btn" onClick={() => setPickerOpen(true)}>⚔️ Dungeons</button>
           <DungeonPickerModal open={pickerOpen} onClose={() => setPickerOpen(false)} onJoin={enterDungeon} />
-          <StatsModal profile={profile} heroes={heroes} />
+          <StatsModal profile={{ hero: { ...(starterHero || {}), level: mine?.level ?? 1, xp: mine?.xp ?? 0, streak: mine?.streak ?? 0, mana: mine?.mana ?? 0, attributes: mine?.attributes || starterHero?.attributes || {} } }} heroes={heroes} />
           <DemoModal />
           <Npc />
           <TownQuiz code={code} />
@@ -980,4 +982,19 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<StrictMode><App /></StrictMode>);
+class ErrorBoundary extends Component {
+  constructor(props) { super(props); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="panel join">
+        <h2>Something went wrong</h2>
+        <p style={{ fontSize: '0.85rem' }}>{String(this.state.error?.message || this.state.error)}</p>
+        <button type="button" onClick={() => { localStorage.removeItem('health_hack_token'); location.reload(); }}>Reload &amp; Reset Session</button>
+      </div>
+    );
+  }
+}
+
+createRoot(document.getElementById('root')).render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>);
