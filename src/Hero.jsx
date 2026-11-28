@@ -1,8 +1,41 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
+import { Html, RoundedBox } from '@react-three/drei';
 import { GEAR_BY_ID } from '../server/gear.js';
 import { Weapon, Shield, Headgear } from './gear3d.jsx';
+
+// Chibi Hero in the spirit of brawler games and Memoji: big expressive head, chunky body, cel shading and
+// ink outlines. Look (skin, hair style + colour, tunic, boots) and earned gear come from the player's profile.
+const INK = '#1d1b3a';
+const HEAD_Y = 1.28;
+const HEAD_R = 0.42;
+
+// One shared 3-step gradient: flat toon light bands instead of smooth plastic shading.
+const toonRamp = (() => {
+  const tex = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 185, 185, 185, 255, 255, 255, 255, 255]), 3, 1);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+})();
+
+const Toon = ({ color, ...rest }) => <meshToonMaterial color={color} gradientMap={toonRamp} {...rest} />;
+const inkMaterial = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
+
+// Ink outline (inverted hull): a back-face copy of the parent mesh, grown by t world units. Place inside a <mesh>.
+function Ink({ t = 0.03 }) {
+  const ref = useRef();
+  useLayoutEffect(() => {
+    const ink = ref.current;
+    const geo = ink?.parent?.geometry;
+    if (!geo) return;
+    ink.geometry = geo;
+    if (!geo.boundingSphere) geo.computeBoundingSphere();
+    ink.scale.setScalar(1 + t / Math.max(0.05, geo.boundingSphere.radius));
+  });
+  return <mesh ref={ref} material={inkMaterial} raycast={() => null} />;
+}
 
 // Floating "+N steps" / "+1 water" bubbles and a little hop whenever the Hero's real-life numbers rise.
 function useGains(hero) {
@@ -23,6 +56,80 @@ function useGains(hero) {
   return { gains, hop };
 }
 
+function Hair({ style, color }) {
+  const dark = useMemo(() => new THREE.Color(color).multiplyScalar(0.8).getStyle(), [color]);
+  if (style === 'bald') return null;
+  const cap = (
+    <mesh position={[0, HEAD_Y + 0.06, -0.02]} castShadow>
+      <sphereGeometry args={[HEAD_R + 0.03, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5]} />
+      <Toon color={color} /><Ink />
+    </mesh>
+  );
+  const fringe = [-0.2, -0.06, 0.08, 0.21].map((x, i) => (
+    <mesh key={x} position={[x, HEAD_Y + 0.2 - (i % 2) * 0.03, 0.31]} rotation={[0.5, 0, x * 0.6]} castShadow>
+      <sphereGeometry args={[0.12, 12, 10]} />
+      <Toon color={color} />
+    </mesh>
+  ));
+  if (style === 'mohawk') {
+    return (
+      <group>
+        <mesh position={[0, HEAD_Y + 0.05, -0.02]}><sphereGeometry args={[HEAD_R + 0.01, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.42]} /><Toon color={dark} /></mesh>
+        {[-0.24, -0.08, 0.08, 0.24].map((z, i) => (
+          <mesh key={z} position={[0, HEAD_Y + 0.45 - Math.abs(z) * 0.4, z]} rotation={[z * -1.2, 0, 0]} castShadow>
+            <coneGeometry args={[0.09, 0.32 - i * 0.02, 8]} /><Toon color={color} /><Ink t={0.022} />
+          </mesh>
+        ))}
+      </group>
+    );
+  }
+  return (
+    <group>
+      {cap}
+      {fringe}
+      {style === 'long' && (
+        <mesh position={[0, HEAD_Y - 0.28, -0.18]} castShadow>
+          <capsuleGeometry args={[0.3, 0.38, 6, 16]} />
+          <Toon color={color} /><Ink />
+        </mesh>
+      )}
+      {style === 'bun' && (
+        <group>
+          <mesh position={[0, HEAD_Y + 0.48, -0.12]} castShadow><sphereGeometry args={[0.16, 16, 14]} /><Toon color={color} /><Ink /></mesh>
+          <mesh position={[0, HEAD_Y + 0.38, -0.1]} rotation={[Math.PI / 2.4, 0, 0]}><torusGeometry args={[0.1, 0.03, 8, 16]} /><Toon color={dark} /></mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
+function Face({ hair }) {
+  const brow = useMemo(() => new THREE.Color(hair || '#5c4033').multiplyScalar(0.7).getStyle(), [hair]);
+  return (
+    <group position={[0, HEAD_Y, 0]}>
+      {[-0.15, 0.15].map((x) => (
+        <group key={x} position={[x, 0.02, HEAD_R - 0.04]}>
+          <mesh scale={[1, 1.2, 0.5]}><sphereGeometry args={[0.095, 16, 14]} /><meshBasicMaterial color="#ffffff" /><Ink t={0.012} /></mesh>
+          <mesh position={[0.01, -0.015, 0.04]} scale={[1, 1.15, 0.5]}><sphereGeometry args={[0.062, 14, 12]} /><meshBasicMaterial color="#3b2a24" /></mesh>
+          <mesh position={[0.035, 0.03, 0.07]}><sphereGeometry args={[0.022, 8, 8]} /><meshBasicMaterial color="#ffffff" /></mesh>
+          <mesh position={[0, 0.17, 0.02]} rotation={[0, 0, x > 0 ? -0.18 : 0.18]}>
+            <capsuleGeometry args={[0.022, 0.1, 4, 8]} />
+            <meshBasicMaterial color={brow} />
+          </mesh>
+        </group>
+      ))}
+      {[-0.25, 0.25].map((x) => (
+        <mesh key={x} position={[x, -0.13, HEAD_R - 0.1]} scale={[1, 0.6, 0.3]}>
+          <sphereGeometry args={[0.07, 10, 8]} /><meshBasicMaterial color="#ff7a7a" transparent opacity={0.45} />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.17, HEAD_R - 0.06]} rotation={[0, 0, Math.PI]}>
+        <torusGeometry args={[0.07, 0.018, 8, 16, Math.PI]} /><meshBasicMaterial color="#7a2e3a" />
+      </mesh>
+    </group>
+  );
+}
+
 export function Hero({ hero, me, preview, myPosRef }) {
   const ref = useRef();
   const body = useRef();
@@ -30,7 +137,11 @@ export function Hero({ hero, me, preview, myPosRef }) {
   const rightLeg = useRef();
   const leftArm = useRef();
   const rightArm = useRef();
+  const head = useRef();
   const cape = GEAR_BY_ID[hero.cape];
+  const skin = hero.skin || '#ffe0c7';
+  const boots = hero.boots || '#4a3728';
+  const tunic = hero.color || '#6fa8dc';
   const { gains, hop } = useGains(hero);
   useFrame(({ clock }, dt) => {
     if (!ref.current) return;
@@ -47,143 +158,107 @@ export function Hero({ hero, me, preview, myPosRef }) {
     const moving = Math.hypot(dx, dz) > 0.02;
     const t = clock.getElapsedTime();
     if (body.current) {
-      const walkOrIdle = moving ? Math.abs(Math.sin(t * 10)) * 0.1 : Math.sin(t * 2.5) * 0.03;
+      const walkOrIdle = moving ? Math.abs(Math.sin(t * 10)) * 0.08 : Math.sin(t * 2.5) * 0.025;
       body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + walkOrIdle;
+      // a little squash and stretch sells the chunky style
+      const squash = moving ? 1 + Math.sin(t * 20) * 0.03 : 1 + Math.sin(t * 2.5) * 0.015;
+      body.current.scale.set(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
     }
-    const swing = moving ? Math.sin(t * 10) * 0.55 : 0;
+    if (head.current) head.current.rotation.z = moving ? Math.sin(t * 10) * 0.05 : Math.sin(t * 1.3) * 0.03;
+    const swing = moving ? Math.sin(t * 10) * 0.6 : 0;
     if (leftLeg.current) leftLeg.current.rotation.x = swing;
     if (rightLeg.current) rightLeg.current.rotation.x = -swing;
-    if (leftArm.current) leftArm.current.rotation.x = -swing * 0.7;
-    if (rightArm.current) rightArm.current.rotation.x = swing * 0.7;
-    if (moving) {
-      ref.current.rotation.y = Math.atan2(dx, dz);
-    }
+    if (leftArm.current) leftArm.current.rotation.x = -swing * 0.8;
+    if (rightArm.current) rightArm.current.rotation.x = swing * 0.8;
+    if (moving) ref.current.rotation.y = Math.atan2(dx, dz);
   });
+
   return (
     <group ref={ref} position={[hero.x, 0, hero.z]}>
       {hero.meditating && (
         <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.55, 0.85, 32]} />
+          <ringGeometry args={[0.6, 0.9, 32]} />
           <meshBasicMaterial color="#a29cff" transparent opacity={0.8} />
         </mesh>
       )}
       {hero.mana > 0 && (
         <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[0.5, 0.5 + Math.min(0.5, hero.mana * 0.06), 32]} />
+          <ringGeometry args={[0.55, 0.55 + Math.min(0.5, hero.mana * 0.06), 32]} />
           <meshBasicMaterial color="#6fc3ff" transparent opacity={0.7} />
         </mesh>
       )}
       <group ref={body}>
-        {/* Boots / Legs */}
-        <group ref={leftLeg} position={[-0.14, 0.28, 0]}>
-          <mesh position={[0, -0.14, 0.03]} castShadow>
-            <boxGeometry args={[0.16, 0.26, 0.22]} />
-            <meshStandardMaterial color={hero.boots || '#4a3728'} roughness={0.8} />
-          </mesh>
-        </group>
-        <group ref={rightLeg} position={[0.14, 0.28, 0]}>
-          <mesh position={[0, -0.14, 0.03]} castShadow>
-            <boxGeometry args={[0.16, 0.26, 0.22]} />
-            <meshStandardMaterial color={hero.boots || '#4a3728'} roughness={0.8} />
-          </mesh>
-        </group>
-
-        {/* Tunic / Torso */}
-        <mesh position={[0, 0.62, 0]} castShadow>
-          <cylinderGeometry args={[0.26, 0.34, 0.62, 12]} />
-          <meshStandardMaterial color={hero.color} roughness={0.65} />
-        </mesh>
-        {/* Belt + Buckle */}
-        <mesh position={[0, 0.46, 0]} castShadow>
-          <cylinderGeometry args={[0.32, 0.33, 0.1, 12]} />
-          <meshStandardMaterial color="#5c4033" roughness={0.7} />
-        </mesh>
-        <mesh position={[0, 0.46, 0.32]}>
-          <boxGeometry args={[0.12, 0.1, 0.04]} />
-          <meshStandardMaterial color="#ffd166" metalness={0.4} roughness={0.3} />
-        </mesh>
-
-        {/* Cape */}
-        {cape && (
-          <mesh position={[0, 0.6, -0.28]} rotation={[0.18, 0, 0]} castShadow>
-            <boxGeometry args={[0.46, 0.58, 0.06]} />
-            <meshStandardMaterial color={cape.color} roughness={0.8} emissive={cape.glow ? cape.color : '#000'} emissiveIntensity={0.35} />
-          </mesh>
-        )}
-
-        {/* Left Arm + Shield */}
-        <group ref={leftArm} position={[-0.36, 0.78, 0]}>
-          <mesh position={[0, -0.16, 0]} castShadow>
-            <capsuleGeometry args={[0.08, 0.22, 4, 8]} />
-            <meshStandardMaterial color={hero.color} roughness={0.65} />
-          </mesh>
-          <Shield item={GEAR_BY_ID[hero.shield]} />
-        </group>
-
-        {/* Right Arm + Sword */}
-        <group ref={rightArm} position={[0.36, 0.78, 0]}>
-          <mesh position={[0, -0.16, 0]} castShadow>
-            <capsuleGeometry args={[0.08, 0.22, 4, 8]} />
-            <meshStandardMaterial color={hero.color} roughness={0.65} />
-          </mesh>
-          <Weapon item={GEAR_BY_ID[hero.weapon]} />
-        </group>
-
-        {/* Head */}
-        <mesh position={[0, 1.18, 0]} castShadow>
-          <sphereGeometry args={[0.27, 16, 16]} />
-          <meshStandardMaterial color={hero.skin || '#ffe0c7'} roughness={0.6} />
-        </mesh>
-        {/* Hair: style and colour come from the player's look */}
-        {hero.hairStyle !== 'bald' && (
-          <mesh position={[0, 1.28, -0.03]} castShadow>
-            <sphereGeometry args={[0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} />
-            <meshStandardMaterial color={hero.hair || '#5c4033'} roughness={0.75} />
-          </mesh>
-        )}
-        {hero.hairStyle === 'long' && (
-          <mesh position={[0, 1.02, -0.17]} castShadow>
-            <boxGeometry args={[0.5, 0.46, 0.14]} />
-            <meshStandardMaterial color={hero.hair || '#5c4033'} roughness={0.75} />
-          </mesh>
-        )}
-        {hero.hairStyle === 'bun' && (
-          <mesh position={[0, 1.52, -0.12]} castShadow>
-            <sphereGeometry args={[0.12, 12, 12]} />
-            <meshStandardMaterial color={hero.hair || '#5c4033'} roughness={0.75} />
-          </mesh>
-        )}
-        {hero.hairStyle === 'mohawk' && (
-          <mesh position={[0, 1.5, 0]} castShadow>
-            <boxGeometry args={[0.08, 0.16, 0.42]} />
-            <meshStandardMaterial color={hero.hair || '#5c4033'} roughness={0.75} />
-          </mesh>
-        )}
-        <Headgear item={GEAR_BY_ID[hero.head]} />
-        {/* Eyes */}
-        {[-0.09, 0.09].map((ex) => (
-          <group key={ex} position={[ex, 1.2, 0.23]}>
-            <mesh>
-              <sphereGeometry args={[0.045, 8, 8]} />
-              <meshBasicMaterial color="#ffffff" />
-            </mesh>
-            <mesh position={[0, 0, 0.025]}>
-              <sphereGeometry args={[0.026, 8, 8]} />
-              <meshBasicMaterial color="#23324a" />
-            </mesh>
+        {/* stubby legs and chunky boots */}
+        {[[leftLeg, -0.14], [rightLeg, 0.14]].map(([legRef, x]) => (
+          <group key={x} ref={legRef} position={[x, 0.32, 0]}>
+            <mesh position={[0, -0.06, 0]} castShadow><capsuleGeometry args={[0.08, 0.1, 4, 10]} /><Toon color={tunic} /></mesh>
+            <RoundedBox args={[0.2, 0.18, 0.28]} radius={0.07} position={[0, -0.22, 0.03]} castShadow>
+              <Toon color={boots} /><Ink />
+            </RoundedBox>
           </group>
         ))}
+
+        {/* round torso */}
+        <mesh position={[0, 0.6, 0]} castShadow>
+          <capsuleGeometry args={[0.3, 0.2, 8, 20]} />
+          <Toon color={tunic} /><Ink />
+        </mesh>
+        <mesh position={[0, 0.46, 0]} castShadow>
+          <cylinderGeometry args={[0.305, 0.305, 0.08, 20]} />
+          <Toon color="#5c4033" />
+        </mesh>
+        <RoundedBox args={[0.12, 0.1, 0.05]} radius={0.02} position={[0, 0.46, 0.3]}>
+          <meshStandardMaterial color="#ffd166" metalness={0.4} roughness={0.3} />
+        </RoundedBox>
+
+        {cape && (
+          <mesh position={[0, 0.62, -0.3]} rotation={[0.2, 0, 0]} castShadow>
+            <boxGeometry args={[0.5, 0.62, 0.05]} />
+            <Toon color={cape.color} emissive={cape.glow ? cape.color : '#000'} emissiveIntensity={0.3} /><Ink t={0.022} />
+          </mesh>
+        )}
+
+        {/* arms with round mitten hands, gear in the hands */}
+        <group ref={leftArm} position={[-0.36, 0.78, 0]}>
+          <mesh position={[0, -0.12, 0]} castShadow><capsuleGeometry args={[0.085, 0.14, 4, 10]} /><Toon color={tunic} /><Ink t={0.022} /></mesh>
+          <mesh position={[0, -0.28, 0.02]} castShadow><sphereGeometry args={[0.1, 14, 12]} /><Toon color={skin} /><Ink t={0.022} /></mesh>
+          <group scale={1.35}><Shield item={GEAR_BY_ID[hero.shield]} /></group>
+        </group>
+        <group ref={rightArm} position={[0.36, 0.78, 0]}>
+          <mesh position={[0, -0.12, 0]} castShadow><capsuleGeometry args={[0.085, 0.14, 4, 10]} /><Toon color={tunic} /><Ink t={0.022} /></mesh>
+          <mesh position={[0, -0.28, 0.02]} castShadow><sphereGeometry args={[0.1, 14, 12]} /><Toon color={skin} /><Ink t={0.022} /></mesh>
+          <group scale={1.4} rotation={[-0.9, 0, 0]} position={[0, 0.05, 0.08]}><Weapon item={GEAR_BY_ID[hero.weapon]} /></group>
+        </group>
+
+        {/* big expressive head */}
+        <group ref={head}>
+          <mesh position={[0, HEAD_Y, 0]} castShadow>
+            <sphereGeometry args={[HEAD_R, 28, 24]} />
+            <Toon color={skin} /><Ink />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * (HEAD_R - 0.02), HEAD_Y - 0.02, 0]} castShadow>
+              <sphereGeometry args={[0.08, 10, 10]} /><Toon color={skin} />
+            </mesh>
+          ))}
+          <Face hair={hero.hair} />
+          <Hair style={hero.hairStyle || 'short'} color={hero.hair || '#5c4033'} />
+          {/* gear3d headgear was made for a 0.27 head at y 1.18: scale it onto this head */}
+          <group position={[0, HEAD_Y - 1.18 * (HEAD_R / 0.27), 0]} scale={HEAD_R / 0.27}>
+            <Headgear item={GEAR_BY_ID[hero.head]} />
+          </group>
+        </group>
       </group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <circleGeometry args={[0.45, 24]} />
+        <circleGeometry args={[0.5, 24]} />
         <meshBasicMaterial color="#000" transparent opacity={0.16} />
       </mesh>
-      {!preview && hero.meditating && <Html position={[0, 2.5, 0]} center className="label calm">Meditating</Html>}
-      {!preview && <Html position={[0, 2.05, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
+      {!preview && hero.meditating && <Html position={[0, 2.75, 0]} center className="label calm">Meditating</Html>}
+      {!preview && <Html position={[0, 2.3, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
         {hero.level > 1 ? `Lv ${hero.level} · ` : ''}{hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}
       </Html>}
       {gains.map((g) => (
-        <Html key={g.id} position={[0, 2.6, 0]} center className={`gain ${g.kind}`}>{g.text}</Html>
+        <Html key={g.id} position={[0, 2.85, 0]} center className={`gain ${g.kind}`}>{g.text}</Html>
       ))}
     </group>
   );
