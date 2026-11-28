@@ -1036,11 +1036,11 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 
 /* ---------- Sleek Collapsible Town Chat & Decluttered Hero Tiles ---------- */
 .chat-fab {
-  position: fixed; left: 16px; bottom: 16px; z-index: 22;
+  position: fixed; left: 16px; bottom: 16px; z-index: 9;
   display: inline-flex; align-items: center; gap: 7px;
   padding: 9px 15px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(12px);
-  color: #1d1b3a; border: 1px solid rgba(76, 68, 224, 0.2);
+  background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(12px);
+  color: #1d1b3a; border: 1.5px solid rgba(76, 68, 224, 0.22);
   box-shadow: 0 8px 24px rgba(29, 27, 58, 0.14);
   font-size: 0.82rem; font-weight: 800;
 }
@@ -1050,16 +1050,16 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
   display: grid; place-items: center; padding: 0 4px;
 }
 .chat-card {
-  position: fixed; left: 16px; bottom: 16px; z-index: 22;
-  width: min(276px, calc(100vw - 32px));
+  position: fixed; left: 16px; bottom: 16px; z-index: 9;
+  width: min(296px, calc(100vw - 32px));
   display: flex; flex-direction: column;
-  background: rgba(255, 255, 255, 0.88); backdrop-filter: blur(14px);
-  border: 1px solid rgba(76, 68, 224, 0.16);
+  background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(14px);
+  border: 1px solid rgba(76, 68, 224, 0.18);
   border-radius: 18px; overflow: hidden;
-  box-shadow: 0 12px 32px rgba(29, 27, 58, 0.14);
+  box-shadow: 0 12px 32px rgba(29, 27, 58, 0.16);
 }
-@media (max-width: 1120px) {
-  .chat-card, .chat-fab { bottom: 116px; }
+@media (max-width: 1380px) {
+  .chat-card, .chat-fab { bottom: 112px; }
 }
 .chat-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -1141,8 +1141,12 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
   background: var(--surface); color: var(--ink); border: 1.5px solid var(--line);
 }
 /* On phones the town chat sits above the joystick and the Jump/Dash buttons. */
-.chat-card.mobile, .chat-fab.mobile {
-  left: 10px; bottom: max(204px, calc(196px + env(safe-area-inset-bottom)));
+.chat-fab.mobile {
+  left: 12px; bottom: max(204px, calc(196px + env(safe-area-inset-bottom)));
+}
+.chat-card.mobile {
+  left: 10px; right: 10px; width: auto;
+  bottom: max(204px, calc(196px + env(safe-area-inset-bottom)));
 }
 
 @media (max-width: 760px) {

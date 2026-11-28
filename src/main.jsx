@@ -295,15 +295,21 @@ function ChatBox({ room, mobile = false }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(!mobile);
   const [unread, setUnread] = useState(0);
+  const openRef = useRef(open);
   const logRef = useRef(null);
 
-  useEffect(() => room.onMessage('chat', (m) => {
-    setLines((l) => [...l.slice(-14), { ...m, k: Math.random() }]);
-    setOpen((isOpen) => {
-      if (!isOpen) setUnread((u) => u + 1);
-      return isOpen;
+  useEffect(() => {
+    openRef.current = open;
+    if (open) setUnread(0);
+  }, [open]);
+
+  useEffect(() => {
+    if (!room) return undefined;
+    return room.onMessage('chat', (m) => {
+      setLines((l) => [...l.slice(-14), { ...m, k: Math.random() }]);
+      if (!openRef.current) setUnread((u) => u + 1);
     });
-  }), [room]);
+  }, [room]);
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
@@ -311,7 +317,9 @@ function ChatBox({ room, mobile = false }) {
 
   const send = (e) => {
     e.preventDefault();
-    if (text.trim()) room.send('chat', { text });
+    const msg = text.trim();
+    if (!msg) return;
+    room?.send('chat', { text: msg });
     setText('');
     document.activeElement?.blur?.();
     if (mobile) setOpen(false);
