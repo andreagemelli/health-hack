@@ -344,7 +344,7 @@ function App() {
         <>
           <div className="hud">Tap the ground to walk · {Object.keys(heroes).length} heroes in town</div>
           <div className="panel sheet">
-            <div><strong>{mine?.name}</strong> {mine?.linked ? <span className="pill on">Companion linked</span> : <span className="pill">Companion code <b>{code}</b></span>}</div>
+            <div><strong>{mine?.name}</strong> <span className={`pill${mine?.linked ? ' on' : ''}`}>Companion code <b>{code}</b>{mine?.linked ? ' · linked' : ''}</span></div>
             <div className="row stats">
               <span>👣 {(mine?.steps ?? 0).toLocaleString()} steps today</span>
               <span>💧 Mana {mine?.mana ?? 0}</span>
