@@ -1,6 +1,6 @@
 import { Room } from 'colyseus';
 import { schema, t, MapSchema } from '@colyseus/schema';
-import { CODE, latest } from './ingest.js';
+import { CODE, issueCode, latest } from './ingest.js';
 import { verifyToken } from './auth.js';
 import { ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
@@ -78,7 +78,22 @@ export class TownRoom extends Room {
     chat: (client, msg) => this.chat(client, msg?.text),
     move: (client, msg) => this.targets.set(client.sessionId, { x: clamp(msg?.x), z: clamp(msg?.z) }),
     bind: (client, msg) => this.bind(client.sessionId, String(msg?.code || '').toUpperCase()),
+    intro_done: (client) => {
+      const code = this.codeOfSession(client.sessionId);
+      const p = code && profiles.get(code);
+      if (p) p.introDone = true;
+    },
   };
+
+  codeOfSession(sessionId) {
+    for (const [code, sid] of this.codes) if (sid === sessionId) return code;
+    return null;
+  }
+
+  ownerOfCode(code) {
+    for (const [u, c] of codeByUser) if (c === code) return u;
+    return null;
+  }
 
   npcPlan = new Map(); // npc id -> { i: waypoint index, wait: seconds spent there }
   syntheticAnchors = new Map(); // synthetic hero id -> { x, z } home district anchor
@@ -173,11 +188,24 @@ export class TownRoom extends Room {
       loadout: { head, cape },
     };
     // One account, one Hero: an account that already has a Companion code (e.g. made on the phone) always gets it back.
-    // If that Hero is already live in another tab, this browser keeps its own code.
-    const own = codeByUser.get(name.toLowerCase());
-    const code = own && this.bind(client.sessionId, own, starter) ? own : String(options.code || '').toUpperCase();
-    if (code !== own) this.bind(client.sessionId, code, starter);
+    // Never let a new account accidentally inherit another user's code from a shared browser's localStorage.
+    const userKey = name.toLowerCase();
+    const own = codeByUser.get(userKey);
+    let code = own && this.bind(client.sessionId, own, starter) ? own : '';
+    if (!code) {
+      let candidate = String(options.code || '').toUpperCase();
+      const owner = candidate && this.ownerOfCode(candidate);
+      if (!CODE.test(candidate) || (owner && owner !== userKey)) {
+        candidate = issueCode(undefined, { isBound: (c) => this.codes.has(c) || Boolean(this.ownerOfCode(c)) }) || candidate;
+      }
+      if (this.bind(client.sessionId, candidate, starter)) code = candidate;
+    }
+    const boundProfile = code ? profiles.get(code) : null;
     client.send?.('code', code); // the browser shows and remembers the code it is actually bound to
+    client.send?.('profile_meta', {
+      introDone: Boolean(boundProfile?.introDone),
+      bestWaves: boundProfile?.bestWaves || {},
+    });
     this.onHeroJoined?.(name, color);
   }
 
@@ -223,9 +251,11 @@ export class TownRoom extends Room {
     if (!CODE.test(code) || !this.state.heroes.has(id)) return false;
     const prev = this.codes.get(code);
     if (prev && prev !== id) return false; // held by another live Hero (forget() frees a gone Hero's codes)
+    const hero = this.state.heroes.get(id);
+    const owner = this.ownerOfCode(code);
+    if (!hero.synthetic && owner && owner !== hero.name.toLowerCase()) return false;
     for (const [old, sid] of this.codes) if (sid === id) this.codes.delete(old);
     this.codes.set(code, id);
-    const hero = this.state.heroes.get(id);
     if (!hero.synthetic) codeByUser.set(hero.name.toLowerCase(), code);
     hero.linked = false;
     hero.steps = 0;
@@ -238,6 +268,7 @@ export class TownRoom extends Room {
       loadout: starter.loadout,
     });
     p.name = hero.name;
+    if (!latest.has(code) && p.summary) latest.set(code, p.summary);
     this.refresh(code);
     if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });
     return true;
@@ -388,7 +419,10 @@ export class TownRoom extends Room {
     hero.mana = day.water;
     hero.linked = true;
     const p = profiles.get(code);
-    if (p) hero.quest = todaysQuest(p, day).difficulty; // a short night shows in town as a Rest day
+    if (p) {
+      p.summary = { ...day };
+      hero.quest = todaysQuest(p, day).difficulty; // a short night shows in town as a Rest day
+    }
     return true;
   }
 

@@ -81,10 +81,11 @@ export function getProfile(code, { hero, name, color, model, loadout }) {
     }
     p = {
       hero, name, color: TUNICS.includes(color) ? color : TUNICS[0], hair: HAIRS[0], skin: SKINS[0], hairStyle: 'short', boots: BOOTS[0], eyes: EYES[0], glasses: 'none', beard: 'none', model: MODELS.includes(model) ? model : MODELS[0],
-      loadout: initialLoadout, day: 0, counts: {}, log: [],
+      loadout: initialLoadout, day: 0, counts: {}, log: [], introDone: false, bestWaves: {},
     };
     profiles.set(code, p);
   }
+  if (!p.bestWaves) p.bestWaves = {};
   if (name) p.name = name;
   return p;
 }
@@ -219,6 +220,8 @@ export function view(p, day = today()) {
       left: Math.max(0, (id === 'water' ? WATER_LIMIT : DAILY_LIMIT[a.kind]) - (counts[id === 'water' ? 'water' : a.kind] || 0)),
     })),
     log: p.log,
+    introDone: Boolean(p.introDone),
+    bestWaves: p.bestWaves || {},
     gear: GEAR.map((x) => ({ id: x.id, slot: x.slot, name: x.name, icon: x.icon, rarity: x.rarity, kind: x.kind, color: x.color, glow: !!x.glow, ...progress(x, hero), unlocked: isUnlocked(x, hero) })),
     look: { tunics: TUNICS, hairs: HAIRS, skins: SKINS, hairStyles: HAIR_STYLES, boots: BOOTS, eyes: EYES, glasses: GLASSES, beards: BEARDS, models: MODELS },
   };
@@ -248,6 +251,9 @@ export function todaysQuest(p, summary = {}, day = today()) {
   const why = s === undefined
     ? 'No sleep data yet. Link your Apple Watch in Settings and the Quest sizes itself to your night.'
     : `You slept ${Math.floor(s / 60)}h ${String(s % 60).padStart(2, '0')}m${summary.restingHr ? ` and your resting heart rate was ${summary.restingHr}` : ''}.`;
-  const done = p.day === day && p.log.some((e) => Math.floor(e.at / 86_400_000) === day && (e.gains?.[attr] || (q.difficulty === 'Rest' && e.gains?.wisdom)));
+  const done = p.day === day && p.log.some((e) => Math.floor(e.at / 86_400_000) === day && (
+    e.gains?.[attr]
+    || (q.difficulty === 'Rest' && (e.gains?.wisdom || e.type === 'meditate' || e.type === 'sleep'))
+  ));
   return { difficulty: q.difficulty, attribute: attr, suggest: suggest.length ? suggest : ['walk'], how: HOW[q.difficulty], why, done };
 }

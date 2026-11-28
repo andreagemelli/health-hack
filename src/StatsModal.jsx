@@ -81,7 +81,7 @@ const BIOME_LIST = [
 const PARTY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makePartyCode = () => Array.from({ length: 5 }, () => PARTY_CHARS[Math.floor(Math.random() * PARTY_CHARS.length)]).join('');
 
-export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
+export function DungeonPickerModal({ open, level = 1, myName = '', bestWaves = null, onClose, onJoin }) {
   const [partyCode, setPartyCode] = useState('');
   const [openRuns, setOpenRuns] = useState([]);
   const [copied, setCopied] = useState(false);
@@ -174,7 +174,7 @@ export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
         <div className="biomes">
           {BIOME_LIST.map((b) => {
             const theme = BIOME_THEMES[b.id];
-            const best = bestWave(b.id);
+            const best = bestWave(b.id, myName, bestWaves);
             const stretch = level < b.level;
             return (
               <button

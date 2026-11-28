@@ -25,12 +25,16 @@ const CODE_RE = /^[A-HJ-NP-Z2-9]{5}$/;
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // matches server/ingest.js CODE
 
 // The pairing code the Companion uses. Kept in this browser so a reload keeps the same Hero link.
+function freshPairingCode() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+}
+
 function pairingCode() {
   try {
     const saved = localStorage.getItem('pairingCode');
-    if (saved) return saved;
+    if (saved && CODE_RE.test(saved)) return saved;
   } catch {}
-  const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), (b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+  const code = freshPairingCode();
   try { localStorage.setItem('pairingCode', code); } catch {}
   return code;
 }
@@ -102,9 +106,27 @@ function TownQuizModal({ open, onClose, code }) {
 }
 
 function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
+  const [sheet, setSheet] = useState(null);
+
+  useEffect(() => {
+    if (!open || !code) return;
+    let alive = true;
+    fetch(`/api/companion/${encodeURIComponent(code)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && d) setSheet(d); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [open, code]);
+
   if (!open) return null;
-  const tier = hero?.quest || 'Normal';
-  const tierCopy = {
+  const q = sheet?.quest;
+  const tier = q?.difficulty || hero?.quest || 'Normal';
+  const done = Boolean(q?.done);
+  const targetInfo = q?.attribute ? sheet?.attributeInfo?.[q.attribute] : null;
+  const targetLabel = q?.attribute ? `${q.attribute[0].toUpperCase()}${q.attribute.slice(1)}${targetInfo?.short ? ` (${targetInfo.short})` : ''}` : '';
+  const todayDay = Math.floor(Date.now() / 86_400_000);
+  const todayLogs = (sheet?.log || []).filter((e) => Math.floor(e.at / 86_400_000) === todayDay).slice(0, 4);
+  const tierCopy = q?.how || {
     Rest: 'Your body asked for recovery today. A calm rest day keeps your streak and grows Wisdom.',
     Light: 'A gentle 10-minute stroll or stretch matched to your baseline — steady progress without pushing.',
     Normal: 'A balanced 25-minute walk, workout, or mindful session right in your personal sweet spot.',
@@ -117,12 +139,32 @@ function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
           <strong><Target size={20} weight="fill" /> Today&apos;s Real-Life Quest</strong>
-          <small>Stats grow strictly from real-life habits synced via your Companion phone</small>
+          <small>Synced with your Companion profile across every login</small>
         </div>
-        <div className="rpg-callout" style={{ borderLeftColor: '#34d399' }}>
-          <div style={{ fontWeight: 700 }}>Just-Right Tier: {tier}</div>
+        <div className="rpg-callout" style={{ borderLeftColor: done ? '#22c55e' : '#34d399' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontWeight: 700 }}>
+            <span>Just-Right Tier: {tier}{targetLabel ? ` · Focus: ${targetLabel}` : ''}</span>
+            {done && <span style={{ fontSize: '0.74rem', padding: '2px 8px', borderRadius: 999, background: '#dcfce7', color: '#15803d', fontWeight: 800 }}>Completed today ✓</span>}
+          </div>
           <p style={{ margin: '4px 0 0', fontSize: '0.84rem', opacity: 0.85 }}>{tierCopy}</p>
+          {q?.why && <p style={{ margin: '4px 0 0', fontSize: '0.76rem', opacity: 0.7 }}>{q.why}</p>}
         </div>
+        {todayLogs.length > 0 && (
+          <div className="rpg-stat-card">
+            <div className="rpg-stat-top">
+              <span>Logged Today</span>
+              <b>{todayLogs.length} {todayLogs.length === 1 ? 'activity' : 'activities'}</b>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
+              {todayLogs.map((e) => (
+                <small key={e.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <span>✓ {e.label}</span>
+                  <span style={{ opacity: 0.75 }}>{Object.entries(e.gains || {}).map(([k, v]) => `+${v} ${k.toUpperCase()}`).join(' · ')}</span>
+                </small>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="rpg-stat-card">
           <div className="rpg-stat-top">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><DeviceMobile size={15} weight="fill" /> Companion Pairing Code</span>
@@ -169,12 +211,12 @@ function useProgressToast(me) {
   const [text, setText] = useState('');
   const prev = useRef(null);
   useEffect(() => {
-    if (!me) return;
+    if (!me) { prev.current = null; return; }
     const sheet = { level: me.level, attributes: Object.fromEntries(ATTRIBUTES.map((a) => [a, me[a]])) };
     const owned = new Set(GEAR.filter((g) => isUnlocked(g, sheet)).map((g) => g.id));
     const old = prev.current;
-    prev.current = { level: me.level, owned };
-    if (!old) return;
+    prev.current = { name: me.name, level: me.level, owned };
+    if (!old || old.name !== me.name) return;
     const fresh = GEAR.filter((g) => owned.has(g.id) && !old.owned.has(g.id));
     const msg = me.level > old.level ? `Level up! Lv ${me.level}` : fresh.length ? `Unlocked: ${fresh.map((g) => g.name).join(', ')}` : '';
     if (!msg) return;
@@ -311,6 +353,7 @@ function App() {
   const [flashMsg, setFlashMsg] = useState('');
   const [friendReqCount, setFriendReqCount] = useState(0);
   const [liveInvite, setLiveInvite] = useState(null); // { from, biome, partyCode }
+  const [bestWaves, setBestWaves] = useState({});
   const [muted, setMutedState] = useState(isMuted);
   const toggleMute = () => { setMuted(!muted); setMutedState(!muted); };
 
@@ -544,6 +587,7 @@ function App() {
     sfx('ui');
     localStorage.removeItem('health_hack_token');
     localStorage.removeItem('health_hack_hero');
+    localStorage.removeItem('pairingCode');
     dungeonRoom?.leave();
     setDungeonRoom(null);
     setDungeonState(null);
@@ -551,6 +595,11 @@ function App() {
     setRoom(null);
     setHeroes({});
     setActiveModal(null);
+    setIntroStep(-1);
+    setBestWaves({});
+    setFriendReqCount(0);
+    setLiveInvite(null);
+    setCode(freshPairingCode());
     setPassword('');
     setAuthMode('login');
   };
@@ -639,6 +688,16 @@ function App() {
         setCode(c);
         try { localStorage.setItem('pairingCode', c); } catch {}
       });
+      r.onMessage('profile_meta', (meta) => {
+        if (meta?.bestWaves) setBestWaves(meta.bestWaves);
+        const introKey = `hh_intro_done_${heroName.toLowerCase()}`;
+        if (meta?.introDone) {
+          setIntroStep(-1);
+          try { localStorage.setItem(introKey, '1'); } catch {}
+        } else {
+          setIntroStep(0);
+        }
+      });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
@@ -648,15 +707,6 @@ function App() {
         setNpcs(s.npcs ? s.npcs.toJSON() : {});
       });
       setRoom(r);
-      const introKey = `hh_intro_done_${heroName.toLowerCase()}`;
-      if (e && authMode === 'register') {
-        try { localStorage.removeItem(introKey); } catch {}
-        setIntroStep(0);
-      } else {
-        try {
-          if (!localStorage.getItem(introKey)) setIntroStep(0);
-        } catch {}
-      }
       try {
         localStorage.setItem('health_hack_hero', JSON.stringify({
           name: heroName, color: heroColor, model: heroModel, head: heroHead, cape: heroCape,
@@ -732,6 +782,7 @@ function App() {
 
   const finishIntro = (celebrate = false) => {
     setIntroStep(-1);
+    room?.send('intro_done');
     const key = (mine?.name || name || 'hero').toLowerCase();
     try { localStorage.setItem(`hh_intro_done_${key}`, '1'); } catch {}
     if (celebrate) {
@@ -975,7 +1026,7 @@ function App() {
 
           {/* Unified Modals (only one open at a time, Escape closes any) */}
           {activeModal === 'hero' && mine && <HeroMenu hero={mine} code={code} onClose={() => setActiveModal(null)} />}
-          <DungeonPickerModal open={activeModal === 'dungeon'} level={mine?.level || 1} onClose={() => setActiveModal(null)} onJoin={enterDungeon} />
+          <DungeonPickerModal open={activeModal === 'dungeon'} level={mine?.level || 1} myName={mine?.name || name} bestWaves={bestWaves} onClose={() => setActiveModal(null)} onJoin={enterDungeon} />
           <FriendsModal
             open={activeModal === 'friends'}
             onClose={() => setActiveModal(null)}
