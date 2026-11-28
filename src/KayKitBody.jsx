@@ -16,10 +16,11 @@ const SCALE = 0.8; // KayKit characters are ~2.4 units tall; our town is built a
 const WEAPON_LOOK = {
   wood_sword: ['sword_1handed', '#c79a6b'], iron_sword: ['sword_1handed', null], sun_blade: ['sword_2handed_color', '#ffe08a'],
   hunter_bow: ['crossbow_1handed', null], sage_staff: ['staff', '#b9a4ff'],
+  baguette: ['sword_1handed', '#e0b070'], // Boutique piece
 };
 // Headgear the pack already models (static meshes on the head bone, same rig in every body): [file, node name].
 const HEAD_LOOK = { iron_helm: ['knight', 'Knight_Helmet'], wizard_hat: ['mage', 'Mage_Hat'], leather_cap: ['barbarian', 'Barbarian_Hat'] };
-const SHIELD_FILE = { plank_shield: 'shield_round', iron_shield: 'shield_badge_color', aegis: 'shield_spikes_color' };
+const SHIELD_FILE = { plank_shield: 'shield_round', iron_shield: 'shield_badge_color', aegis: 'shield_spikes_color', lattice_shield: 'shield_badge_color' };
 
 for (const m of MODELS) useGLTF.preload(`/heroes/${m}.glb`);
 

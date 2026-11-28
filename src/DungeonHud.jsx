@@ -117,6 +117,7 @@ function GameOver({ state, myId, best, onRestart, onLeave }) {
           <div><b>{state.score}</b><span>Score</span></div>
           <div><b>{me?.kills ?? 0}</b><span>Your defeats</span></div>
           <div><b>{(me?.dealt ?? 0).toLocaleString()}</b><span>Damage dealt</span></div>
+          <div><b>🪙 {me?.earned ?? 0}</b><span>Écus for the Boutique</span></div>
         </div>
         {party.length > 1 && (
           <div className="over-party">
@@ -223,6 +224,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
           <div className="zone-banner"><span className="zone-dot" />{BIOME_THEMES[state.biome]?.name || 'Dungeon'}</div>
           <div className="dungeon-wave"><b>Wave {state.wave}</b><span>{state.status === 'active' ? `${enemiesLeft} left` : state.status === 'intermission' ? 'cleared' : 'ended'}</span></div>
           <div className="dungeon-score"><span>Score</span><b>{state.score}</b></div>
+          <div className="dungeon-score"><span>Écus</span><b>🪙 {me?.earned ?? 0}</b></div>
         </div>
       </div>
 
@@ -266,7 +268,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
         <div className="hotbar-wrap">
           {hint && <div className="dungeon-tip">{isTouch ? 'Let go of the pad to shoot' : 'Stand still to auto-shoot'}</div>}
           <div className="controls-strip">
-            {isTouch ? 'Pad Move · Nova heals & blasts · Drag Orbit' : 'WASD Move · E Dash · Space Nova · Stand still to shoot · Drag Orbit'}
+            {isTouch ? 'Pad Move · Nova heals & blasts · Drag Orbit' : 'WASD Move · E Dash · Space Nova spell (Intelligence adds bolts, spell kills drop Écus) · Drag Orbit'}
           </div>
         </div>
       )}

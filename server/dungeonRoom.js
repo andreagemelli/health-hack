@@ -3,6 +3,7 @@ import { schema, t, MapSchema } from '@colyseus/schema';
 import { verifyToken } from './auth.js';
 import { profiles } from './profile.js';
 import { UPGRADES } from './upgrades.js';
+import { ECUS, earn } from './shop.js';
 
 export { UPGRADES };
 
@@ -81,6 +82,7 @@ const DungeonHero = schema({
   pierce: t.number(),
   kills: t.number(),
   dealt: t.number(),
+  earned: t.number(), // Écus earned this run (waves cleared, coins from spell kills)
   upgrades: t.string(), // comma-separated picks this run
   choices: t.string(), // comma-separated pending offer, '' when none
 });
@@ -105,7 +107,7 @@ const Projectile = schema({
 });
 
 const Loot = schema({
-  kind: t.string(), // 'heal'
+  kind: t.string(), // 'heal' | 'coin' (an Écu, dropped by spell kills)
   x: t.number(),
   z: t.number(),
 });
@@ -168,6 +170,9 @@ export class DungeonRoom extends Room {
   lootTtl = new Map();
   dashTimes = new Map();
   hurtAcc = new Map();
+  codes = new Map(); // sessionId -> Companion code, to pay Écus into the Hero's profile
+  spells = new Map(); // sessionId -> { shots, power } from Intelligence
+  spellIds = new Set(); // projectiles fired by a spell
   fx = [];
   nextId = 1;
   intermissionTime = 0;
@@ -219,6 +224,10 @@ export class DungeonRoom extends Room {
     const maxHp = 100 + (attrs.constitution || 0) * 15;
     const damage = 18 + (attrs.strength || 0) * 3 + (attrs.dexterity || 0) * 2;
     const speed = 6.5 + Math.min(3, (attrs.dexterity || 0) * 0.25);
+    // Real life shapes the spell: Wisdom (sleep) recharges it, Intelligence (a calm mind) adds bolts and power.
+    const abilityCd = Math.max(2.5, 5 - (attrs.wisdom || 0) * 0.25);
+    this.spells.set(client.sessionId, { shots: 8 + Math.min(8, attrs.intelligence || 0), power: 1 + (attrs.intelligence || 0) * 0.08 });
+    if (code) this.codes.set(client.sessionId, code);
 
     const angle = Math.random() * Math.PI * 2;
     const spawn = resolveArenaPos(Math.cos(angle) * 2.4, Math.sin(angle) * 2.4, this.biomeCfg.pillars);
@@ -231,7 +240,7 @@ export class DungeonRoom extends Room {
       maxHp,
       shield: 0,
       cooldown: 0,
-      abilityCd: 5,
+      abilityCd,
       // Joining a run that is already lost: wait for the restart instead of being thrown in alone.
       alive: this.state.status !== 'gameover',
       revive: 0,
@@ -244,10 +253,11 @@ export class DungeonRoom extends Room {
       pierce: 0,
       kills: 0,
       dealt: 0,
+      earned: 0,
       upgrades: '',
       choices: '',
     });
-    this.baseStats.set(client.sessionId, { maxHp, damage, speed });
+    this.baseStats.set(client.sessionId, { maxHp, damage, speed, abilityCd });
     this.state.heroes.set(client.sessionId, hero);
     // Joining mid-intermission: offer the same pick everyone else is choosing from.
     if (this.state.status === 'intermission') this.rollFor(hero);
@@ -261,6 +271,19 @@ export class DungeonRoom extends Room {
     this.fireTimers.delete(client.sessionId);
     this.baseStats.delete(client.sessionId);
     this.hurtAcc.delete(client.sessionId);
+    this.codes.delete(client.sessionId);
+    this.spells.delete(client.sessionId);
+  }
+
+  // Écus go straight into the Hero's profile, so the Boutique and the phone see them at once.
+  pay(sessionId, n) {
+    const hero = this.state.heroes.get(sessionId);
+    const p = profiles.get(this.codes.get(sessionId));
+    if (!hero || !p || n <= 0) return;
+    earn(p.hero, n);
+    hero.earned += n;
+    this.emit({ t: 'ecus', id: sessionId, n, x: hero.x, z: hero.z });
+    this.onEarn?.(this.codes.get(sessionId));
   }
 
   emit(event) {
@@ -285,6 +308,7 @@ export class DungeonRoom extends Room {
     this.state.countdown = 0;
     this.state.enemies.clear();
     this.state.projectiles.clear();
+    this.spellIds.clear();
     this.state.loot.clear();
     this.enemyFireTimers.clear();
     this.pierced.clear();
@@ -298,7 +322,7 @@ export class DungeonRoom extends Room {
       h.hp = h.maxHp;
       h.shield = 0;
       h.cooldown = 0;
-      h.abilityCd = 5;
+      h.abilityCd = base.abilityCd ?? 5;
       h.alive = true;
       h.revive = 0;
       h.multishot = 1;
@@ -375,9 +399,11 @@ export class DungeonRoom extends Room {
     this.state.heroes.forEach((h) => {
       if (h.alive) h.hp = Math.min(h.maxHp, h.hp + 15);
     });
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      this.spawnProjectile(hero.x, hero.z, Math.cos(a) * PROJ_SPEED, Math.sin(a) * PROJ_SPEED, false, '#ffd166', hero.damage, hero.pierce, sessionId);
+    const { shots, power } = this.spells.get(sessionId) || { shots: 8, power: 1 };
+    for (let i = 0; i < shots; i++) {
+      const a = (i / shots) * Math.PI * 2;
+      const id = this.spawnProjectile(hero.x, hero.z, Math.cos(a) * PROJ_SPEED, Math.sin(a) * PROJ_SPEED, false, '#ffd166', Math.round(hero.damage * power), hero.pierce, sessionId);
+      this.spellIds.add(id);
     }
     this.emit({ t: 'nova', id: sessionId, x: hero.x, z: hero.z });
     return true;
@@ -435,7 +461,7 @@ export class DungeonRoom extends Room {
     }
   }
 
-  killEnemy(eid, enemy, killerId) {
+  killEnemy(eid, enemy, killerId, bySpell = false) {
     this.state.enemies.delete(eid);
     this.enemyFireTimers.delete(eid);
     this.state.score += enemy.kind === 'boss' ? 10 : 1;
@@ -449,6 +475,11 @@ export class DungeonRoom extends Room {
       const pos = resolveArenaPos(enemy.x + Math.cos(a) * r, enemy.z + Math.sin(a) * r, this.biomeCfg.pillars);
       const id = `l-${this.nextId++}`;
       this.state.loot.set(id, new Loot({ kind: 'heal', x: pos.x, z: pos.z }));
+      this.lootTtl.set(id, LOOT_TTL);
+    }
+    if (bySpell && killer) { // a spell kill drops an Écu
+      const id = `l-${this.nextId++}`;
+      this.state.loot.set(id, new Loot({ kind: 'coin', x: enemy.x, z: enemy.z }));
       this.lootTtl.set(id, LOOT_TTL);
     }
   }
@@ -538,7 +569,8 @@ export class DungeonRoom extends Room {
       });
       if (!best) return;
       if (bestD < 0.9) {
-        best.hp = Math.min(best.maxHp, best.hp + 25);
+        if (l.kind === 'coin') this.pay(bestId, ECUS.spellKill);
+        else best.hp = Math.min(best.maxHp, best.hp + 25);
         this.state.loot.delete(lid);
         this.lootTtl.delete(lid);
         this.emit({ t: 'loot', id: bestId, k: l.kind, x: l.x, z: l.z });
@@ -572,7 +604,9 @@ export class DungeonRoom extends Room {
 
   clearWave() {
     this.state.score += this.state.wave * 2;
+    this.state.heroes.forEach((_h, id) => this.pay(id, ECUS.wave * this.state.wave)); // deeper waves pay more
     this.state.projectiles.clear();
+    this.spellIds.clear();
     this.pierced.clear();
     this.owners.clear();
     this.state.heroes.forEach((h, id) => {
@@ -710,7 +744,7 @@ export class DungeonRoom extends Room {
         e.hp -= dmg;
         if (owner) owner.dealt += dmg;
         this.emit({ t: 'hit', x: e.x, z: e.z, a: dmg, c: crit ? 1 : 0 });
-        if (e.hp <= 0) this.killEnemy(eid, e, ownerId);
+        if (e.hp <= 0) this.killEnemy(eid, e, ownerId, this.spellIds.has(pid));
         if (pierce && pierce.left > 0) {
           pierce.left -= 1;
           pierce.hit.add(eid);
@@ -724,6 +758,7 @@ export class DungeonRoom extends Room {
       this.state.projectiles.delete(pid);
       this.pierced.delete(pid);
       this.owners.delete(pid);
+      this.spellIds.delete(pid);
     }
 
     if (this.state.enemies.size === 0) this.clearWave();

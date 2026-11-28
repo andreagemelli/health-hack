@@ -1,6 +1,7 @@
 // One profile per pairing code: the Hero's progression, gear and look. The Companion edits it, the town shows it.
 // ponytail: in-memory like ingest.js; move to the heroes table in Postgres if progress must survive a restart.
-import { applyDay, generateQuest, XP_PER_LEVEL, ATTRIBUTES } from './hero.js';
+import { applyDay, generateQuest, XP_PER_LEVEL, ATTRIBUTES, ATTRIBUTE_INFO } from './hero.js';
+import { ECUS, SHOP, discount, earn, priceOf } from './shop.js';
 import { DEFAULT_LOADOUT, GEAR, GEAR_BY_ID, HAIRS, SLOTS, TUNICS, isUnlocked, progress, unlockedIds } from './gear.js';
 
 export const profiles = new Map(); // code -> profile
@@ -16,6 +17,7 @@ export const BEARDS = ['none', 'stubble', 'beard'];
 
 // What a player can register. `grows` is shown on the phone so the effect is clear before tapping.
 // Sports go through hero.js applyDay (Constitution from any sport, Strength or Dexterity by kind, Charisma with others).
+// Anything done together (withOthers, or a team sport) also earns Écus to spend at the Boutique.
 export const ACTIVITIES = {
   run: { kind: 'sport', label: 'Run', as: 'run', grows: ['dexterity', 'constitution'] },
   walk: { kind: 'sport', label: 'Walk', as: 'walk', grows: ['dexterity', 'constitution'] },
@@ -23,15 +25,29 @@ export const ACTIVITIES = {
   swim: { kind: 'sport', label: 'Swim', as: 'cardio', grows: ['dexterity', 'constitution'] },
   gym: { kind: 'sport', label: 'Gym', as: 'gym', grows: ['strength', 'constitution'] },
   yoga: { kind: 'sport', label: 'Yoga', as: 'yoga', grows: ['constitution', 'wisdom'], extra: 'wisdom' },
+  team: { kind: 'sport', label: 'Team sport', as: 'cardio', grows: ['dexterity', 'constitution', 'charisma'], together: true },
   water: { kind: 'checkin', label: 'Glass of water', grows: ['mana'] },
   cooking: { kind: 'checkin', label: 'Cooked a healthy meal', grows: ['cooking'] },
   mind: { kind: 'checkin', label: 'Read or learned', grows: ['intelligence'] },
   social: { kind: 'checkin', label: 'Time with friends', grows: ['charisma'] },
   sleep: { kind: 'rest', label: 'Good night of sleep', grows: ['wisdom'] },
-  meditate: { kind: 'calm', label: 'Meditated', grows: ['wisdom'] },
+  meditate: { kind: 'calm', label: 'Meditated', grows: ['intelligence'] },
   quiz: { kind: 'mind', label: 'Quiz answer', grows: ['intelligence'] },
   steps: { kind: 'steps', label: '2,500 steps', as: 'walk', grows: ['dexterity', 'constitution'] },
 };
+// Workout names as wearables and health stores write them (HealthKit, Health Connect, Thryve) -> an activity above.
+// Any sport we don't know still counts as a walk: Constitution grows from every sport.
+const SPORTS = {
+  running: 'run', run: 'run', jogging: 'run', trailrunning: 'run',
+  walking: 'walk', walk: 'walk', hiking: 'walk',
+  cycling: 'cycling', biking: 'cycling', spinning: 'cycling',
+  swimming: 'swim', swim: 'swim',
+  gym: 'gym', strength: 'gym', traditionalstrengthtraining: 'gym', functionalstrengthtraining: 'gym', weightlifting: 'gym', crossfit: 'gym', hiit: 'gym',
+  yoga: 'yoga', pilates: 'yoga', stretching: 'yoga', mindandbody: 'yoga',
+  football: 'team', soccer: 'team', basketball: 'team', volleyball: 'team', rugby: 'team', handball: 'team', tennis: 'team', badminton: 'team', padel: 'team',
+};
+export const sportActivity = (name) => SPORTS[String(name || '').toLowerCase().replace(/[^a-z]/g, '')] || 'walk';
+
 // How many times a day each kind grows the Hero. Consistency over volume; rest is a valid day.
 export const DAILY_LIMIT = { sport: 2, checkin: 3, rest: 1, calm: 2, mind: 3, steps: 4 };
 export const WATER_LIMIT = 8;
@@ -54,12 +70,13 @@ export function getProfile(code, { hero, name, color }) {
   return p;
 }
 
-const snapshot = (h) => ({ xp: h.xp, level: h.level, mana: h.mana, cooking: h.professions?.cooking ?? 0, ...h.attributes });
+const snapshot = (h) => ({ xp: h.xp, level: h.level, mana: h.mana, ecus: h.ecus ?? 0, cooking: h.professions?.cooking ?? 0, ...h.attributes });
 
 // Register something the player really did. Returns exactly what it changed, so the phone can show it.
 export function logActivity(p, { type, withOthers = false }, day = today()) {
   const a = ACTIVITIES[type];
   if (!a) return { error: 'unknown activity' };
+  withOthers = !!withOthers || !!a.together;
   if (p.day !== day) { p.day = day; p.counts = {}; }
   const limit = type === 'water' ? WATER_LIMIT : DAILY_LIMIT[a.kind];
   const key = type === 'water' ? 'water' : a.kind;
@@ -81,12 +98,13 @@ export function logActivity(p, { type, withOthers = false }, day = today()) {
   } else if (a.kind === 'rest') {
     p.hero = applyDay(h, { dayIndex: day, sleepMin: 450 }, [], false).hero;
   } else if (a.kind === 'calm') {
-    grow('wisdom');
+    grow('intelligence'); // a calm mind: Père Anselme's breath circle
     if (withOthers) grow('charisma');
     h.xp += CALM_XP;
   } else if (a.kind === 'mind') {
     p.hero = applyDay(h, { dayIndex: day, checkins: { mind: 1 } }, [], false).hero;
   }
+  if (withOthers) earn(p.hero, ECUS.together);
   p.hero.level = 1 + Math.floor(p.hero.xp / XP_PER_LEVEL);
   p.counts[key] = (p.counts[key] || 0) + 1;
 
@@ -130,6 +148,8 @@ export function view(p, day = today()) {
     xp: hero.xp, xpInto: hero.xp % XP_PER_LEVEL, xpPerLevel: XP_PER_LEVEL,
     attributes: Object.fromEntries(ATTRIBUTES.map((k) => [k, hero.attributes[k] ?? 0])),
     cooking: hero.professions?.cooking ?? 0, manaPool: hero.mana, maxMana: hero.maxMana,
+    ecus: hero.ecus ?? 0, discount: discount(hero), attributeInfo: ATTRIBUTE_INFO,
+    shop: SHOP.map((x) => ({ id: x.id, slot: x.slot, name: x.name, icon: x.icon, rarity: x.rarity, price: priceOf(x, hero), owned: (hero.owned ?? []).includes(x.id) })),
     activities: Object.entries(ACTIVITIES).map(([id, a]) => ({
       id, label: a.label, kind: a.kind, grows: a.grows,
       left: Math.max(0, (id === 'water' ? WATER_LIMIT : DAILY_LIMIT[a.kind]) - (counts[id === 'water' ? 'water' : a.kind] || 0)),
@@ -145,7 +165,7 @@ export function view(p, day = today()) {
 // Wording stays descriptive and kind: a short night means a lighter day, never "you're unwell".
 const SUGGEST = {
   strength: ['gym', 'yoga'], dexterity: ['walk', 'run', 'cycling', 'swim'], constitution: ['walk', 'swim', 'yoga'],
-  wisdom: ['sleep', 'meditate', 'yoga'], intelligence: ['quiz', 'mind'], charisma: ['social', 'walk'],
+  wisdom: ['sleep', 'yoga'], intelligence: ['meditate', 'quiz', 'mind'], charisma: ['social', 'team', 'walk'],
 };
 const GENTLE = new Set(['walk', 'yoga', 'mind', 'meditate', 'sleep', 'social', 'quiz']);
 const HOW = {

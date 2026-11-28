@@ -250,3 +250,27 @@ test('melee contact damage still emits hurt feedback once it accumulates', () =>
   for (let i = 0; i < 10; i++) room.damageHero(hero, 14 * 0.05, 'c1');
   assert.ok(events.filter((e) => e.t === 'hurt').length >= 2);
 });
+
+test('a calm mind and a good night shape the spell, spell kills drop Écus, cleared waves pay the party', async () => {
+  const { getProfile } = await import('./profile.js');
+  const { createStarterHero } = await import('./party.js');
+  const p = getProfile('SPELL', { hero: createStarterHero(), name: 'Mage', color: '#6fa8dc' });
+  p.hero.attributes.intelligence = 4;
+  p.hero.attributes.wisdom = 4;
+  const room = makeRoom();
+  const hero = join(room, 'm', { code: 'SPELL' });
+  assert.equal(hero.abilityCd, 4); // Wisdom 4: one second faster
+  room.castAbility('m');
+  assert.equal(room.state.projectiles.size, 12); // Intelligence 4: 8 + 4 bolts
+  const before = p.hero.ecus;
+  const [eid, enemy] = [...room.state.enemies][0];
+  room.killEnemy(eid, enemy, 'm', true);
+  const coin = [...room.state.loot.values()].find((l) => l.kind === 'coin');
+  assert.ok(coin);
+  hero.x = coin.x; hero.z = coin.z;
+  room.tickLoot(0.05);
+  assert.equal(p.hero.ecus, before + 1);
+  room.clearWave();
+  assert.equal(p.hero.ecus, before + 1 + 2); // wave 1 pays 2
+  assert.equal(hero.earned, 3);
+});

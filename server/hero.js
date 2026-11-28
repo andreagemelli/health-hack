@@ -14,6 +14,17 @@ export const ATTRIBUTES = [
 
 export const XP_PER_LEVEL = 100;
 
+// Each Attribute: the real-life sport that grows it (any source: the Companion, a wearable workout, a check-in),
+// the townsfolk who helps with it, and what it means in play. Single source for the world and the Companion.
+export const ATTRIBUTE_INFO = {
+  strength: { short: 'STR', sport: 'Gym and strength training', npc: 'bastien', power: 'Harder hits in the Catacombs' },
+  dexterity: { short: 'DEX', sport: 'Running, cycling, brisk walks', npc: 'margaux', power: 'Quicker feet in the Catacombs' },
+  constitution: { short: 'CON', sport: 'Any sport, swimming included', npc: 'margaux', power: 'More HP in the Catacombs' },
+  wisdom: { short: 'WIS', sport: 'A good night of sleep, yoga', npc: 'mo', power: 'Spells recharge faster' },
+  intelligence: { short: 'INT', sport: 'Meditation, reading, the town quiz', npc: 'anselme', power: 'More spell bolts; spell kills drop Écus' },
+  charisma: { short: 'CHA', sport: 'Doing any of it with others', npc: 'colette', power: 'Lower prices at the Boutique' },
+};
+
 export function createHero(overrides = {}) {
   return {
     xp: 0,
@@ -21,6 +32,8 @@ export function createHero(overrides = {}) {
     streak: 0,
     mana: 0,
     maxMana: 100,
+    ecus: 0, // the town's coin (server/shop.js)
+    owned: [], // Boutique items bought or received
     attributes: {
       constitution: 0,
       strength: 0,

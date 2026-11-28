@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
-import { ATTRIBUTES, XP_PER_LEVEL } from '../server/hero.js';
+import { ATTRIBUTES, ATTRIBUTE_INFO, XP_PER_LEVEL } from '../server/hero.js';
 import { GEAR, GEAR_BY_ID, SLOTS, isUnlocked, progress } from '../server/gear.js';
 import { Hero } from './Hero.jsx';
 
@@ -13,11 +13,11 @@ const SLOT_EMPTY = { weapon: '⚔️', shield: '🛡️', head: '👑', cape: '�
 export function HeroMenu({ hero, code, onClose }) {
   const sheet = { level: hero.level, attributes: Object.fromEntries(ATTRIBUTES.map((a) => [a, hero[a]])) };
   const xpInto = hero.xp % XP_PER_LEVEL;
-  const next = GEAR.filter((g) => !isUnlocked(g, sheet))
+  const next = GEAR.filter((g) => !g.price && !isUnlocked(g, sheet)) // Boutique pieces are bought, not unlocked
     .map((g) => ({ g, p: progress(g, sheet) }))
     .sort((a, b) => (a.p.need - a.p.have) / a.p.need - (b.p.need - b.p.have) / b.p.need)
     .slice(0, 3);
-  const owned = GEAR.filter((g) => isUnlocked(g, sheet)).length;
+  const owned = GEAR.filter((g) => !g.price && isUnlocked(g, sheet)).length;
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -71,10 +71,10 @@ export function HeroMenu({ hero, code, onClose }) {
             <div className="gauge xp lg"><i style={{ width: `${xpInto}%` }} /><em>{xpInto} / {XP_PER_LEVEL} XP</em></div>
           </div>
 
-          <h3>Attributes</h3>
+          <h3>Attributes <small>🪙 {hero.ecus ?? 0} Écus</small></h3>
           <div className="tiles">
             {ATTRIBUTES.map((a) => (
-              <div key={a} className="tile" title={a}>
+              <div key={a} className="tile" title={`${ATTRIBUTE_INFO[a].sport} → ${ATTRIBUTE_INFO[a].power}`}>
                 <span className="tile-ico">{ICONS[a]}</span>
                 <b>{hero[a]}</b>
                 <small>{a.slice(0, 3).toUpperCase()}</small>
@@ -82,6 +82,11 @@ export function HeroMenu({ hero, code, onClose }) {
               </div>
             ))}
           </div>
+          <ul className="attr-why">
+            {ATTRIBUTES.map((a) => (
+              <li key={a}><b>{ATTRIBUTE_INFO[a].short}</b> {ATTRIBUTE_INFO[a].sport} <span>→ {ATTRIBUTE_INFO[a].power}</span></li>
+            ))}
+          </ul>
 
           <h3>Equipped</h3>
           <div className="slots">
@@ -97,7 +102,7 @@ export function HeroMenu({ hero, code, onClose }) {
             })}
           </div>
 
-          <h3>Next unlocks <small>{owned}/{GEAR.length} collected</small></h3>
+          <h3>Next unlocks <small>{owned}/{GEAR.filter((g) => !g.price).length} collected</small></h3>
           <div className="next">
             {next.map(({ g, p }) => (
               <div key={g.id} className={`next-row ${g.rarity}`}>

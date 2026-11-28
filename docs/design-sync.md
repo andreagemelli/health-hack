@@ -11,6 +11,8 @@ Whenever you change one, check the other in the same pull request.
 | Hero look: KayKit model, banner colour, gear | `src/KayKitBody.jsx`, `src/gear3d.jsx` | the same 3D Hero: `/hero?code=` (`src/HeroViewer.jsx`) in a WebView (`HeroStage` in `companion/HeroHome.js`) |
 | Attributes (names, icons, short codes) and gain labels | `src/HeroMenu.jsx` | `ATTR`, `gainLabels` in `companion/theme.js` |
 | Bars: XP gold, Mana blue, attribute tiles | `.gauge`, `.tile` in `src/style.css` | `companion/HeroHome.js` |
+| Écus (balance, `+5 Écus` gain label) | HUD unit frame, Boutique (`src/TownModals.jsx`), Hero menu | Hero tab line under XP, `gainLabels` in `companion/theme.js` |
+| What each Attribute means (sport in, power in play) | `ATTRIBUTE_INFO` in `server/hero.js`, Hero menu | `ATTR.from` in `companion/theme.js`, `attributeInfo` on the sheet (Train tab) |
 | Today's Quest (tier, target Attribute, suggestions) | not shown yet | Train tab, `quest` in the sheet (`todaysQuest` in `server/profile.js`) |
 | Rules (level, gear unlocks, XP) | `server/` (single source, imported by both) | calls the same API |
 

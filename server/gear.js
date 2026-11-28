@@ -1,4 +1,5 @@
-// Gear catalog. Gear is earned by real-life Attribute growth, never bought, never lost.
+// Gear catalog. Most gear is earned by real-life Attribute growth and is never lost or traded.
+// Boutique pieces (with a `price`) are cosmetic, bought with Écus (server/shop.js), and can be given to another Hero.
 // Plain data + functions, imported by the server, the web client (3D look) and tested directly.
 
 export const SLOTS = ['weapon', 'shield', 'head', 'cape'];
@@ -8,6 +9,9 @@ export const HAIRS = ['#5c4033', '#2b2b2b', '#e8c36a', '#c0392b', '#d9d9d9', '#3
 // req: { attr, min } | { level } | null (always available). kind/color drive the 3D model.
 const g = (id, slot, name, icon, rarity, kind, color, req = null, glow = false) =>
   ({ id, slot, name, icon, rarity, kind, color, req, glow });
+
+const shop = (id, slot, name, icon, rarity, kind, color, price, glow = false) =>
+  ({ id, slot, name, icon, rarity, kind, color, req: null, price, glow });
 
 export const GEAR = [
   g('wood_sword', 'weapon', 'Wooden Sword', '🗡️', 'common', 'sword', '#b08968'),
@@ -30,6 +34,14 @@ export const GEAR = [
   g('azure', 'cape', 'Azure Cape', '🌊', 'rare', 'cape', '#4aa3df', { attr: 'wisdom', min: 2 }),
   g('royal', 'cape', 'Royal Cape', '🔮', 'rare', 'cape', '#8e44ad', { attr: 'charisma', min: 3 }),
   g('ember', 'cape', 'Ember Cape', '🔥', 'epic', 'cape', '#e8590c', { attr: 'dexterity', min: 4 }, true),
+
+  // Madame Colette's Boutique under the Louvre pyramid
+  shop('beret', 'head', 'Painter Beret', '🎨', 'common', 'beret', '#1f2937', 20),
+  shop('beret_rouge', 'head', 'Rose Beret', '🌹', 'rare', 'beret', '#c0392b', 30),
+  shop('baguette', 'weapon', 'Baguette Blade', '🥖', 'rare', 'sword', '#d9a55b', 35),
+  shop('lattice_shield', 'shield', 'Iron Lattice Shield', '🗼', 'rare', 'round', '#6b7280', 50),
+  shop('tricolore', 'cape', 'Tricolore Cape', '🎏', 'rare', 'cape', '#1d4ed8', 45),
+  shop('seine_cape', 'cape', 'Seine Mist Cape', '🌫️', 'epic', 'cape', '#7dd3fc', 70, true),
 ];
 
 export const GEAR_BY_ID = Object.fromEntries(GEAR.map((x) => [x.id, x]));
@@ -39,6 +51,7 @@ const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // What the Hero has toward an item's requirement, for progress bars: { have, need, label }.
 export function progress(item, hero) {
+  if (item.price) return { have: hero.owned?.includes(item.id) ? 1 : 0, need: 1, label: `${item.price} Écus at the Boutique` };
   if (!item.req) return { have: 1, need: 1, label: 'Starter gear' };
   if (item.req.level) return { have: hero.level, need: item.req.level, label: `Level ${item.req.level}` };
   return { have: hero.attributes[item.req.attr] ?? 0, need: item.req.min, label: `${cap(item.req.attr)} ${item.req.min}` };

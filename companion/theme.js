@@ -17,8 +17,8 @@ export const ATTR = {
   strength: { short: 'STR', name: 'Strength', from: 'Gym' },
   dexterity: { short: 'DEX', name: 'Dexterity', from: 'Cardio and steps' },
   constitution: { short: 'CON', name: 'Constitution', from: 'Any sport' },
-  wisdom: { short: 'WIS', name: 'Wisdom', from: 'Sleep and calm' },
-  intelligence: { short: 'INT', name: 'Intelligence', from: 'Reading and quizzes' },
+  wisdom: { short: 'WIS', name: 'Wisdom', from: 'Sleep and yoga' },
+  intelligence: { short: 'INT', name: 'Intelligence', from: 'Meditation, reading, quizzes' },
   charisma: { short: 'CHA', name: 'Charisma', from: 'Doing it together' },
 };
 
@@ -27,6 +27,7 @@ export function gainLabels(gains = {}) {
   return Object.entries(gains).map(([k, v]) => {
     if (k === 'xp') return `+${v} XP`;
     if (k === 'mana') return `+${v} Mana`;
+    if (k === 'ecus') return `+${v} Écus`;
     if (k === 'cooking') return `+${v} Cooking`;
     return `+${v} ${ATTR[k]?.short ?? k}`;
   });
