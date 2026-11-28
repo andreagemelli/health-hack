@@ -23,10 +23,10 @@ const CHAT_GAP_MS = 800; // one message per player per 0.8s
 const GUS = /\bgus\b/i; // mention Gus and the innkeeper answers
 
 export const SAGE = { x: -6, z: 2 }; // the meditation circle in town
-const SIZE = 18; // the town is a square from -SIZE to SIZE
+const SIZE = 54; // open-world town bounds
 const SPEED = 7.5; // units per second (supports sprint)
 const clamp = (v) => Math.max(-SIZE, Math.min(SIZE, Number(v) || 0));
-const rand = () => (Math.random() * 2 - 1) * SIZE;
+const rand = () => (Math.random() * 2 - 1) * 26;
 const STROLL = 10; // real steps walk your Hero around this ring
 const RAD_PER_STEP = 0.002; // ~100 real steps = 2 units of stroll
 
