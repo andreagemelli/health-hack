@@ -13,6 +13,7 @@ import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
+import { createFriendsStore } from './friends.js';
 import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view, sportActivity } from './profile.js';
 import { NPCS, GATHERINGS } from './paris.js';
 import { buy, give } from './shop.js';
@@ -84,6 +85,120 @@ app.get('/api/auth/me', (req, res) => {
   const user = authUser(req);
   if (!user) return res.status(401).json({ error: 'unauthorized' });
   res.json({ user });
+});
+
+// ---------- In-Game Friends Flows (requests, live presence, cheers, dungeon invites) ----------
+const friendsStore = createFriendsStore();
+const CHEER_LINES = [
+  'sent you a warm cheer — keep going at your own pace!',
+  'reminds you to grab a glass of water and stretch!',
+  'cheers you on — consistency beats everything!',
+];
+
+function friendPresence(username) {
+  const key = String(username || '').trim().toLowerCase();
+  const inTown = town?.heroByName(username);
+  let dungeon = null;
+  for (const r of activeDungeons) {
+    if (!r.state?.heroes || r.state.status === 'gameover') continue;
+    r.state.heroes.forEach((h) => {
+      if (h.name.toLowerCase() === key) {
+        dungeon = { biome: r.state.biome, partyCode: r.partyCode || '', wave: r.state.wave };
+      }
+    });
+    if (dungeon) break;
+  }
+  const acct = authStore.getUser(username);
+  return {
+    username: inTown?.name || acct?.username || username,
+    color: inTown?.color || acct?.color || '#6fa8dc',
+    level: inTown?.level ?? 1,
+    heroClass: inTown?.heroClass || 'Adventurer',
+    online: Boolean(inTown || dungeon),
+    inTown: Boolean(inTown),
+    dungeon,
+  };
+}
+
+app.get('/api/friends', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const raw = friendsStore.list(user.username);
+  res.json({
+    friends: raw.friends.map(friendPresence),
+    incoming: raw.incoming.map(friendPresence),
+    outgoing: raw.outgoing.map(friendPresence),
+  });
+});
+
+app.post('/api/friends/request', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const target = String(req.body?.username || '').trim();
+  const existing = authStore.getUser(target) || town?.heroByName(target);
+  if (!existing) return res.status(404).json({ error: `No Hero named "${target}" found.` });
+  const targetName = existing.username || existing.name;
+  const r = friendsStore.sendRequest(user.username, targetName);
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  if (r.status === 'accepted') {
+    town?.notifyUser(targetName, 'friend_event', { kind: 'accepted', from: user.username });
+  } else {
+    town?.notifyUser(targetName, 'friend_event', { kind: 'request', from: user.username });
+  }
+  res.json({ ok: true, status: r.status, username: targetName });
+});
+
+app.post('/api/friends/accept', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const from = String(req.body?.username || '').trim();
+  const r = friendsStore.acceptRequest(user.username, from);
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  town?.notifyUser(from, 'friend_event', { kind: 'accepted', from: user.username });
+  res.json({ ok: true, username: r.username });
+});
+
+app.post('/api/friends/decline', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const r = friendsStore.declineRequest(user.username, String(req.body?.username || ''));
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  res.json({ ok: true });
+});
+
+app.post('/api/friends/remove', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  friendsStore.removeFriend(user.username, String(req.body?.username || ''));
+  res.json({ ok: true });
+});
+
+app.post('/api/friends/cheer', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const target = String(req.body?.username || '').trim();
+  if (!friendsStore.areFriends(user.username, target)) {
+    return res.status(403).json({ error: 'You can only cheer friends.' });
+  }
+  const line = CHEER_LINES[Math.floor(Math.random() * CHEER_LINES.length)];
+  const delivered = town?.notifyUser(target, 'friend_event', { kind: 'cheer', from: user.username, text: line }) ?? false;
+  // Cheering a friend counts as a gentle social check-in (+CHA, daily-capped)
+  const myCode = codeByUser.get(user.username.toLowerCase());
+  if (myCode) reward(myCode, 'social');
+  res.json({ ok: true, delivered, text: line });
+});
+
+app.post('/api/friends/invite', (req, res) => {
+  const user = authUser(req);
+  if (!user) return res.status(401).json({ error: 'unauthorized' });
+  const target = String(req.body?.username || '').trim();
+  const biome = String(req.body?.biome || 'meadow');
+  const partyCode = String(req.body?.partyCode || '').toUpperCase().slice(0, 12);
+  if (!friendsStore.areFriends(user.username, target)) {
+    return res.status(403).json({ error: 'You can only invite friends.' });
+  }
+  const delivered = town?.notifyUser(target, 'dungeon_invite', { from: user.username, biome, partyCode }) ?? false;
+  res.json({ ok: true, delivered, biome, partyCode });
 });
 
 app.post('/api/hero/:name/starter', (req, res) => {
