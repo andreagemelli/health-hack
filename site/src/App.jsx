@@ -214,7 +214,7 @@ function CareSection() {
 const STEPS = [
   { Icon: DeviceMobile, title: 'Install Expo Go', text: 'The Companion runs inside it, no store account needed.' },
   { Icon: QrCode, title: 'Open the Companion', text: 'Tap Get the app on your phone and open the link in Expo Go.' },
-  { Icon: LinkSimple, title: 'Pair with your code', text: 'Type the five characters shown next to your Hero name in town.' },
+  { Icon: LinkSimple, title: 'Link your Hero', text: 'Log in with your Hero name, or type the five-character code shown next to it in town.' },
 ];
 
 function AppSection() {
@@ -223,7 +223,7 @@ function AppSection() {
       <div className="app-main">
         <Reveal className="app-copy">
           <h2>Carry your Hero in your pocket.</h2>
-          <p>The Companion counts your steps, logs a glass of water or a night of sleep, and your Hero in town changes while you watch. Only today's total leaves your phone.</p>
+          <p>The Companion counts your steps, logs a glass of water or a night of sleep, and your Hero in town changes while you watch. Quiz night with Gus and a calm minute with Anselme are in there too. Only today's total leaves your phone.</p>
           <Cta href={APP_URL}>Get the app</Cta>
           <small>iPhone today. Android is next.</small>
         </Reveal>
@@ -236,8 +236,9 @@ function AppSection() {
           ))}
         </ol>
       </div>
-      <Reveal className="gear-shot" delay={150}>
-        <img src="/img/forge.jpg" width="1600" height="1000" loading="lazy" alt="The Hero forge in Lutèce: pick an archetype, a banner colour, headgear and a cape, then a playstyle and an account." />
+      <Reveal className="phones" delay={150}>
+        <img src="/img/phone-hero.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Hero tab: Mira the knight, level 2 and in town, her XP bar and the gear she earned in real life." />
+        <img src="/img/phone-learn.jpg" width="780" height="1688" loading="lazy" alt="The Companion's Learn tab: quiz night with Gus, a question about weekly activity that the whole town answers at once." />
       </Reveal>
     </section>
   );
