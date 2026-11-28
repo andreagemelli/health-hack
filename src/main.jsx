@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { Client } from '@colyseus/sdk';
+import { resolveCollision } from '../server/collision.js';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
 const COLORS = ['#6fa8dc', '#e06666', '#93c47d', '#f6b26b', '#8e7cc3', '#ffd966'];
@@ -494,7 +495,8 @@ function App() {
       if (keys.has('a') || keys.has('arrowleft')) dx -= 1.8;
       if (keys.has('d') || keys.has('arrowright')) dx += 1.8;
       if (dx !== 0 || dz !== 0) {
-        room.send('move', { x: mineRef.current.x + dx, z: mineRef.current.z + dz });
+        const pos = resolveCollision(mineRef.current.x + dx, mineRef.current.z + dz);
+        room.send('move', pos);
       }
     }, 100);
     return () => {
@@ -539,7 +541,7 @@ function App() {
   return (
     <>
       <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 18, 18], fov: 45 }}>
-        <Town heroes={heroes} myId={room?.sessionId} onTap={(p) => room?.send('move', { x: p.x, z: p.z })} />
+        <Town heroes={heroes} myId={room?.sessionId} onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))} />
       </Canvas>
       {!room ? (
         <form className="panel join" onSubmit={join}>
