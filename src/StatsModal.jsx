@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { BIOME_THEMES } from './DungeonArena.jsx';
 import { bestWave } from './progress.js';
 import { deriveHeroStats } from '../server/stats.js';
-import { Sword, Trophy, UsersThree } from '@phosphor-icons/react';
+import { ArrowRight, Fire, Leaf, Skull, Sparkle, Sword, Trophy, UsersThree } from '@phosphor-icons/react';
 
 const ATTR_META = [
   { key: 'strength', label: 'STR', hint: 'Gym · +ATK & Higher Jump' },
@@ -72,10 +72,30 @@ export function StatsModal({ open, onClose, profile, heroes }) {
 }
 
 const BIOME_LIST = [
-  { id: 'meadow', level: 1, tag: 'Easy', mechanic: 'Healing Sunwells', desc: 'Sunlit enchanted glade with mossy runestones and emerald Sunwells that restore HP.' },
-  { id: 'crypt', level: 3, tag: 'Normal', mechanic: 'Spike Traps & 2× Nova', desc: 'Gothic catacomb with a central Sanctuary (2× Nova charge) and iron spike grates that hurt foes too.' },
-  { id: 'volcano', level: 6, tag: 'Hard', mechanic: 'Lava Geysers & +35% Forge', desc: 'Obsidian forge over molten lava. Fight near the central crag for +35% ATK while dodging geysers.' },
-  { id: 'citadel', level: 10, tag: 'Epic', mechanic: 'Warp Portals & Starfall', desc: 'Floating starlight observatory with low-gravity haste, linked Warp Portals, and orbital Starfall beams.' },
+  {
+    id: 'meadow', level: 1, tag: 'Easy',
+    icon: Leaf, accent: '#17784e', soft: '#e6f7ee', border: '#b6e3c8',
+    mechanic: 'Healing Sunwells',
+    desc: 'Sunlit enchanted glade with mossy runestones and emerald Sunwells that restore HP.',
+  },
+  {
+    id: 'crypt', level: 3, tag: 'Normal',
+    icon: Skull, accent: '#4c44e0', soft: '#efedff', border: '#d4cffc',
+    mechanic: 'Spike Traps & 2× Nova',
+    desc: 'Gothic catacomb with a central Sanctuary (2× Nova charge) and iron spike grates.',
+  },
+  {
+    id: 'volcano', level: 6, tag: 'Hard',
+    icon: Fire, accent: '#b45309', soft: '#fff1e6', border: '#fcd5b5',
+    mechanic: 'Lava Geysers & +35% Forge',
+    desc: 'Obsidian forge over molten lava. Hold the central crag for +35% ATK while dodging geysers.',
+  },
+  {
+    id: 'citadel', level: 10, tag: 'Epic',
+    icon: Sparkle, accent: '#0369a1', soft: '#e6f4ff', border: '#bae0ff',
+    mechanic: 'Warp Portals & Starfall',
+    desc: 'Floating starlight observatory with low-gravity haste, linked Warp Portals, and Starfall beams.',
+  },
 ];
 
 export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
@@ -84,40 +104,54 @@ export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="picker">
+        <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="picker-head">
+          <span className="picker-emblem" aria-hidden="true"><Sword size={22} weight="fill" /></span>
           <div>
-            <strong><Sword size={20} weight="fill" /> Choose a Dungeon</strong>
-            <small>Pure play with friends. Your Hero&apos;s real-life Attributes set your HP, damage and speed.</small>
+            <strong>Choose a Dungeon</strong>
+            <small>Co-op waves below Lutèce. Your Hero&apos;s real-life Attributes set your HP, attack, and speed.</small>
           </div>
-          <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         </div>
-        <input
-          value={partyCode}
-          onChange={(e) => setPartyCode(e.target.value.toUpperCase().slice(0, 12))}
-          placeholder="Party code (optional: share it to play together)"
-        />
+
+        <div className="picker-party">
+          <UsersThree size={18} weight="fill" />
+          <input
+            value={partyCode}
+            onChange={(e) => setPartyCode(e.target.value.toUpperCase().slice(0, 12))}
+            placeholder="Optional party code — share it with friends to join the same run"
+            aria-label="Party code"
+          />
+        </div>
+
         <div className="biomes">
           {BIOME_LIST.map((b) => {
             const theme = BIOME_THEMES[b.id];
             const best = bestWave(b.id);
             const stretch = level < b.level;
+            const Icon = b.icon;
             return (
               <button
                 key={b.id}
                 type="button"
                 className="biome"
-                style={{ '--bg': theme.cardBg || theme.bg, '--glow': theme.torch, '--wall': theme.bg }}
+                style={{ '--b-accent': b.accent, '--b-soft': b.soft, '--b-border': b.border }}
                 onClick={() => onJoin(b.id, partyCode.trim())}
               >
                 <span className="biome-top">
+                  <span className="biome-ico"><Icon size={18} weight="fill" /></span>
                   <strong>{theme.name}</strong>
                   <span className="biome-tag">{b.tag} · Lv {b.level}+</span>
                 </span>
                 <span className="biome-desc">{b.desc}</span>
+                <span className="biome-chips">
+                  <span className="biome-mech">{b.mechanic}</span>
+                  {stretch && <span className="biome-warn">Stretch at Lv {level} · bring friends</span>}
+                </span>
                 <span className="biome-foot">
-                  <span>{b.mechanic}</span>
-                  {best > 0 ? <span><Trophy size={13} weight="fill" /> Best: wave {best}</span> : <span>Not cleared yet</span>}
-                  {stretch && <span className="biome-warn">A stretch at Lv {level}: bring friends</span>}
+                  <span className="biome-best">
+                    {best > 0 ? <><Trophy size={14} weight="fill" /> Best: Wave {best}</> : 'Not cleared yet'}
+                  </span>
+                  <span className="biome-go">Enter <ArrowRight size={14} weight="bold" /></span>
                 </span>
               </button>
             );

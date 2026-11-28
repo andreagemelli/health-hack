@@ -532,43 +532,93 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } }
 @keyframes toastin { from { opacity: 0; transform: translate(-50%, -10px); } }
 
-/* ---------- Dungeon Picker ---------- */
+/* ---------- Dungeon Picker (Coherent Light Parisian RPG UI) ---------- */
 .picker {
-  width: min(540px, 100%); max-height: 88vh; overflow-y: auto;
+  width: min(760px, 100%); max-height: 90vh; overflow-y: auto;
   background: var(--surface); color: var(--ink); border-radius: 24px;
   border: 1px solid var(--line); box-shadow: var(--shadow);
-  padding: 22px; display: flex; flex-direction: column; gap: 12px; animation: pop 0.22s ease-out; position: relative; box-sizing: border-box;
+  padding: 24px; display: flex; flex-direction: column; gap: 14px; animation: pop 0.22s ease-out; position: relative; box-sizing: border-box;
 }
-.picker-head { display: flex; justify-content: space-between; gap: 12px; padding-right: 36px; }
-.picker-head > div { display: flex; flex-direction: column; gap: 4px; }
-.picker-head strong { font-size: 1.25rem; font-weight: 800; display: inline-flex; align-items: center; gap: 7px; color: var(--ink); }
-.picker-head strong svg { color: var(--accent); }
-.picker-head small { color: var(--ink-dim); font-size: 0.84rem; line-height: 1.4; }
-.biomes { display: grid; gap: 10px; }
+.picker-head { display: flex; align-items: center; gap: 12px; padding-right: 40px; }
+.picker-emblem {
+  width: 44px; height: 44px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--soft); color: var(--accent); border: 1px solid #d4cffc;
+}
+.picker-head > div { display: flex; flex-direction: column; gap: 2px; }
+.picker-head strong { font-size: 1.3rem; font-weight: 800; color: var(--ink); letter-spacing: -0.02em; }
+.picker-head small { color: var(--ink-dim); font-size: 0.84rem; line-height: 1.35; }
+
+.picker-party {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--tint); border: 1.5px solid var(--line); border-radius: 16px; padding: 4px 12px;
+  color: var(--accent);
+}
+.picker-party:focus-within { border-color: var(--accent); background: #fff; }
+.picker-party input {
+  flex: 1; border: 0; background: transparent; padding: 8px 0; font-size: 0.86rem; color: var(--ink);
+}
+.picker-party input:focus { outline: none; }
+
+.biomes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .biome {
-  text-align: left; display: flex; flex-direction: column; gap: 7px; border-radius: 18px; padding: 15px 16px; color: #ffffff;
-  background:
-    radial-gradient(circle at 92% 14%, color-mix(in srgb, var(--glow) 28%, transparent), transparent 52%),
-    linear-gradient(135deg, color-mix(in srgb, var(--bg) 82%, #0b0a18), color-mix(in srgb, var(--wall) 88%, #0b0a18));
-  border: 1.5px solid color-mix(in srgb, var(--glow) 55%, rgba(255, 255, 255, 0.2));
-  border-left: 5px solid var(--glow);
-  box-shadow: 0 6px 18px rgba(15, 14, 32, 0.22);
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
-  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+  text-align: left; display: flex; flex-direction: column; gap: 10px;
+  border-radius: 20px; padding: 16px;
+  background: #ffffff; color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-top: 4px solid var(--b-accent, var(--accent));
+  box-shadow: 0 4px 14px rgba(29, 27, 58, 0.06);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
-.biome:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -4px rgba(15, 14, 32, 0.35), 0 0 0 2px color-mix(in srgb, var(--glow) 60%, transparent); filter: none; }
-.biome-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.biome-top strong { font-size: 1.06rem; font-weight: 800; color: #ffffff; letter-spacing: -0.01em; }
+.biome:hover {
+  transform: translateY(-2px);
+  border-color: var(--b-accent, var(--accent));
+  background: color-mix(in srgb, var(--b-soft, var(--soft)) 38%, #ffffff);
+  box-shadow: 0 10px 24px rgba(29, 27, 58, 0.12);
+  filter: none;
+}
+.biome-top { display: flex; align-items: center; gap: 9px; width: 100%; }
+.biome-ico {
+  width: 34px; height: 34px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--b-soft, var(--soft)); color: var(--b-accent, var(--accent));
+  border: 1px solid var(--b-border, var(--line));
+}
+.biome-top strong { font-size: 1.02rem; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; }
 .biome-tag {
-  font-size: 0.74rem; font-weight: 800; color: #ffffff;
-  background: rgba(11, 10, 24, 0.72); border: 1px solid rgba(255, 255, 255, 0.26);
-  border-radius: 999px; padding: 3px 10px; white-space: nowrap; text-shadow: none;
+  margin-left: auto; font-size: 0.72rem; font-weight: 800;
+  background: var(--b-soft, var(--soft)); color: var(--b-accent, var(--accent));
+  border: 1px solid var(--b-border, var(--line));
+  border-radius: 999px; padding: 3px 9px; white-space: nowrap;
 }
-.biome-desc { font-size: 0.84rem; font-weight: 500; line-height: 1.4; color: #f1f5f9; }
-.biome-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.76rem; font-weight: 700; color: #e2e8f0; flex-wrap: wrap; padding-top: 2px; }
+.biome-desc { font-size: 0.82rem; font-weight: 500; line-height: 1.42; color: var(--ink-dim); flex: 1; }
+.biome-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.biome-mech {
+  font-size: 0.72rem; font-weight: 800; color: var(--ink);
+  background: var(--tint); border: 1px solid var(--line);
+  border-radius: 999px; padding: 3px 9px;
+}
 .biome-warn {
-  color: #fef08a; background: rgba(11, 10, 24, 0.78); border: 1px solid rgba(254, 240, 138, 0.45);
-  border-radius: 999px; padding: 2px 9px; font-weight: 800; text-shadow: none;
+  font-size: 0.72rem; font-weight: 800; color: #92400e;
+  background: #fef3c7; border: 1px solid #fcd34d;
+  border-radius: 999px; padding: 3px 9px;
+}
+.biome-foot {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding-top: 8px; border-top: 1px solid var(--line); width: 100%;
+  font-size: 0.78rem; font-weight: 700;
+}
+.biome-best { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-dim); }
+.biome-best svg { color: #d97706; }
+.biome-go {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 11px; border-radius: 999px;
+  background: var(--soft); color: var(--accent); font-size: 0.76rem; font-weight: 800;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.biome:hover .biome-go { background: var(--accent); color: #ffffff; }
+@media (max-width: 680px) {
+  .biomes { grid-template-columns: 1fr; }
 }
 
 /* ---------- Dungeon HUD ---------- */
