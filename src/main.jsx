@@ -100,65 +100,39 @@ function TownQuizModal({ open, onClose, code }) {
   );
 }
 
-function QuestModal({ open, onClose, code, room }) {
-  const [status, setStatus] = useState('');
-  const [busy, setBusy] = useState(false);
-
+function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
   if (!open) return null;
-
-  const logCheckin = async (type, label) => {
-    setBusy(true);
-    setStatus('Logging…');
-    try {
-      // No Companion code: the room check-in is the only path (the server credits Mana once).
-      if (type === 'water' && !code) {
-        if (!room) throw new Error('offline');
-        room.send('checkin', { kind: 'water' });
-        setStatus('+1 Mana from water.');
-        return;
-      }
-      // With a code, the activity route alone credits water Mana, so it is never counted twice.
-      const r = await fetch(`/api/companion/${encodeURIComponent(code)}/activity`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type }),
-      });
-      if (r.ok) {
-        const data = await r.json();
-        if (type === 'water') setStatus(data.counted ? '+1 Mana from water.' : 'Hydration logged — daily cap reached (rest counts too!).');
-        else setStatus(data.counted ? `${label} logged. Your Hero grows.` : `Logged ${label} — daily cap reached (rest counts too!).`);
-      } else {
-        setStatus(type === 'water' ? 'Could not log water — try again in a moment.' : 'Bind your Companion code to record full activity XP.');
-      }
-    } catch {
-      setStatus('Could not reach the guild server.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const tier = hero?.quest || 'Normal';
+  const tierCopy = {
+    Rest: 'Your body asked for recovery today. A calm rest day keeps your streak and grows Wisdom.',
+    Light: 'A gentle 10-minute stroll or stretch matched to your baseline — steady progress without pushing.',
+    Normal: 'A balanced 25-minute walk, workout, or mindful session right in your personal sweet spot.',
+    Bold: 'Well-rested with a calm resting HR — a great day to go for a personal best in real life!',
+  }[tier] || 'Log your real-life habits on the Companion app to grow your Hero.';
 
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="rpg-modal">
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
-          <strong><Target size={20} weight="fill" /> Daily Prevention Quests</strong>
-          <small>Steady habits grow your Hero — rest days count too.</small>
+          <strong><Target size={20} weight="fill" /> Today&apos;s Real-Life Quest</strong>
+          <small>Stats grow strictly from real-life habits synced via your Companion phone</small>
         </div>
         <div className="rpg-callout" style={{ borderLeftColor: '#34d399' }}>
-          <div style={{ fontWeight: 700 }}>Just-Right Daily Check-ins</div>
-          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', opacity: 0.85 }}>
-            Hydrate, breathe, or move at your own pace. Consistency beats raw volume.
-          </p>
+          <div style={{ fontWeight: 700 }}>Just-Right Tier: {tier}</div>
+          <p style={{ margin: '4px 0 0', fontSize: '0.84rem', opacity: 0.85 }}>{tierCopy}</p>
         </div>
-        <div className="rpg-quest-actions">
-          <button type="button" disabled={busy} onClick={() => logCheckin('water', 'Hydration')}><Drop size={18} weight="fill" /> Water · Mana</button>
-          <button type="button" disabled={busy} onClick={() => logCheckin('meditate', 'A calm minute')}><FlowerLotus size={18} weight="fill" /> Calm · INT</button>
-          <button type="button" disabled={busy} onClick={() => logCheckin('walk', 'Brisk Walk')}><PersonSimpleWalk size={18} weight="fill" /> Walk · DEX</button>
-          <button type="button" disabled={busy} onClick={() => logCheckin('sleep', 'Long Rest')}><Moon size={18} weight="fill" /> Rest · WIS</button>
+        <div className="rpg-stat-card">
+          <div className="rpg-stat-top">
+            <span>📱 Companion Pairing Code</span>
+            <b style={{ color: '#ffd166', letterSpacing: '0.12em' }}>{code}</b>
+          </div>
+          <small>Log real workouts (STR/DEX/CON), sleep (WIS), hydration (Mana), and meals (Cooking) on the Companion app — then spend your power in the Catacombs!</small>
         </div>
-        <p className="rpg-status" style={{ opacity: 0.8 }}>Better together: meditate with Père Anselme at Notre-Dame, run with Coach Margaux at the Eiffel Tower, train with Maître Bastien at the Arc.</p>
-        {status && <p className="rpg-status">{status}</p>}
+        <div className="row">
+          <button type="button" onClick={onOpenCompanion}>Link / Switch Phone Code</button>
+          <button type="button" onClick={onClose}>Back to Lutèce</button>
+        </div>
       </div>
     </div>
   );
@@ -751,17 +725,9 @@ function App() {
                 <span title="Écus: earned in the Catacombs and by doing things together"><Coins size={14} weight="fill" /> {mine?.ecus ?? 0}</span>
                 <button
                   type="button"
-                  className="mini-chip water"
-                  onClick={() => { sfx('ui'); room.send('checkin', { kind: 'water' }); }}
-                  title="Log a glass of water for +1 Mana"
-                >
-                  <Plus size={11} weight="bold" /><Drop size={12} weight="fill" />
-                </button>
-                <button
-                  type="button"
                   className={`mini-chip${mine?.linked ? ' linked' : ''}`}
                   onClick={() => setActiveModal('companion')}
-                  title="Companion pairing code"
+                  title="Pair Companion phone to sync real-life workouts, sleep & water"
                 >
                   <DeviceMobile size={12} weight="fill" /> {code}
                 </button>
@@ -835,10 +801,21 @@ function App() {
           {/* Unified Modals (only one open at a time, Escape closes any) */}
           {activeModal === 'hero' && mine && <HeroMenu hero={mine} code={code} onClose={() => setActiveModal(null)} />}
           <DungeonPickerModal open={activeModal === 'dungeon'} level={mine?.level || 1} onClose={() => setActiveModal(null)} onJoin={enterDungeon} />
-          <QuestModal open={activeModal === 'quest'} onClose={() => setActiveModal(null)} code={code} room={room} />
+          <QuestModal open={activeModal === 'quest'} onClose={() => setActiveModal(null)} hero={mine} code={code} onOpenCompanion={() => setActiveModal('companion')} />
           <StatsModal open={activeModal === 'stats'} onClose={() => setActiveModal(null)} profile={profile} heroes={heroes} />
           <DemoModal open={activeModal === 'demo'} onClose={() => setActiveModal(null)} />
-          {activeModal === 'npc' && <NpcModal key={talkTo} id={talkTo} live={npcs[talkTo]} code={code} onClose={() => setActiveModal(null)} onOpen={setActiveModal} />}
+          {activeModal === 'npc' && (
+            <NpcModal
+              key={talkTo}
+              id={talkTo}
+              live={npcs[talkTo]}
+              hero={mine}
+              code={code}
+              onClose={() => setActiveModal(null)}
+              onOpen={setActiveModal}
+              onEmote={setEmote}
+            />
+          )}
           {activeModal === 'shop' && <ShopModal code={code} heroes={heroes} myId={room.sessionId} onClose={() => setActiveModal(null)} />}
           <TownQuizModal open={activeModal === 'quiz'} onClose={() => setActiveModal(null)} code={code} />
           <CompanionModal open={activeModal === 'companion'} onClose={() => setActiveModal(null)} code={code} linked={Boolean(mine?.linked)} onBind={bindCode} />

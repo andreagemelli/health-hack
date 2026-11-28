@@ -1,9 +1,9 @@
 // Talking to the townsfolk and shopping at the Boutique. Rules and numbers live in server/ (paris.js, shop.js).
 import { useEffect, useState } from 'react';
 import { NPCS, GATHERINGS } from '../server/paris.js';
-import { ACTIVITIES } from '../server/profile.js';
 import { ATTRIBUTE_INFO } from '../server/hero.js';
-import { Coins, FlowerLotus, Gift, Sneaker, Storefront, Target } from '@phosphor-icons/react';
+import { deriveHeroStats } from '../server/stats.js';
+import { Coins, FlowerLotus, Gift, ShieldCheck, Sneaker, Sparkle, Storefront, Sword, Target } from '@phosphor-icons/react';
 import { GearIcon } from './icons.jsx';
 
 const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
@@ -72,18 +72,54 @@ function Gathering({ id, code, onStatus }) {
   );
 }
 
-export function NpcModal({ id, live, code, onClose, onOpen }) {
+// Rich, lore-accurate NPC interactions: NO in-game stat farming buttons!
+// Real-life workouts, hydration, cooking, and sleep come strictly from the Companion phone / wearable.
+export function NpcModal({ id, live, hero, code, onClose, onOpen, onEmote }) {
   const def = NPCS[id];
   const [history, setHistory] = useState(() => [{ who: 'npc', text: def.lines[0] }]);
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('');
+  const derived = deriveHeroStats(hero || {});
+
+  const appraisal = {
+    gus: {
+      stat: `💧 ${derived.mana} Mana · 🍳 ${derived.cooking} Cooking`,
+      power: `+${derived.startShield} Start Shield · +${derived.healOrb} Heal Orbs in Catacombs`,
+      tip: 'Log real water & home-cooked meals on your Companion app to charge Mana and Heal Orbs.',
+    },
+    bastien: {
+      stat: `💪 ${derived.str} STR · ❤️ ${derived.con} CON`,
+      power: `${derived.damage} Attack · ${derived.maxHp} Max HP · +${derived.jumpBoostPct}% Jump`,
+      tip: 'Real-life strength & gym sessions on your Companion app forge STR & CON — test them in the Catacombs!',
+    },
+    margaux: {
+      stat: `🏃 ${derived.dex} DEX · 👣 ${(hero?.steps ?? 0).toLocaleString()} steps`,
+      power: `+${derived.speedBoostPct}% Town Speed · ${derived.townDashCd}s Dash CD`,
+      tip: 'Join the Seine Run Club below — only real steps streamed from your Companion phone count!',
+    },
+    anselme: {
+      stat: `📖 ${derived.int} INT · 🌙 ${derived.wis} WIS`,
+      power: `${Math.round(derived.crit * 100)}% Crit · ${derived.abilityCd}s Nova Cooldown`,
+      tip: 'Sit in the live 60-second Breath Circle with friends — a real calm minute sharpens your mind.',
+    },
+    colette: {
+      stat: `🎶 ${derived.cha} CHA · 🪙 ${hero?.ecus ?? 0} Écus`,
+      power: `${derived.reviveRate}× Ally Revive · Boutique Charisma Discount`,
+      tip: 'Earn Écus in the Catacombs and group gatherings, then spend them on Parisian style.',
+    },
+    mo: {
+      stat: `🌙 ${derived.wis} WIS · Quest: ${hero?.quest || 'Normal'}`,
+      power: `+${derived.novaShield} Nova Shield · Adaptive Just-Right Difficulty`,
+      tip: 'Your wearable sleep & resting HR set today’s Quest automatically — rest days always count.',
+    },
+  }[id];
 
   const ask = async (e) => {
     e.preventDefault();
     const msg = text.trim();
     if (!msg || loading) return;
-    document.activeElement?.blur?.(); // hand the keyboard back to the game
+    document.activeElement?.blur?.();
     setHistory((h) => [...h.slice(-3), { who: 'me', text: msg }]);
     setText('');
     setLoading(true);
@@ -98,16 +134,6 @@ export function NpcModal({ id, live, code, onClose, onOpen }) {
     }
   };
 
-  const doAct = async (type) => {
-    try {
-      const d = await post(`/api/npc/${id}/do`, { code, type });
-      if (!d.ok) return setStatus(d.error || 'Link your Hero first.');
-      setStatus(d.counted ? `${d.entry.label}: ${gainText(d.gains)}` : d.message);
-    } catch {
-      setStatus('Could not reach the town.');
-    }
-  };
-
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="rpg-modal npc-modal" onSubmit={ask} style={{ '--npc': def.color }}>
@@ -116,7 +142,18 @@ export function NpcModal({ id, live, code, onClose, onOpen }) {
           <strong><GearIcon name={def.icon} size={20} /> {def.name}</strong>
           <small>{def.title}{live?.doing ? ` · ${live.doing}` : ''}</small>
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 150, overflowY: 'auto' }}>
+
+        {appraisal && (
+          <div className="rpg-stat-card" style={{ borderColor: def.color }}>
+            <div className="rpg-stat-top">
+              <span>{appraisal.stat}</span>
+              <span style={{ color: '#ffd166', fontSize: '0.74rem' }}>{appraisal.power}</span>
+            </div>
+            <small>{appraisal.tip}</small>
+          </div>
+        )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 140, overflowY: 'auto' }}>
           {history.map((m, i) => (
             <p key={i} className="rpg-callout" style={{ borderLeftColor: m.who === 'me' ? '#6366f1' : def.color, opacity: m.who === 'me' ? 0.85 : 1, padding: '8px 11px', fontSize: '0.86rem' }}>
               {m.who === 'me' ? <><b>You:</b> {m.text}</> : m.text}
@@ -124,24 +161,24 @@ export function NpcModal({ id, live, code, onClose, onOpen }) {
           ))}
           {loading && <p className="rpg-callout" style={{ borderLeftColor: def.color, padding: '8px 11px', opacity: 0.7 }}>…</p>}
         </div>
+
         <div className="row">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Talk to ${def.name}…`} maxLength={300} />
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Chat with ${def.name}…`} maxLength={300} />
           <button type="submit" style={{ flex: 'none', padding: '10px 20px' }} disabled={loading}>Say</button>
         </div>
 
         <div className="npc-service">
-          {def.acts?.map((type) => (
-            <button type="button" key={type} onClick={() => doAct(type)}>
-              {ACTIVITIES[type].label} <small>{growsText(type)}</small>
-            </button>
-          ))}
           {def.gathering && <Gathering id={def.gathering} code={code} onStatus={setStatus} />}
           {def.shop && <button type="button" onClick={() => onOpen('shop')}><Storefront size={16} weight="fill" /> Open the Boutique</button>}
-          {def.quest && <button type="button" onClick={() => onOpen('quest')}><Target size={16} weight="fill" /> Today's Quest</button>}
+          {def.quest && <button type="button" onClick={() => onOpen('quest')}><Target size={16} weight="fill" /> View Today&apos;s Quest</button>}
+          {id === 'bastien' && <button type="button" onClick={() => onOpen('dungeon')}><Sword size={16} weight="fill" /> Enter the Catacombs</button>}
+          {id === 'gus' && (
+            <button type="button" onClick={() => { onEmote?.('☕ Santé at Café du Chaudron!'); setStatus('You raised a glass of fresh water with the terrace!'); }}>
+              <Sparkle size={16} weight="fill" /> Raise a Toast on the Terrace
+            </button>
+          )}
+          <button type="button" onClick={() => onOpen('companion')}><ShieldCheck size={16} weight="fill" /> Sync Companion Phone</button>
         </div>
-        {(def.acts || def.gathering) && (
-          <p className="npc-hint">With another Hero here at the same time it counts as together: +1 Charisma and +5 Écus each.</p>
-        )}
         {status && <p className="rpg-status">{status}</p>}
       </form>
     </div>

@@ -896,6 +896,48 @@ function MoonstoneRuins() {
   );
 }
 
+// Mathematically exact Parisian cobblestone avenue with limestone sidewalk curbs on both sides.
+function ParisAvenue({ from, to, width = 3.2, cobbleTex }) {
+  const [x1, z1] = from;
+  const [x2, z2] = to;
+  const dx = x2 - x1;
+  const dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  const mx = (x1 + x2) / 2;
+  const mz = (z1 + z2) / 2;
+  const yaw = -Math.atan2(dz, dx);
+  return (
+    <group position={[mx, 0, mz]} rotation={[0, yaw, 0]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.013, 0]} receiveShadow>
+        <planeGeometry args={[len, width]} />
+        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
+      </mesh>
+      {/* Crisp limestone sidewalk curbs on both edges */}
+      <mesh position={[0, 0.04, width / 2 + 0.16]} receiveShadow>
+        <boxGeometry args={[len, 0.08, 0.32]} />
+        <meshStandardMaterial color="#d8cdb6" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.04, -(width / 2 + 0.16)]} receiveShadow>
+        <boxGeometry args={[len, 0.08, 0.32]} />
+        <meshStandardMaterial color="#d8cdb6" roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
+// Parisian wrought-iron wayfinder signpost at Place de la Fontaine so players always know where every district is.
+function ParisSignpost({ position = [-3.6, 0, 5.4] }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 1.35, 0]} castShadow><cylinderGeometry args={[0.06, 0.09, 2.7, 8]} /><meshStandardMaterial color="#1f3b32" metalness={0.4} roughness={0.5} /></mesh>
+      <mesh position={[0.45, 2.35, 0]} rotation={[0, 0.25, 0]} castShadow><boxGeometry args={[0.95, 0.22, 0.06]} /><meshStandardMaterial color="#1e3a5f" /></mesh>
+      <mesh position={[-0.45, 2.05, 0]} rotation={[0, -0.15, 0]} castShadow><boxGeometry args={[0.95, 0.22, 0.06]} /><meshStandardMaterial color="#1e3a5f" /></mesh>
+      <mesh position={[0, 1.75, 0.45]} rotation={[0, Math.PI / 2, 0]} castShadow><boxGeometry args={[0.9, 0.22, 0.06]} /><meshStandardMaterial color="#1e3a5f" /></mesh>
+      <mesh position={[0, 2.76, 0]}><sphereGeometry args={[0.11, 8, 8]} /><meshStandardMaterial color="#d4af37" metalness={0.5} /></mesh>
+    </group>
+  );
+}
+
 // ---------- Cohesive Parisian Plazas, Reflecting Pools, Manicured Hedges & Morris Columns ----------
 function ParisianUrbanFabric({ cobbleTex }) {
   return (
@@ -1106,7 +1148,7 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
         <meshStandardMaterial map={grassTex} roughness={0.95} />
       </mesh>
 
-      {/* Grand Parisian Limestone Boulevards connecting every single plaza */}
+      {/* Place de la Fontaine — Central Parisian Roundabout */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} receiveShadow>
         <circleGeometry args={[7.6, 36]} />
         <meshStandardMaterial map={cobbleTex} color="#f0e7d5" roughness={0.86} />
@@ -1115,41 +1157,15 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
         <ringGeometry args={[7.35, 7.85, 36]} />
         <meshStandardMaterial color="#d4c7b0" roughness={0.9} />
       </mesh>
-      {/* North boulevard to Café du Chaudron */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.013, -5.0]} receiveShadow>
-        <planeGeometry args={[3.4, 5.8]} />
-        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
-      </mesh>
-      {/* East Champs-Élysées boulevard to Catacombs & Place de l'Étoile (Arc de Triomphe) */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.31]} position={[10.8, 0.013, 3.4]} receiveShadow>
-        <planeGeometry args={[21, 3.4]} />
-        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
-      </mesh>
-      {/* South boulevard to Pont de Lutèce */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.013, 11.2]} receiveShadow>
-        <planeGeometry args={[3.4, 13.5]} />
-        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
-      </mesh>
-      {/* NE boulevard to Cour Napoléon (Louvre Pyramid) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0.67]} position={[10.2, 0.013, -8.2]} receiveShadow>
-        <planeGeometry args={[18, 3.2]} />
-        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
-      </mesh>
-      {/* South Quai avenue from Pont de Lutèce to Parvis de Notre-Dame */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.52]} position={[3.2, 0.013, 24.4]} receiveShadow>
-        <planeGeometry args={[9.5, 3.4]} />
-        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
-      </mesh>
-      {/* NW boulevard to Place d'Alan HQ & Marché */}
-      <mesh rotation={[-Math.PI / 2, 0, 0.72]} position={[-8.2, 0.013, -7.2]} receiveShadow>
-        <planeGeometry args={[16, 3.2]} />
-        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
-      </mesh>
-      {/* West Avenue to Champ de Mars & Eiffel Tower */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.08]} position={[-12.5, 0.013, 1.5]} receiveShadow>
-        <planeGeometry args={[16, 3.2]} />
-        <meshStandardMaterial map={cobbleTex} color="#eee5d2" roughness={0.88} />
-      </mesh>
+      {/* Clean, mathematically aligned Parisian Avenues from Plaza rim to each District Plaza */}
+      <ParisAvenue from={[0, -7.2]} to={[0, -4.6]} width={3.6} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[0, 7.2]} to={[0, 14.6]} width={3.4} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[0, 22.3]} to={[5.2, 24.5]} width={3.2} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[7.1, 2.2]} to={[16.2, 5.2]} width={3.2} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[5.2, -5.2]} to={[14.2, -11.8]} width={3.0} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[-5.2, -5.2]} to={[-10.2, -8.8]} width={3.0} cobbleTex={cobbleTex} />
+      <ParisAvenue from={[-7.3, 0.6]} to={[-17.2, 1.8]} width={3.2} cobbleTex={cobbleTex} />
+      <ParisSignpost />
       <ParisianUrbanFabric cobbleTex={cobbleTex} />
 
       {/* Landmarks & Districts */}
