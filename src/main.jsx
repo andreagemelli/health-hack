@@ -218,10 +218,9 @@ function QuestHud({ heroName }) {
   };
 
   const checkin = async (kind) => {
-    setStatus(`Logged ${kind}!`);
-    setTimeout(() => setStatus(''), 2000);
+    setStatus('Saving…');
     try {
-      await fetch(`/api/hero/${encodeURIComponent(heroName)}/day`, {
+      const r = await fetch(`/api/hero/${encodeURIComponent(heroName)}/day`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -231,9 +230,15 @@ function QuestHud({ heroName }) {
           },
         }),
       });
+      if (r.ok) {
+        setStatus(`Logged ${kind}!`);
+      } else {
+        setStatus(r.status === 409 ? 'Already logged today.' : 'Could not save check-in.');
+      }
     } catch {
-      // ignore
+      setStatus('Could not reach server.');
     }
+    setTimeout(() => setStatus(''), 2500);
   };
 
   if (!open) {
