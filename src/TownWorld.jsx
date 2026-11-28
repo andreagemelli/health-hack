@@ -3,56 +3,55 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { Hero } from './Hero.jsx';
+import { RIVER_Z } from '../server/collision.js';
 
-// ---------- Procedural Canvas Textures (Zero external assets, painterly MMORPG feel) ----------
-export function makeGrassTexture() {
+// ---------- Painterly Procedural Canvas Textures ----------
+function makeGrassTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#5c9e47';
+  ctx.fillStyle = '#68964c';
   ctx.fillRect(0, 0, 512, 512);
 
-  // Soft sunlit meadow patches
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 80; i++) {
     const x = (Math.sin(i * 12.9898) * 0.5 + 0.5) * 512;
     const y = (Math.cos(i * 78.233) * 0.5 + 0.5) * 512;
-    const r = 24 + (i % 5) * 14;
+    const r = 28 + (i % 5) * 16;
     const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
-    grad.addColorStop(0, i % 2 === 0 ? 'rgba(130, 198, 88, 0.34)' : 'rgba(65, 128, 52, 0.28)');
-    grad.addColorStop(1, 'rgba(92, 158, 71, 0)');
+    grad.addColorStop(0, i % 2 === 0 ? 'rgba(132, 178, 86, 0.28)' : 'rgba(72, 118, 56, 0.24)');
+    grad.addColorStop(1, 'rgba(104, 150, 76, 0)');
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Crisp painterly grass blades
-  for (let i = 0; i < 900; i++) {
-    const x = ((i * 73) % 512);
-    const y = ((i * 197) % 512);
-    ctx.strokeStyle = i % 3 === 0 ? '#7ec35c' : i % 3 === 1 ? '#4a8538' : '#96d46b';
-    ctx.lineWidth = 1.4;
+  for (let i = 0; i < 650; i++) {
+    const x = (i * 73) % 512;
+    const y = (i * 197) % 512;
+    ctx.strokeStyle = i % 3 === 0 ? 'rgba(146, 192, 98, 0.5)' : 'rgba(64, 108, 48, 0.4)';
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + ((i % 5) - 2) * 1.4, y - 5 - (i % 4));
+    ctx.lineTo(x + ((i % 5) - 2) * 1.2, y - 4 - (i % 4));
     ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(22, 22);
+  tex.repeat.set(20, 20);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-export function makeCobbleTexture() {
+function makeCobbleTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#8b8170';
+  ctx.fillStyle = '#918676';
   ctx.fillRect(0, 0, 256, 256);
 
-  const tones = ['#c8bca6', '#bfb19a', '#d3c8b4', '#b0a28b', '#c3b9a8'];
+  const tones = ['#d2c6b0', '#c7baa2', '#dcd2be', '#b8aa92', '#ccc0aa'];
   const rows = 8;
   const h = 256 / rows;
   for (let r = 0; r < rows; r++) {
@@ -74,17 +73,17 @@ export function makeCobbleTexture() {
   return tex;
 }
 
-export function makeDirtTexture() {
+function makeDirtTexture() {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 256;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#b99c6e';
+  ctx.fillStyle = '#bfa67e';
   ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 320; i++) {
+  for (let i = 0; i < 280; i++) {
     const x = (i * 53) % 256;
     const y = (i * 101) % 256;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(155, 124, 80, 0.45)' : 'rgba(214, 189, 145, 0.45)';
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(155, 128, 90, 0.35)' : 'rgba(222, 202, 168, 0.35)';
     ctx.beginPath();
     ctx.arc(x, y, 2 + (i % 4), 0, Math.PI * 2);
     ctx.fill();
@@ -96,18 +95,42 @@ export function makeDirtTexture() {
   return tex;
 }
 
+function makeWaterTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#2d9398';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 42; i++) {
+    const x = (i * 47) % 256;
+    const y = (i * 89) % 256;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(186, 236, 240, 0.35)' : 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 18, y - 4, x + 36, y);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(16, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function makeSkyTexture() {
   const c = document.createElement('canvas');
   c.width = 64;
   c.height = 512;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0.0, '#1e4e8c');
-  g.addColorStop(0.26, '#3b82c4');
-  g.addColorStop(0.45, '#8ecae6');
-  g.addColorStop(0.54, '#f8e6c8');
-  g.addColorStop(0.62, '#d4e9d7');
-  g.addColorStop(1.0, '#4a7c45');
+  g.addColorStop(0.0, '#2a5f96');
+  g.addColorStop(0.28, '#5b9bd5');
+  g.addColorStop(0.47, '#a8d1ea');
+  g.addColorStop(0.55, '#ede6d8');
+  g.addColorStop(0.64, '#c7dbc9');
+  g.addColorStop(1.0, '#5a824e');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 64, 512);
   const tex = new THREE.CanvasTexture(c);
@@ -115,8 +138,8 @@ function makeSkyTexture() {
   return tex;
 }
 
-// ---------- Camera Rig (Cinematic Idle Orbit on Login -> Smooth Follow In-Game) ----------
-export function CameraRig({ posRef, active, yawRef }) {
+// ---------- Camera Rig (Scenic Orbit on Login -> Smooth Follow In-Game) ----------
+function CameraRig({ posRef, active, yawRef }) {
   const ctrlRef = useRef();
   const prev = useRef(null);
 
@@ -124,10 +147,9 @@ export function CameraRig({ posRef, active, yawRef }) {
     const ctrl = ctrlRef.current;
     if (!ctrl) return;
     if (!active || !posRef?.current) {
-      // Sweeping scenic MMORPG panorama while on the login screen
-      const t = clock.getElapsedTime() * 0.14;
-      camera.position.set(Math.sin(t) * 26, 13.5 + Math.sin(t * 1.4) * 1.5, Math.cos(t) * 26);
-      ctrl.target.set(0, 2.2, -2);
+      const t = clock.getElapsedTime() * 0.12;
+      camera.position.set(Math.sin(t) * 24, 12.5 + Math.sin(t * 1.2) * 1.2, Math.cos(t) * 24);
+      ctrl.target.set(0, 2.0, -2);
       ctrl.update();
       prev.current = null;
       return;
@@ -170,307 +192,230 @@ export function CameraRig({ posRef, active, yawRef }) {
       minPolarAngle={0.22}
       maxPolarAngle={Math.PI / 2.22}
       minDistance={6.5}
-      maxDistance={32}
+      maxDistance={30}
     />
   );
 }
 
-// ---------- Sky, Sun, Clouds, Mountains & Floating Isles ----------
-export function SkyAndVista({ tint = '#ffffff' } = {}) {
+// ---------- Soft Storybook Horizon (Rolling Hills & Distant Misty Peaks) ----------
+function SkyAndHorizon() {
   const skyTex = useMemo(() => makeSkyTexture(), []);
-  const mountains = useMemo(() => {
-    const list = [];
-    const count = 30;
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      const dist = 84 + (i % 3) * 16;
-      const h = 24 + ((i * 19) % 28);
-      const r = 16 + ((i * 11) % 14);
-      list.push({
-        x: Math.cos(a) * dist,
-        z: Math.sin(a) * dist,
-        h,
-        r,
-        rot: i * 1.1,
-        snow: h > 34,
-        color: i % 3 === 0 ? '#5c7285' : i % 3 === 1 ? '#4e6378' : '#657a88',
-      });
-    }
-    return list;
-  }, []);
+  const hills = useMemo(() => Array.from({ length: 24 }, (_, i) => {
+    const a = (i / 24) * Math.PI * 2;
+    const dist = 76 + (i % 3) * 10;
+    return {
+      x: Math.cos(a) * dist,
+      z: Math.sin(a) * dist,
+      rx: 20 + (i % 4) * 5,
+      ry: 7 + (i % 3) * 4,
+      rz: 18 + (i % 3) * 5,
+      color: i % 2 === 0 ? '#5b8a4b' : '#4e7b45',
+    };
+  }), []);
 
-  const foothills = useMemo(() => {
-    const list = [];
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2 + 0.14;
-      const dist = 66 + (i % 2) * 8;
-      list.push({
-        x: Math.cos(a) * dist,
-        z: Math.sin(a) * dist,
-        rx: 14 + (i % 4) * 4,
-        ry: 5 + (i % 3) * 3.5,
-        rz: 12 + (i % 3) * 4,
-        color: i % 2 === 0 ? '#4f8c42' : '#437c3b',
-      });
-    }
-    return list;
-  }, []);
+  const peaks = useMemo(() => Array.from({ length: 18 }, (_, i) => {
+    const a = (i / 18) * Math.PI * 2 + 0.18;
+    const dist = 112 + (i % 2) * 14;
+    const h = 26 + ((i * 13) % 18);
+    return {
+      x: Math.cos(a) * dist,
+      z: Math.sin(a) * dist,
+      h,
+      r: 22 + (i % 4) * 6,
+      color: i % 2 === 0 ? '#8ba5b8' : '#7b97ad',
+    };
+  }), []);
 
   return (
     <group>
-      {/* Sky dome */}
       <mesh>
         <sphereGeometry args={[185, 24, 16]} />
-        <meshBasicMaterial map={skyTex} color={tint} side={THREE.BackSide} fog={false} />
+        <meshBasicMaterial map={skyTex} side={THREE.BackSide} fog={false} />
       </mesh>
-
-      {/* Sun disc + warm halo */}
-      <group position={[65, 62, -90]}>
-        <mesh>
-          <sphereGeometry args={[7.5, 16, 16]} />
-          <meshBasicMaterial color="#fff7cc" fog={false} />
-        </mesh>
-        <mesh>
-          <sphereGeometry args={[12.5, 16, 16]} />
-          <meshBasicMaterial color="#fde68a" transparent opacity={0.28} fog={false} />
-        </mesh>
+      {/* Warm golden sun */}
+      <group position={[65, 58, -95]}>
+        <mesh><sphereGeometry args={[6.5, 16, 16]} /><meshBasicMaterial color="#fff8d6" fog={false} /></mesh>
+        <mesh><sphereGeometry args={[11, 16, 16]} /><meshBasicMaterial color="#fde68a" transparent opacity={0.24} fog={false} /></mesh>
       </group>
-
-      {/* Distant panoramic mountain peaks */}
-      {mountains.map((m, i) => (
-        <group key={i} position={[m.x, -2, m.z]} rotation={[0, m.rot, 0]}>
-          <mesh position={[0, m.h / 2, 0]}>
-            <coneGeometry args={[m.r, m.h, 6]} />
-            <meshStandardMaterial color={m.color} roughness={0.95} flatShading />
-          </mesh>
-          {m.snow && (
-            <mesh position={[0, m.h * 0.84, 0]}>
-              <coneGeometry args={[m.r * 0.34, m.h * 0.34, 6]} />
-              <meshStandardMaterial color="#f1f5f9" roughness={0.85} flatShading />
-            </mesh>
-          )}
-        </group>
-      ))}
-
-      {/* Rolling green valley foothills */}
-      {foothills.map((h, i) => (
-        <mesh key={i} position={[h.x, -1, h.z]} scale={[h.rx, h.ry, h.rz]}>
-          <sphereGeometry args={[1, 12, 8]} />
-          <meshStandardMaterial color={h.color} roughness={0.95} flatShading />
+      {/* Soft distant misty mountains (blended smoothly into horizon fog) */}
+      {peaks.map((m, i) => (
+        <mesh key={i} position={[m.x, m.h * 0.42 - 2, m.z]}>
+          <coneGeometry args={[m.r, m.h, 8]} />
+          <meshStandardMaterial color={m.color} roughness={0.95} />
         </mesh>
       ))}
-
-      {/* Distant floating sky-islands for MMORPG wonder */}
-      <FloatingIsle position={[-58, 34, -52]} scale={1.3} />
-      <FloatingIsle position={[64, 38, -42]} scale={1.0} />
+      {/* Gentle rolling green hills around the valley */}
+      {hills.map((h, i) => (
+        <mesh key={i} position={[h.x, -1.5, h.z]} scale={[h.rx, h.ry, h.rz]}>
+          <sphereGeometry args={[1, 14, 10]} />
+          <meshStandardMaterial color={h.color} roughness={0.95} />
+        </mesh>
+      ))}
     </group>
   );
 }
 
-function FloatingIsle({ position, scale = 1 }) {
-  const ref = useRef();
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.position.y = position[1] + Math.sin(clock.getElapsedTime() * 0.7 + position[0]) * 1.1;
-  });
-  return (
-    <group ref={ref} position={position} scale={scale}>
-      <mesh position={[0, -2.5, 0]} rotation={[Math.PI, 0, 0]}>
-        <coneGeometry args={[5.5, 6.5, 7]} />
-        <meshStandardMaterial color="#64748b" roughness={0.9} flatShading />
-      </mesh>
-      <mesh position={[0, 0.8, 0]}>
-        <cylinderGeometry args={[5.8, 5.2, 1.1, 7]} />
-        <meshStandardMaterial color="#5ea44b" roughness={0.9} flatShading />
-      </mesh>
-      <mesh position={[0, 3.2, 0]}>
-        <octahedronGeometry args={[1.1, 0]} />
-        <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={1.2} />
-      </mesh>
-    </group>
-  );
-}
-
-export function Cloud({ startX, y, z, scale = 1, speed = 0.35 }) {
+function Cloud({ startX, y, z, scale = 1, speed = 0.25 }) {
   const ref = useRef();
   useFrame(({ clock }) => {
     if (!ref.current) return;
-    ref.current.position.x = ((startX + clock.getElapsedTime() * speed + 75) % 150) - 75;
+    ref.current.position.x = ((startX + clock.getElapsedTime() * speed + 80) % 160) - 80;
   });
   return (
     <group ref={ref} position={[startX, y, z]} scale={scale}>
-      <mesh><sphereGeometry args={[2.4, 12, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.82} /></mesh>
-      <mesh position={[2.2, -0.3, 0.3]}><sphereGeometry args={[1.8, 12, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.82} /></mesh>
-      <mesh position={[-2.0, -0.4, -0.2]}><sphereGeometry args={[1.7, 12, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.82} /></mesh>
-      <mesh position={[0.6, 0.8, -0.3]}><sphereGeometry args={[1.5, 10, 8]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.85} /></mesh>
+      <mesh><sphereGeometry args={[2.3, 14, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.78} /></mesh>
+      <mesh position={[2.1, -0.25, 0.2]}><sphereGeometry args={[1.7, 14, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.78} /></mesh>
+      <mesh position={[-2.0, -0.3, -0.2]}><sphereGeometry args={[1.6, 14, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.78} /></mesh>
     </group>
   );
 }
 
-// ---------- Stylized Nature: Conifers, Broad-Leaf Oaks, Cherry Blossoms, Boulders ----------
-export function StylizedTree({ position, scale = 1, kind = 'pine' }) {
-  if (kind === 'oak') {
+// ---------- Smooth Cohesive Storybook Trees & Props ----------
+function StorybookTree({ position, scale = 1, kind = 'oak' }) {
+  if (kind === 'pine') {
     return (
       <group position={position} scale={scale}>
-        <mesh position={[0, 1.1, 0]} castShadow>
-          <cylinderGeometry args={[0.22, 0.36, 2.2, 8]} />
-          <meshStandardMaterial color="#734b32" roughness={0.92} />
+        <mesh position={[0, 0.8, 0]} castShadow>
+          <cylinderGeometry args={[0.18, 0.3, 1.6, 8]} />
+          <meshStandardMaterial color="#65432d" roughness={0.92} />
         </mesh>
-        <mesh position={[0, 2.8, 0]} castShadow>
-          <dodecahedronGeometry args={[1.45, 1]} />
-          <meshStandardMaterial color="#488f3e" roughness={0.85} flatShading />
+        <mesh position={[0, 2.0, 0]} castShadow>
+          <coneGeometry args={[1.35, 2.0, 9]} />
+          <meshStandardMaterial color="#2f5d3e" roughness={0.88} />
         </mesh>
-        <mesh position={[0.9, 2.45, 0.5]} castShadow>
-          <dodecahedronGeometry args={[0.95, 1]} />
-          <meshStandardMaterial color="#5ea84c" roughness={0.85} flatShading />
+        <mesh position={[0, 3.05, 0]} castShadow>
+          <coneGeometry args={[1.05, 1.7, 9]} />
+          <meshStandardMaterial color="#3b7049" roughness={0.88} />
         </mesh>
-        <mesh position={[-0.8, 2.55, -0.4]} castShadow>
-          <dodecahedronGeometry args={[1.05, 1]} />
-          <meshStandardMaterial color="#3c7d36" roughness={0.85} flatShading />
+        <mesh position={[0, 3.95, 0]} castShadow>
+          <coneGeometry args={[0.68, 1.3, 9]} />
+          <meshStandardMaterial color="#498354" roughness={0.88} />
         </mesh>
       </group>
     );
   }
-  if (kind === 'blossom') {
-    return (
-      <group position={position} scale={scale}>
-        <mesh position={[0, 1.15, 0]} castShadow>
-          <cylinderGeometry args={[0.18, 0.3, 2.3, 8]} />
-          <meshStandardMaterial color="#5c3d2e" roughness={0.9} />
-        </mesh>
-        <mesh position={[0, 2.75, 0]} castShadow>
-          <dodecahedronGeometry args={[1.35, 1]} />
-          <meshStandardMaterial color="#f9a8d4" roughness={0.8} flatShading />
-        </mesh>
-        <mesh position={[0.85, 2.35, 0.35]} castShadow>
-          <dodecahedronGeometry args={[0.88, 1]} />
-          <meshStandardMaterial color="#fbcfe8" roughness={0.8} flatShading />
-        </mesh>
-        <mesh position={[-0.75, 2.5, -0.35]} castShadow>
-          <dodecahedronGeometry args={[0.92, 1]} />
-          <meshStandardMaterial color="#f472b6" roughness={0.8} flatShading />
-        </mesh>
-      </group>
-    );
-  }
+  const palette = kind === 'orchard'
+    ? ['#7da852', '#90b860', '#a6c46e']
+    : ['#43783b', '#528c45', '#396934'];
   return (
     <group position={position} scale={scale}>
-      <mesh position={[0, 0.75, 0]} castShadow>
-        <cylinderGeometry args={[0.2, 0.32, 1.5, 7]} />
-        <meshStandardMaterial color="#6e4730" roughness={0.92} />
+      <mesh position={[0, 1.15, 0]} castShadow>
+        <cylinderGeometry args={[0.2, 0.33, 2.3, 10]} />
+        <meshStandardMaterial color="#6c4830" roughness={0.92} />
       </mesh>
-      <mesh position={[0, 1.9, 0]} castShadow>
-        <coneGeometry args={[1.45, 2.0, 7]} />
-        <meshStandardMaterial color="#2f6f44" roughness={0.88} flatShading />
+      <mesh position={[0, 2.75, 0]} castShadow>
+        <sphereGeometry args={[1.25, 16, 14]} />
+        <meshStandardMaterial color={palette[0]} roughness={0.86} />
       </mesh>
-      <mesh position={[0, 3.0, 0]} castShadow>
-        <coneGeometry args={[1.1, 1.8, 7]} />
-        <meshStandardMaterial color="#3c8551" roughness={0.88} flatShading />
+      <mesh position={[0.78, 2.38, 0.42]} castShadow>
+        <sphereGeometry args={[0.85, 14, 12]} />
+        <meshStandardMaterial color={palette[1]} roughness={0.86} />
       </mesh>
-      <mesh position={[0, 3.95, 0]} castShadow>
-        <coneGeometry args={[0.72, 1.4, 7]} />
-        <meshStandardMaterial color="#4ea061" roughness={0.88} flatShading />
+      <mesh position={[-0.72, 2.48, -0.35]} castShadow>
+        <sphereGeometry args={[0.92, 14, 12]} />
+        <meshStandardMaterial color={palette[2]} roughness={0.86} />
       </mesh>
     </group>
   );
 }
 
-export function Boulder({ position, scale = 1 }) {
+function Boulder({ position, scale = 1 }) {
   return (
     <group position={position} scale={scale}>
-      <mesh position={[0, 0.45, 0]} rotation={[0.2, 0.6, 0.1]} castShadow receiveShadow>
-        <dodecahedronGeometry args={[0.9, 0]} />
-        <meshStandardMaterial color="#7b8691" roughness={0.92} flatShading />
+      <mesh position={[0, 0.42, 0]} rotation={[0.15, 0.5, 0.08]} scale={[1.15, 0.78, 1.0]} castShadow receiveShadow>
+        <sphereGeometry args={[0.88, 12, 10]} />
+        <meshStandardMaterial color="#878d8e" roughness={0.92} />
       </mesh>
-      <mesh position={[0.55, 0.25, 0.35]} rotation={[0.4, 1.2, 0]} castShadow>
-        <dodecahedronGeometry args={[0.5, 0]} />
-        <meshStandardMaterial color="#64748b" roughness={0.92} flatShading />
+      <mesh position={[0.55, 0.24, 0.35]} scale={[1.1, 0.72, 0.9]} castShadow>
+        <sphereGeometry args={[0.48, 10, 8]} />
+        <meshStandardMaterial color="#737a7c" roughness={0.92} />
       </mesh>
     </group>
   );
 }
 
-// ---------- Heartstone Plaza Fountain (Animated Water Jet & Ripples) ----------
+function WoodFence({ position, rotation = [0, 0, 0], length = 6 }) {
+  const posts = Math.max(2, Math.round(length / 2) + 1);
+  return (
+    <group position={position} rotation={rotation}>
+      {Array.from({ length: posts }, (_, i) => {
+        const x = -length / 2 + (i / (posts - 1)) * length;
+        return (
+          <mesh key={i} position={[x, 0.45, 0]} castShadow>
+            <boxGeometry args={[0.14, 0.9, 0.14]} />
+            <meshStandardMaterial color="#6b4423" roughness={0.9} />
+          </mesh>
+        );
+      })}
+      <mesh position={[0, 0.68, 0]} castShadow>
+        <boxGeometry args={[length, 0.1, 0.08]} />
+        <meshStandardMaterial color="#7d522d" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 0.36, 0]} castShadow>
+        <boxGeometry args={[length, 0.1, 0.08]} />
+        <meshStandardMaterial color="#7d522d" roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
+// ---------- Heartstone Plaza Fountain & Benches ----------
 function GrandFountain() {
   const jetRef = useRef();
   const rippleRef = useRef();
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    if (jetRef.current) {
-      jetRef.current.scale.y = 0.92 + Math.sin(t * 7) * 0.1;
-    }
+    if (jetRef.current) jetRef.current.scale.y = 0.92 + Math.sin(t * 7) * 0.1;
     if (rippleRef.current) {
-      const s = 0.6 + ((t * 0.55) % 1) * 0.65;
+      const p = (t * 0.5) % 1;
+      const s = 0.6 + p * 0.65;
       rippleRef.current.scale.set(s, s, 1);
-      rippleRef.current.material.opacity = (1 - ((t * 0.55) % 1)) * 0.65;
+      rippleRef.current.material.opacity = (1 - p) * 0.55;
     }
   });
   return (
     <group position={[0, 0, 0]}>
-      {/* Outer octagonal stone basin */}
       <mesh position={[0, 0.32, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[1.65, 1.8, 0.64, 8]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.85} flatShading />
+        <cylinderGeometry args={[1.65, 1.82, 0.64, 12]} />
+        <meshStandardMaterial color="#b4aba0" roughness={0.86} />
       </mesh>
-      <mesh position={[0, 0.66, 0]} castShadow>
-        <torusGeometry args={[1.62, 0.14, 8, 8]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.8} flatShading />
+      <mesh position={[0, 0.65, 0]} castShadow>
+        <torusGeometry args={[1.62, 0.13, 10, 24]} />
+        <meshStandardMaterial color="#cfc6b8" roughness={0.82} />
       </mesh>
-      {/* Sparkling water surface */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.54, 0]}>
         <circleGeometry args={[1.48, 24]} />
-        <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.25} roughness={0.18} metalness={0.15} />
+        <meshStandardMaterial color="#38a3a5" emissive="#1d6f72" emissiveIntensity={0.2} roughness={0.18} metalness={0.12} />
       </mesh>
       <mesh ref={rippleRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.56, 0]}>
-        <ringGeometry args={[0.45, 0.55, 24]} />
-        <meshBasicMaterial color="#e0f2fe" transparent opacity={0.5} />
+        <ringGeometry args={[0.45, 0.54, 24]} />
+        <meshBasicMaterial color="#e0f7fa" transparent opacity={0.5} />
       </mesh>
-      {/* Center carved pedestal & upper tier */}
       <mesh position={[0, 1.05, 0]} castShadow>
-        <cylinderGeometry args={[0.32, 0.45, 1.3, 8]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.82} />
+        <cylinderGeometry args={[0.3, 0.44, 1.3, 12]} />
+        <meshStandardMaterial color="#cfc6b8" roughness={0.84} />
       </mesh>
       <mesh position={[0, 1.65, 0]} castShadow>
-        <cylinderGeometry args={[0.78, 0.36, 0.32, 8]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.82} />
+        <cylinderGeometry args={[0.78, 0.35, 0.3, 12]} />
+        <meshStandardMaterial color="#b4aba0" roughness={0.84} />
       </mesh>
-      {/* Animated fountain spray */}
-      <mesh ref={jetRef} position={[0, 2.25, 0]}>
-        <cylinderGeometry args={[0.14, 0.08, 1.05, 10]} />
-        <meshStandardMaterial color="#bae6fd" transparent opacity={0.85} emissive="#7dd3fc" emissiveIntensity={0.4} />
-      </mesh>
-      <mesh position={[0, 2.75, 0]}>
-        <sphereGeometry args={[0.24, 10, 10]} />
-        <meshBasicMaterial color="#e0f2fe" transparent opacity={0.85} />
+      <mesh ref={jetRef} position={[0, 2.22, 0]}>
+        <cylinderGeometry args={[0.12, 0.07, 1.0, 10]} />
+        <meshStandardMaterial color="#cceef2" transparent opacity={0.82} />
       </mesh>
     </group>
   );
 }
 
-// ---------- Medieval Wrought-Iron Lantern Post ----------
-export function LanternPost({ position }) {
+function LanternPost({ position }) {
   return (
     <group position={position}>
-      <mesh position={[0, 0.14, 0]} castShadow>
-        <cylinderGeometry args={[0.18, 0.24, 0.28, 6]} />
-        <meshStandardMaterial color="#475569" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 1.35, 0]} castShadow>
-        <cylinderGeometry args={[0.055, 0.085, 2.4, 8]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.4} />
-      </mesh>
-      <mesh position={[0.22, 2.45, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
-        <cylinderGeometry args={[0.035, 0.035, 0.48, 6]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.4} />
-      </mesh>
-      <mesh position={[0.4, 2.25, 0]}>
-        <cylinderGeometry args={[0.13, 0.1, 0.28, 6]} />
-        <meshStandardMaterial color="#fef08a" emissive="#facc15" emissiveIntensity={1.6} />
-      </mesh>
-      <mesh position={[0.4, 2.44, 0]}>
-        <coneGeometry args={[0.18, 0.14, 6]} />
-        <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.4} />
-      </mesh>
-      <pointLight position={[0.4, 2.2, 0]} color="#fde047" intensity={3.2} distance={8} />
+      <mesh position={[0, 0.14, 0]} castShadow><cylinderGeometry args={[0.18, 0.24, 0.28, 8]} /><meshStandardMaterial color="#6b6862" roughness={0.88} /></mesh>
+      <mesh position={[0, 1.35, 0]} castShadow><cylinderGeometry args={[0.055, 0.08, 2.4, 8]} /><meshStandardMaterial color="#2b2e33" roughness={0.55} metalness={0.4} /></mesh>
+      <mesh position={[0.22, 2.45, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.035, 0.035, 0.46, 6]} /><meshStandardMaterial color="#2b2e33" roughness={0.55} metalness={0.4} /></mesh>
+      <mesh position={[0.4, 2.25, 0]}><cylinderGeometry args={[0.12, 0.09, 0.26, 6]} /><meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.4} /></mesh>
+      <mesh position={[0.4, 2.43, 0]}><coneGeometry args={[0.17, 0.14, 6]} /><meshStandardMaterial color="#2b2e33" roughness={0.55} metalness={0.4} /></mesh>
+      <pointLight position={[0.4, 2.2, 0]} color="#fde047" intensity={2.6} distance={8} />
     </group>
   );
 }
@@ -482,20 +427,20 @@ function ChimneySmoke() {
     const t = clock.getElapsedTime();
     puffs.current.forEach((m, i) => {
       if (!m) return;
-      const phase = (t * 0.45 + i * 0.25) % 1;
-      m.position.y = 5.4 + phase * 3.0;
-      m.position.x = 1.5 + Math.sin(t * 1.4 + i) * 0.35 * phase;
-      const s = 0.25 + phase * 0.55;
+      const phase = (t * 0.4 + i * 0.25) % 1;
+      m.position.y = 5.4 + phase * 2.8;
+      m.position.x = 1.5 + Math.sin(t * 1.2 + i) * 0.3 * phase;
+      const s = 0.24 + phase * 0.5;
       m.scale.set(s, s, s);
-      m.material.opacity = (1 - phase) * 0.5;
+      m.material.opacity = (1 - phase) * 0.42;
     });
   });
   return (
     <>
       {[0, 1, 2, 3].map((i) => (
         <mesh key={i} ref={(el) => { puffs.current[i] = el; }} position={[1.5, 5.4, -0.7]}>
-          <sphereGeometry args={[0.5, 10, 10]} />
-          <meshBasicMaterial color="#f1f5f9" transparent opacity={0.4} />
+          <sphereGeometry args={[0.48, 10, 10]} />
+          <meshBasicMaterial color="#f5f3ef" transparent opacity={0.35} />
         </mesh>
       ))}
     </>
@@ -505,101 +450,49 @@ function ChimneySmoke() {
 function HearthTavern() {
   return (
     <group position={[0, 0, -7]}>
-      {/* Stone foundation */}
-      <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-        <boxGeometry args={[4.9, 0.7, 3.9]} />
-        <meshStandardMaterial color="#64748b" roughness={0.9} />
-      </mesh>
-      {/* Main half-timbered plaster walls */}
-      <mesh position={[0, 1.85, 0]} castShadow receiveShadow>
-        <boxGeometry args={[4.6, 2.4, 3.6]} />
-        <meshStandardMaterial color="#f5ebd6" roughness={0.86} />
-      </mesh>
-      {/* Dark oak timber corner beams & cross framing */}
+      <mesh position={[0, 0.35, 0]} castShadow receiveShadow><boxGeometry args={[4.9, 0.7, 3.9]} /><meshStandardMaterial color="#8c8478" roughness={0.92} /></mesh>
+      <mesh position={[0, 1.85, 0]} castShadow receiveShadow><boxGeometry args={[4.6, 2.4, 3.6]} /><meshStandardMaterial color="#f2e8d5" roughness={0.88} /></mesh>
       {[[-2.28, -1.78], [2.28, -1.78], [-2.28, 1.78], [2.28, 1.78]].map(([bx, bz], i) => (
-        <mesh key={i} position={[bx, 1.85, bz]} castShadow>
-          <boxGeometry args={[0.2, 2.45, 0.2]} />
-          <meshStandardMaterial color="#5c3a21" roughness={0.85} />
-        </mesh>
+        <mesh key={i} position={[bx, 1.85, bz]} castShadow><boxGeometry args={[0.2, 2.45, 0.2]} /><meshStandardMaterial color="#5c3a21" roughness={0.86} /></mesh>
       ))}
-      <mesh position={[0, 2.98, 1.82]}>
-        <boxGeometry args={[4.75, 0.18, 0.14]} />
-        <meshStandardMaterial color="#5c3a21" roughness={0.85} />
-      </mesh>
-      <mesh position={[0, 1.85, 1.82]}>
-        <boxGeometry args={[4.75, 0.14, 0.12]} />
-        <meshStandardMaterial color="#5c3a21" roughness={0.85} />
-      </mesh>
-      {/* Steep medieval gabled roof */}
-      <mesh position={[0, 4.05, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-        <coneGeometry args={[4.15, 2.35, 4]} />
-        <meshStandardMaterial color="#9e3b33" roughness={0.82} flatShading />
-      </mesh>
-      {/* Stone chimney + smoke */}
-      <mesh position={[1.5, 4.4, -0.7]} castShadow>
-        <boxGeometry args={[0.68, 2.0, 0.68]} />
-        <meshStandardMaterial color="#64748b" roughness={0.9} />
-      </mesh>
+      <mesh position={[0, 2.98, 1.82]}><boxGeometry args={[4.75, 0.18, 0.14]} /><meshStandardMaterial color="#5c3a21" roughness={0.86} /></mesh>
+      <mesh position={[0, 1.85, 1.82]}><boxGeometry args={[4.75, 0.14, 0.12]} /><meshStandardMaterial color="#5c3a21" roughness={0.86} /></mesh>
+      <mesh position={[0, 4.05, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[4.15, 2.35, 4]} /><meshStandardMaterial color="#a44234" roughness={0.84} /></mesh>
+      <mesh position={[1.5, 4.4, -0.7]} castShadow><boxGeometry args={[0.68, 2.0, 0.68]} /><meshStandardMaterial color="#7d7569" roughness={0.92} /></mesh>
       <ChimneySmoke />
-      {/* Arched oak door + stone steps + awning */}
-      <mesh position={[0, 1.0, 1.82]}>
-        <boxGeometry args={[1.0, 1.65, 0.12]} />
-        <meshStandardMaterial color="#6b3e26" roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.14, 2.15]} receiveShadow>
-        <boxGeometry args={[1.4, 0.28, 0.65]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.9} />
-      </mesh>
-      <mesh position={[0, 2.0, 2.18]} rotation={[0.35, 0, 0]} castShadow>
-        <boxGeometry args={[1.6, 0.12, 0.78]} />
-        <meshStandardMaterial color="#b45309" roughness={0.8} />
-      </mesh>
-      {/* Warm glowing windows */}
+      <mesh position={[0, 1.0, 1.82]}><boxGeometry args={[1.0, 1.65, 0.12]} /><meshStandardMaterial color="#633922" roughness={0.82} /></mesh>
+      <mesh position={[0, 0.14, 2.15]} receiveShadow><boxGeometry args={[1.45, 0.28, 0.65]} /><meshStandardMaterial color="#a8a095" roughness={0.9} /></mesh>
+      <mesh position={[0, 1.98, 2.18]} rotation={[0.28, 0, 0]} castShadow><boxGeometry args={[1.7, 0.14, 0.88]} /><meshStandardMaterial color="#8f4528" roughness={0.84} /></mesh>
       {[-1.4, 1.4].map((wx) => (
         <group key={wx} position={[wx, 1.45, 1.82]}>
-          <mesh>
-            <boxGeometry args={[0.72, 0.72, 0.08]} />
-            <meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.1} />
-          </mesh>
-          <mesh position={[0, 0, 0.05]}>
-            <boxGeometry args={[0.76, 0.07, 0.04]} />
-            <meshStandardMaterial color="#5c3a21" />
-          </mesh>
-          <mesh position={[0, 0, 0.05]}>
-            <boxGeometry args={[0.07, 0.76, 0.04]} />
-            <meshStandardMaterial color="#5c3a21" />
-          </mesh>
+          <mesh><boxGeometry args={[0.72, 0.72, 0.08]} /><meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.0} /></mesh>
+          <mesh position={[0, 0, 0.05]}><boxGeometry args={[0.76, 0.07, 0.04]} /><meshStandardMaterial color="#5c3a21" /></mesh>
+          <mesh position={[0, 0, 0.05]}><boxGeometry args={[0.07, 0.76, 0.04]} /><meshStandardMaterial color="#5c3a21" /></mesh>
         </group>
       ))}
-      {/* Barrels beside the tavern */}
-      {[[-1.9, 2.15], [-1.35, 2.2]].map(([bx, bz], i) => (
-        <mesh key={i} position={[bx, 0.35, bz]} castShadow>
-          <cylinderGeometry args={[0.25, 0.23, 0.68, 10]} />
-          <meshStandardMaterial color="#78350f" roughness={0.88} />
+      {/* Climbable barrels beside the tavern */}
+      {[[-1.95, 2.15], [-1.42, 2.18]].map(([bx, bz], i) => (
+        <mesh key={i} position={[bx, 0.39, bz]} castShadow receiveShadow>
+          <cylinderGeometry args={[0.27, 0.25, 0.78, 12]} />
+          <meshStandardMaterial color="#78421b" roughness={0.88} />
         </mesh>
       ))}
-      <pointLight position={[0, 2.0, 2.5]} color="#fbbf24" intensity={3.5} distance={8} />
+      <pointLight position={[0, 2.0, 2.5]} color="#fbbf24" intensity={3.0} distance={8} />
     </group>
   );
 }
 
-// ---------- Gus the Innkeeper NPC ----------
 function GusNpc({ onTalk }) {
   const ref = useRef();
   useFrame(({ clock }) => {
-    if (ref.current) ref.current.position.y = Math.sin(clock.getElapsedTime() * 2.8) * 0.04;
+    if (ref.current) ref.current.position.y = Math.sin(clock.getElapsedTime() * 2.6) * 0.035;
   });
   return (
-    <group
-      ref={ref}
-      position={[2.6, 0, -5.0]}
-      rotation={[0, -0.4, 0]}
-      onClick={(e) => { e.stopPropagation(); onTalk?.(); }}
-    >
-      <mesh position={[0, 0.58, 0]} castShadow><cylinderGeometry args={[0.28, 0.36, 0.72, 12]} /><meshStandardMaterial color="#b45309" roughness={0.75} /></mesh>
-      <mesh position={[0, 0.52, 0.27]} castShadow><boxGeometry args={[0.38, 0.52, 0.08]} /><meshStandardMaterial color="#fef3c7" roughness={0.85} /></mesh>
-      <mesh position={[0, 1.18, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#ffe0c7" roughness={0.55} /></mesh>
-      <mesh position={[0, 1.42, 0]} castShadow><cylinderGeometry args={[0.24, 0.26, 0.28, 12]} /><meshStandardMaterial color="#ffffff" roughness={0.85} /></mesh>
+    <group ref={ref} position={[2.6, 0, -5.0]} rotation={[0, -0.4, 0]} onClick={(e) => { e.stopPropagation(); onTalk?.(); }}>
+      <mesh position={[0, 0.58, 0]} castShadow><cylinderGeometry args={[0.28, 0.36, 0.72, 12]} /><meshStandardMaterial color="#a85520" roughness={0.78} /></mesh>
+      <mesh position={[0, 0.52, 0.27]} castShadow><boxGeometry args={[0.38, 0.52, 0.08]} /><meshStandardMaterial color="#f5ebd6" roughness={0.88} /></mesh>
+      <mesh position={[0, 1.18, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#f5cfa8" roughness={0.58} /></mesh>
+      <mesh position={[0, 1.42, 0]} castShadow><cylinderGeometry args={[0.24, 0.26, 0.26, 12]} /><meshStandardMaterial color="#faf7f0" roughness={0.85} /></mesh>
       <Html zIndexRange={[3, 0]} position={[0, 1.95, 0]} center>
         <div className="world-tag npc-tag" onClick={() => onTalk?.()}>🍺 Gus · Innkeeper</div>
       </Html>
@@ -607,178 +500,111 @@ function GusNpc({ onTalk }) {
   );
 }
 
-// ---------- Arcane Dungeon Portal (Runic Arch + Orbiting Shards + Braziers) ----------
+// ---------- Arcane Dungeon Gate (Mossy Ancient Stone Arch) ----------
 function DungeonPortal({ onEnter }) {
   const ring = useRef();
-  const shards = useRef();
   useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (ring.current) ring.current.rotation.z = t * 1.3;
-    if (shards.current) shards.current.rotation.z = -t * 0.7;
+    if (ring.current) ring.current.rotation.z = clock.getElapsedTime() * 1.1;
   });
   return (
     <group position={[7.5, 0, -3.5]} rotation={[0, -0.45, 0]} onClick={(e) => { e.stopPropagation(); onEnter?.(); }}>
-      {/* Stepped stone dais */}
-      <mesh position={[0, 0.12, 0]} receiveShadow>
-        <boxGeometry args={[3.4, 0.24, 1.6]} />
-        <meshStandardMaterial color="#334155" roughness={0.9} />
-      </mesh>
-      {/* Obsidian rune pillars */}
-      <mesh position={[-1.2, 1.55, 0]} castShadow><boxGeometry args={[0.55, 2.9, 0.65]} /><meshStandardMaterial color="#334155" roughness={0.82} /></mesh>
-      <mesh position={[1.2, 1.55, 0]} castShadow><boxGeometry args={[0.55, 2.9, 0.65]} /><meshStandardMaterial color="#334155" roughness={0.82} /></mesh>
-      <mesh position={[0, 3.05, 0]} castShadow><boxGeometry args={[3.2, 0.55, 0.78]} /><meshStandardMaterial color="#1e293b" roughness={0.82} /></mesh>
-      {/* Glowing rune strips */}
+      <mesh position={[0, 0.12, 0]} receiveShadow><boxGeometry args={[3.4, 0.24, 1.6]} /><meshStandardMaterial color="#5b5c61" roughness={0.92} /></mesh>
+      <mesh position={[-1.2, 1.55, 0]} castShadow><boxGeometry args={[0.56, 2.9, 0.66]} /><meshStandardMaterial color="#52555e" roughness={0.88} /></mesh>
+      <mesh position={[1.2, 1.55, 0]} castShadow><boxGeometry args={[0.56, 2.9, 0.66]} /><meshStandardMaterial color="#52555e" roughness={0.88} /></mesh>
+      <mesh position={[0, 3.05, 0]} castShadow><boxGeometry args={[3.2, 0.55, 0.78]} /><meshStandardMaterial color="#3f424a" roughness={0.88} /></mesh>
       {[-1.2, 1.2].map((px) => (
-        <mesh key={px} position={[px, 1.55, 0.34]}>
-          <boxGeometry args={[0.12, 2.1, 0.04]} />
-          <meshBasicMaterial color="#c084fc" />
-        </mesh>
+        <mesh key={px} position={[px, 1.55, 0.34]}><boxGeometry args={[0.1, 2.0, 0.04]} /><meshBasicMaterial color="#c084fc" /></mesh>
       ))}
-      {/* Swirling arcane vortex */}
       <mesh ref={ring} position={[0, 1.55, 0]}>
-        <torusGeometry args={[0.92, 0.13, 10, 28]} />
-        <meshStandardMaterial color="#c084fc" emissive="#9333ea" emissiveIntensity={1.6} />
+        <torusGeometry args={[0.9, 0.11, 10, 28]} />
+        <meshStandardMaterial color="#c084fc" emissive="#9333ea" emissiveIntensity={1.4} />
       </mesh>
       <mesh position={[0, 1.55, 0]}>
-        <circleGeometry args={[0.88, 24]} />
-        <meshBasicMaterial color="#4f46e5" transparent opacity={0.72} side={THREE.DoubleSide} />
+        <circleGeometry args={[0.86, 24]} />
+        <meshBasicMaterial color="#4f46e5" transparent opacity={0.68} side={THREE.DoubleSide} />
       </mesh>
-      {/* Orbiting arcane shards */}
-      <group ref={shards} position={[0, 1.55, 0.15]}>
-        {[0, 1, 2, 3].map((i) => {
-          const a = (i / 4) * Math.PI * 2;
-          return (
-            <mesh key={i} position={[Math.cos(a) * 1.12, Math.sin(a) * 1.12, 0]}>
-              <octahedronGeometry args={[0.14, 0]} />
-              <meshStandardMaterial color="#38bdf8" emissive="#818cf8" emissiveIntensity={1.5} />
-            </mesh>
-          );
-        })}
-      </group>
-      {/* Twin glowing braziers */}
-      {[-1.75, 1.75].map((bx) => (
+      {[-1.7, 1.7].map((bx) => (
         <group key={bx} position={[bx, 0, 0.65]}>
-          <mesh position={[0, 0.45, 0]} castShadow><cylinderGeometry args={[0.25, 0.18, 0.9, 6]} /><meshStandardMaterial color="#475569" /></mesh>
-          <mesh position={[0, 0.98, 0]}><dodecahedronGeometry args={[0.2, 0]} /><meshBasicMaterial color="#f97316" /></mesh>
+          <mesh position={[0, 0.45, 0]} castShadow><cylinderGeometry args={[0.24, 0.18, 0.9, 8]} /><meshStandardMaterial color="#5b5c61" /></mesh>
+          <mesh position={[0, 0.96, 0]}><sphereGeometry args={[0.18, 8, 8]} /><meshBasicMaterial color="#fb923c" /></mesh>
         </group>
       ))}
-      <pointLight position={[0, 1.7, 0.9]} color="#a855f7" intensity={7} distance={10} />
-      <Html zIndexRange={[3, 0]} position={[0, 3.75, 0]} center>
+      <pointLight position={[0, 1.7, 0.9]} color="#a855f7" intensity={5.5} distance={9} />
+      <Html zIndexRange={[3, 0]} position={[0, 3.7, 0]} center>
         <div className="world-tag portal-tag" onClick={() => onEnter?.()}>⚔️ Arcane Dungeon Gate</div>
       </Html>
     </group>
   );
 }
 
-// ---------- Sage's Whispering Sanctuary ----------
-function SageSanctuary() {
-  const crystalRef = useRef();
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (crystalRef.current) {
-      crystalRef.current.rotation.y = t * 0.9;
-      crystalRef.current.position.y = 2.45 + Math.sin(t * 2) * 0.15;
-    }
-  });
+// ---------- Sage's Grove (Cohesive Weathered Ancient Stone Circle) ----------
+function SageGrove() {
   return (
     <group position={[-6, 0, 2]}>
-      {/* Raised zen stone platform */}
-      <mesh position={[0, 0.08, 0]} receiveShadow>
-        <cylinderGeometry args={[2.8, 3.0, 0.16, 24]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.88} />
+      <mesh position={[0, 0.07, 0]} receiveShadow>
+        <cylinderGeometry args={[2.75, 2.95, 0.14, 24]} />
+        <meshStandardMaterial color="#c9c2b2" roughness={0.9} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.17, 0]}>
-        <ringGeometry args={[2.1, 2.45, 36]} />
-        <meshBasicMaterial color="#818cf8" transparent opacity={0.75} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.15, 0]}>
+        <ringGeometry args={[2.05, 2.35, 36]} />
+        <meshBasicMaterial color="#818cf8" transparent opacity={0.65} />
       </mesh>
-      {/* Wooden torii sanctuary gate behind Sage */}
-      <group position={[0, 0, -2.55]}>
-        <mesh position={[-1.4, 1.4, 0]} castShadow><cylinderGeometry args={[0.12, 0.14, 2.8, 8]} /><meshStandardMaterial color="#991b1b" roughness={0.75} /></mesh>
-        <mesh position={[1.4, 1.4, 0]} castShadow><cylinderGeometry args={[0.12, 0.14, 2.8, 8]} /><meshStandardMaterial color="#991b1b" roughness={0.75} /></mesh>
-        <mesh position={[0, 2.75, 0]} castShadow><boxGeometry args={[3.5, 0.22, 0.28]} /><meshStandardMaterial color="#7f1d1d" roughness={0.75} /></mesh>
-        <mesh position={[0, 2.25, 0]} castShadow><boxGeometry args={[2.9, 0.14, 0.16]} /><meshStandardMaterial color="#991b1b" roughness={0.75} /></mesh>
+      {/* Mossy standing stone arch (matches medieval village architecture) */}
+      <group position={[0, 0, -2.4]}>
+        <mesh position={[-1.35, 1.25, 0]} castShadow><boxGeometry args={[0.45, 2.5, 0.45]} /><meshStandardMaterial color="#9c9689" roughness={0.92} /></mesh>
+        <mesh position={[1.35, 1.25, 0]} castShadow><boxGeometry args={[0.45, 2.5, 0.45]} /><meshStandardMaterial color="#9c9689" roughness={0.92} /></mesh>
+        <mesh position={[0, 2.55, 0]} castShadow><boxGeometry args={[3.4, 0.42, 0.52]} /><meshStandardMaterial color="#8a8477" roughness={0.92} /></mesh>
       </group>
-      {/* Floating mana crystal */}
-      <mesh ref={crystalRef} position={[0, 2.45, 0]}>
-        <octahedronGeometry args={[0.26, 0]} />
-        <meshStandardMaterial color="#c4b5fd" emissive="#8b5cf6" emissiveIntensity={1.6} />
-      </mesh>
       {/* Sage NPC */}
-      <mesh position={[0, 0.65, 0]} castShadow><coneGeometry args={[0.45, 1.15, 16]} /><meshStandardMaterial color="#5b52d6" roughness={0.7} /></mesh>
-      <mesh position={[0, 1.38, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#f1c27d" roughness={0.6} /></mesh>
-      <mesh position={[0, 1.15, 0.18]}><coneGeometry args={[0.16, 0.42, 12]} /><meshStandardMaterial color="#f8fafc" roughness={0.8} /></mesh>
-      <pointLight position={[0, 2.2, 0]} color="#a78bfa" intensity={3.5} distance={7} />
-      <Html zIndexRange={[3, 0]} position={[0, 2.15, 0]} center>
-        <div className="world-tag sage-tag">🧘 Sage · Meditation Sanctuary</div>
+      <mesh position={[0, 0.65, 0]} castShadow><coneGeometry args={[0.44, 1.15, 16]} /><meshStandardMaterial color="#5b52c9" roughness={0.76} /></mesh>
+      <mesh position={[0, 1.38, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#e8be8c" roughness={0.6} /></mesh>
+      <mesh position={[0, 1.15, 0.18]}><coneGeometry args={[0.15, 0.4, 12]} /><meshStandardMaterial color="#f5f3ef" roughness={0.85} /></mesh>
+      <pointLight position={[0, 2.0, 0]} color="#a78bfa" intensity={2.8} distance={7} />
+      <Html zIndexRange={[3, 0]} position={[0, 2.1, 0]} center>
+        <div className="world-tag sage-tag">🧘 Sage · Meditation Grove</div>
       </Html>
     </group>
   );
 }
 
-// ---------- Sunspire Watchtower & Market Square (NW) ----------
+// ---------- Northern Watchtower & Village Market (NW) ----------
 function WatchtowerAndMarket() {
   const flagRef = useRef();
   useFrame(({ clock }) => {
-    if (flagRef.current) flagRef.current.rotation.y = Math.sin(clock.getElapsedTime() * 3.5) * 0.22;
+    if (flagRef.current) flagRef.current.rotation.y = Math.sin(clock.getElapsedTime() * 3.0) * 0.2;
   });
   return (
     <group>
-      {/* Stone Medieval Watchtower */}
-      <group position={[-16, 0, -15]}>
-        <mesh position={[0, 3.6, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[1.95, 2.35, 7.2, 10]} />
-          <meshStandardMaterial color="#8c96a4" roughness={0.9} flatShading />
+      {/* Stone Medieval Watchtower (-16, -14) with climbable timber scaffolding */}
+      <group position={[-16, 0, -14]}>
+        <mesh position={[0, 3.4, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[1.95, 2.3, 6.8, 12]} />
+          <meshStandardMaterial color="#9e978b" roughness={0.92} />
         </mesh>
-        <mesh position={[0, 7.35, 0]} castShadow>
-          <cylinderGeometry args={[2.35, 2.1, 0.9, 10]} />
-          <meshStandardMaterial color="#64748b" roughness={0.88} flatShading />
+        <mesh position={[0, 5.55, 0]} castShadow receiveShadow>
+          <cylinderGeometry args={[2.5, 2.35, 0.24, 12]} />
+          <meshStandardMaterial color="#784a26" roughness={0.86} />
         </mesh>
-        <mesh position={[0, 9.2, 0]} castShadow>
-          <coneGeometry args={[2.65, 3.0, 10]} />
-          <meshStandardMaterial color="#2c4a7c" roughness={0.78} flatShading />
+        <mesh position={[0, 8.2, 0]} castShadow>
+          <coneGeometry args={[2.5, 2.8, 12]} />
+          <meshStandardMaterial color="#3c526b" roughness={0.82} />
         </mesh>
-        {/* Flagpole + fluttering pennant */}
-        <mesh position={[0, 11.4, 0]}>
-          <cylinderGeometry args={[0.04, 0.04, 1.8, 6]} />
-          <meshStandardMaterial color="#cbd5e1" />
-        </mesh>
-        <mesh ref={flagRef} position={[0.65, 11.8, 0]}>
-          <boxGeometry args={[1.3, 0.55, 0.05]} />
-          <meshStandardMaterial color="#eab308" emissive="#ca8a04" emissiveIntensity={0.25} />
-        </mesh>
-        {/* Glowing arched window */}
-        <mesh position={[0.9, 5.4, 1.75]} rotation={[0, 0.5, 0]}>
-          <boxGeometry args={[0.55, 0.85, 0.1]} />
-          <meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.2} />
-        </mesh>
-        {/* Climbable Spiral Stone Parkour Ledges & Lookout Balcony */}
-        <mesh position={[0, 1.1, 2.8]} castShadow receiveShadow>
-          <boxGeometry args={[2.2, 0.3, 1.7]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
-        </mesh>
-        <mesh position={[2.9, 2.6, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.7, 0.3, 2.2]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 4.2, -2.8]} castShadow receiveShadow>
-          <boxGeometry args={[2.2, 0.3, 1.7]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 5.75, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[2.55, 2.4, 0.25, 10]} />
-          <meshStandardMaterial color="#92400e" roughness={0.85} />
-        </mesh>
-        {/* Golden Vista Chest on Watchtower Balcony */}
-        <mesh position={[0, 6.1, 1.95]} castShadow>
+        <mesh position={[0, 10.2, 0]}><cylinderGeometry args={[0.04, 0.04, 1.6, 6]} /><meshStandardMaterial color="#d6d3d1" /></mesh>
+        <mesh ref={flagRef} position={[0.6, 10.6, 0]}><boxGeometry args={[1.2, 0.5, 0.05]} /><meshStandardMaterial color="#d97706" /></mesh>
+        <mesh position={[0.9, 4.4, 1.75]} rotation={[0, 0.5, 0]}><boxGeometry args={[0.5, 0.75, 0.1]} /><meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.0} /></mesh>
+        {/* Climbable timber scaffolding ledges */}
+        <mesh position={[0, 1.05, 2.8]} castShadow receiveShadow><boxGeometry args={[2.3, 0.28, 1.75]} /><meshStandardMaterial color="#7d4f2a" roughness={0.88} /></mesh>
+        <mesh position={[2.9, 2.5, 0]} castShadow receiveShadow><boxGeometry args={[1.75, 0.28, 2.3]} /><meshStandardMaterial color="#7d4f2a" roughness={0.88} /></mesh>
+        <mesh position={[0, 4.0, -2.8]} castShadow receiveShadow><boxGeometry args={[2.3, 0.28, 1.75]} /><meshStandardMaterial color="#7d4f2a" roughness={0.88} /></mesh>
+        {/* Golden Lookout Chest on top balcony */}
+        <mesh position={[0, 5.9, 1.85]} castShadow>
           <boxGeometry args={[0.65, 0.45, 0.45]} />
-          <meshStandardMaterial color="#f59e0b" emissive="#d97706" emissiveIntensity={0.45} metalness={0.4} roughness={0.35} />
+          <meshStandardMaterial color="#eab308" emissive="#ca8a04" emissiveIntensity={0.35} metalness={0.4} roughness={0.35} />
         </mesh>
       </group>
-
-      {/* Market Stall 1 */}
-      <MarketStall position={[-11, 0, -10]} rotation={[0, 0.35, 0]} color="#dc2626" accent="#fef2f2" />
-      {/* Market Stall 2 */}
-      <MarketStall position={[-15.5, 0, -8.5]} rotation={[0, 0.85, 0]} color="#0d9488" accent="#f0fdfa" />
+      {/* Cohesive Medieval Market Stalls */}
+      <MarketStall position={[-10.5, 0, -8.5]} rotation={[0, 0.35, 0]} color="#9e3b33" accent="#f5ebd6" />
+      <MarketStall position={[-14.8, 0, -7.2]} rotation={[0, 0.85, 0]} color="#3b6e52" accent="#f5ebd6" />
     </group>
   );
 }
@@ -786,289 +612,202 @@ function WatchtowerAndMarket() {
 function MarketStall({ position, rotation, color, accent }) {
   return (
     <group position={position} rotation={rotation}>
-      <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
-        <boxGeometry args={[2.8, 1.0, 1.6]} />
-        <meshStandardMaterial color="#854d0e" roughness={0.88} />
-      </mesh>
+      <mesh position={[0, 0.52, 0]} castShadow receiveShadow><boxGeometry args={[2.8, 0.96, 1.6]} /><meshStandardMaterial color="#784a26" roughness={0.88} /></mesh>
       {[[-1.25, -0.68], [1.25, -0.68], [-1.25, 0.68], [1.25, 0.68]].map(([px, pz], i) => (
-        <mesh key={i} position={[px, 1.45, pz]} castShadow>
-          <cylinderGeometry args={[0.07, 0.07, 2.2, 6]} />
-          <meshStandardMaterial color="#5c3a21" roughness={0.9} />
-        </mesh>
+        <mesh key={i} position={[px, 1.42, pz]} castShadow><cylinderGeometry args={[0.07, 0.07, 2.1, 6]} /><meshStandardMaterial color="#5c3a21" roughness={0.9} /></mesh>
       ))}
-      {/* Striped canopy */}
-      <mesh position={[0, 2.52, 0]} rotation={[0.14, 0, 0]} castShadow>
-        <boxGeometry args={[3.1, 0.14, 2.0]} />
-        <meshStandardMaterial color={color} roughness={0.82} />
-      </mesh>
-      <mesh position={[0, 2.56, 0]} rotation={[0.14, 0, 0]}>
-        <boxGeometry args={[1.0, 0.15, 2.02]} />
-        <meshStandardMaterial color={accent} roughness={0.82} />
-      </mesh>
-      {/* Goods on counter */}
-      <mesh position={[-0.7, 1.2, 0.2]}><sphereGeometry args={[0.18, 8, 8]} /><meshStandardMaterial color="#ef4444" /></mesh>
-      <mesh position={[-0.35, 1.2, 0.1]}><sphereGeometry args={[0.18, 8, 8]} /><meshStandardMaterial color="#22c55e" /></mesh>
-      <mesh position={[0.6, 1.22, 0.1]}><cylinderGeometry args={[0.16, 0.16, 0.34, 8]} /><meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.6} /></mesh>
+      <mesh position={[0, 2.48, 0]} rotation={[0.12, 0, 0]} castShadow><boxGeometry args={[3.1, 0.14, 2.0]} /><meshStandardMaterial color={color} roughness={0.86} /></mesh>
+      <mesh position={[0, 2.52, 0]} rotation={[0.12, 0, 0]}><boxGeometry args={[1.0, 0.15, 2.02]} /><meshStandardMaterial color={accent} roughness={0.86} /></mesh>
+      <mesh position={[-0.7, 1.14, 0.2]}><sphereGeometry args={[0.17, 8, 8]} /><meshStandardMaterial color="#b91c1c" /></mesh>
+      <mesh position={[-0.35, 1.14, 0.1]}><sphereGeometry args={[0.17, 8, 8]} /><meshStandardMaterial color="#65a30d" /></mesh>
+      <mesh position={[0.6, 1.16, 0.1]}><cylinderGeometry args={[0.15, 0.15, 0.32, 8]} /><meshStandardMaterial color="#38a3a5" /></mesh>
     </group>
   );
 }
 
-// ---------- Ember Forge & Training Grounds (East) ----------
-function EmberForge() {
+// ---------- Blacksmith Forge & Training Yard (East: 18, 4) ----------
+function BlacksmithForge() {
   const fireRef = useRef();
   useFrame(({ clock }) => {
     if (fireRef.current) {
-      const s = 0.9 + Math.sin(clock.getElapsedTime() * 11) * 0.16;
-      fireRef.current.scale.set(s, s * 1.15, s);
+      const s = 0.92 + Math.sin(clock.getElapsedTime() * 10) * 0.14;
+      fireRef.current.scale.set(s, s * 1.12, s);
     }
   });
   return (
     <group>
-      <group position={[21, 0, 7]} rotation={[0, -0.35, 0]}>
-        {/* Stone floor */}
-        <mesh position={[0, 0.12, 0]} receiveShadow>
-          <boxGeometry args={[4.8, 0.24, 3.6]} />
-          <meshStandardMaterial color="#475569" roughness={0.92} />
-        </mesh>
-        {/* Timber pillars & sloped shingle roof */}
+      <group position={[18, 0, 4]} rotation={[0, -0.25, 0]}>
+        <mesh position={[0, 0.12, 0]} receiveShadow><boxGeometry args={[4.8, 0.24, 3.6]} /><meshStandardMaterial color="#7d776e" roughness={0.92} /></mesh>
         {[[-2.1, -1.5], [2.1, -1.5], [-2.1, 1.5], [2.1, 1.5]].map(([px, pz], i) => (
-          <mesh key={i} position={[px, 1.5, pz]} castShadow>
-            <boxGeometry args={[0.24, 2.8, 0.24]} />
-            <meshStandardMaterial color="#451a03" roughness={0.9} />
-          </mesh>
+          <mesh key={i} position={[px, 1.48, pz]} castShadow><boxGeometry args={[0.24, 2.75, 0.24]} /><meshStandardMaterial color="#4e3018" roughness={0.9} /></mesh>
         ))}
-        <mesh position={[0, 3.05, 0]} rotation={[0.18, 0, 0]} castShadow>
-          <boxGeometry args={[5.2, 0.22, 4.1]} />
-          <meshStandardMaterial color="#334155" roughness={0.85} />
-        </mesh>
-        {/* Stone furnace with glowing embers */}
-        <mesh position={[-1.2, 1.1, -0.6]} castShadow>
-          <boxGeometry args={[1.5, 2.0, 1.3]} />
-          <meshStandardMaterial color="#52525b" roughness={0.92} />
-        </mesh>
-        <mesh ref={fireRef} position={[-1.2, 0.9, 0.12]}>
-          <dodecahedronGeometry args={[0.42, 0]} />
-          <meshStandardMaterial color="#fb923c" emissive="#ea580c" emissiveIntensity={2.2} />
-        </mesh>
-        <pointLight position={[-1.2, 1.2, 0.6]} color="#f97316" intensity={5.5} distance={9} />
-        {/* Iron anvil */}
-        <mesh position={[0.9, 0.55, 0.3]} castShadow>
-          <boxGeometry args={[0.85, 0.45, 0.48]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.65} roughness={0.4} />
-        </mesh>
+        <mesh position={[0, 3.0, 0]} rotation={[0.15, 0, 0]} castShadow><boxGeometry args={[5.2, 0.22, 4.1]} /><meshStandardMaterial color="#4a5568" roughness={0.86} /></mesh>
+        <mesh position={[-1.2, 1.1, -0.6]} castShadow><boxGeometry args={[1.5, 2.0, 1.3]} /><meshStandardMaterial color="#6b6862" roughness={0.92} /></mesh>
+        <mesh ref={fireRef} position={[-1.2, 0.9, 0.12]}><sphereGeometry args={[0.38, 10, 8]} /><meshStandardMaterial color="#fb923c" emissive="#ea580c" emissiveIntensity={2.0} /></mesh>
+        <pointLight position={[-1.2, 1.2, 0.6]} color="#f97316" intensity={4.5} distance={9} />
+        <mesh position={[0.9, 0.55, 0.3]} castShadow><boxGeometry args={[0.85, 0.45, 0.48]} /><meshStandardMaterial color="#2d3748" metalness={0.6} roughness={0.45} /></mesh>
       </group>
-      {/* Climbable Crate Step beside the Forge */}
-      <mesh position={[18.2, 0.52, 6.2]} castShadow receiveShadow>
-        <boxGeometry args={[1.5, 1.04, 1.5]} />
-        <meshStandardMaterial color="#92400e" roughness={0.88} />
-      </mesh>
+      {/* Climbable crate step beside Forge */}
+      <mesh position={[15.2, 0.5, 3.2]} castShadow receiveShadow><boxGeometry args={[1.5, 1.0, 1.5]} /><meshStandardMaterial color="#7d4f2a" roughness={0.88} /></mesh>
       {/* Training dummies */}
-      {[[16.5, 10.5], [18.5, 11.5]].map(([dx, dz], i) => (
+      {[[14.5, 7.5], [16.5, 8.5]].map(([dx, dz], i) => (
         <group key={i} position={[dx, 0, dz]}>
-          <mesh position={[0, 0.9, 0]} castShadow><cylinderGeometry args={[0.1, 0.12, 1.8, 8]} /><meshStandardMaterial color="#78350f" /></mesh>
-          <mesh position={[0, 1.25, 0]} castShadow><cylinderGeometry args={[0.28, 0.24, 0.72, 10]} /><meshStandardMaterial color="#d6b98c" /></mesh>
-          <mesh position={[0, 1.35, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.07, 0.07, 1.2, 6]} /><meshStandardMaterial color="#78350f" /></mesh>
-          <mesh position={[0, 1.8, 0]} castShadow><sphereGeometry args={[0.22, 10, 10]} /><meshStandardMaterial color="#d6b98c" /></mesh>
+          <mesh position={[0, 0.9, 0]} castShadow><cylinderGeometry args={[0.09, 0.11, 1.8, 8]} /><meshStandardMaterial color="#6b4423" /></mesh>
+          <mesh position={[0, 1.25, 0]} castShadow><cylinderGeometry args={[0.26, 0.23, 0.7, 10]} /><meshStandardMaterial color="#d4bc94" /></mesh>
+          <mesh position={[0, 1.35, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.06, 0.06, 1.15, 6]} /><meshStandardMaterial color="#6b4423" /></mesh>
+          <mesh position={[0, 1.78, 0]} castShadow><sphereGeometry args={[0.21, 10, 10]} /><meshStandardMaterial color="#d4bc94" /></mesh>
         </group>
       ))}
     </group>
   );
 }
 
-// ---------- Azure River, Arched Wooden Bridge, Pond & Waterfall (South) ----------
-function AzureRiverAndBridge() {
-  const waterRef = useRef();
-  const fallRef = useRef();
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (waterRef.current) {
-      waterRef.current.emissiveIntensity = 0.22 + Math.sin(t * 2.2) * 0.08;
-    }
-    if (fallRef.current) {
-      fallRef.current.position.y = 2.6 + Math.sin(t * 14) * 0.08;
-    }
+// ---------- Clearwater Brook (Straight East-West at z=17.5), Stone Arch Bridge & Stepping Stones ----------
+function ClearwaterBrook() {
+  const waterTex = useMemo(() => makeWaterTexture(), []);
+  useFrame((_, dt) => {
+    waterTex.offset.x += dt * 0.14;
   });
+
   return (
     <group>
-      {/* Winding river segments & pond */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.15]} position={[0, 0.03, 18.5]} receiveShadow>
-        <planeGeometry args={[52, 6.2]} />
-        <meshStandardMaterial ref={waterRef} color="#0ea5e9" emissive="#0284c7" emissiveIntensity={0.25} roughness={0.15} metalness={0.2} />
+      {/* Flowing animated brook surface */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, RIVER_Z]} receiveShadow>
+        <planeGeometry args={[124, 5.4]} />
+        <meshStandardMaterial map={waterTex} color="#3aa6ab" roughness={0.2} metalness={0.12} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-15, 0.04, 24]} receiveShadow>
-        <circleGeometry args={[8.5, 28]} />
-        <meshStandardMaterial color="#0284c7" emissive="#0369a1" emissiveIntensity={0.2} roughness={0.16} metalness={0.22} />
+      {/* Natural sloped stone & pebble embankments along North & South banks */}
+      <mesh position={[0, 0.08, 14.75]} receiveShadow>
+        <boxGeometry args={[124, 0.18, 0.6]} />
+        <meshStandardMaterial color="#9c9382" roughness={0.92} />
       </mesh>
-      {/* Lily pads */}
-      {[[-12, 22], [-16, 26], [-18, 21], [-10, 25], [8, 19.5]].map(([lx, lz], i) => (
-        <mesh key={i} rotation={[-Math.PI / 2, 0, i]} position={[lx, 0.07, lz]}>
-          <circleGeometry args={[0.48, 10, 0, Math.PI * 1.8]} />
-          <meshStandardMaterial color="#22c55e" roughness={0.75} />
+      <mesh position={[0, 0.08, 20.25]} receiveShadow>
+        <boxGeometry args={[124, 0.18, 0.6]} />
+        <meshStandardMaterial color="#9c9382" roughness={0.92} />
+      </mesh>
+      {/* Wooden riverside fences framing the brook */}
+      <WoodFence position={[-8, 0, 14.3]} length={11} />
+      <WoodFence position={[20, 0, 14.3]} length={11} />
+      <WoodFence position={[-8, 0, 20.7]} length={11} />
+      {/* Crafted Stone & Timber Bridge on the South Road (x=0, z=17.5) */}
+      <group position={[0, 0, RIVER_Z]}>
+        <mesh position={[0, 0.32, 0]} castShadow receiveShadow>
+          <boxGeometry args={[3.6, 0.26, 6.8]} />
+          <meshStandardMaterial color="#8a5a32" roughness={0.86} />
         </mesh>
-      ))}
-      {/* Arched Wooden Bridge crossing the river at x=0, z=18.5 */}
-      <group position={[0, 0, 18.5]}>
-        <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-          <boxGeometry args={[3.4, 0.25, 7.6]} />
-          <meshStandardMaterial color="#92400e" roughness={0.85} />
-        </mesh>
-        {[-1.55, 1.55].map((rx) => (
+        {[-1.7, 1.7].map((rx) => (
           <group key={rx}>
-            <mesh position={[rx, 0.95, 0]} castShadow><boxGeometry args={[0.14, 0.14, 7.6]} /><meshStandardMaterial color="#78350f" /></mesh>
-            {[-3.4, -1.7, 0, 1.7, 3.4].map((pz) => (
-              <mesh key={pz} position={[rx, 0.65, pz]} castShadow><boxGeometry args={[0.16, 0.9, 0.16]} /><meshStandardMaterial color="#5c3a21" /></mesh>
+            <mesh position={[rx, 0.72, 0]} castShadow><boxGeometry args={[0.26, 0.65, 6.8]} /><meshStandardMaterial color="#aba396" roughness={0.9} /></mesh>
+            {[-3.1, 0, 3.1].map((pz) => (
+              <mesh key={pz} position={[rx, 1.05, pz]} castShadow><boxGeometry args={[0.36, 0.4, 0.36]} /><meshStandardMaterial color="#c4bcb0" roughness={0.88} /></mesh>
             ))}
           </group>
         ))}
       </group>
-      {/* River Stepping-Stone Pillars (parkour crossing!) */}
-      {[[6.2, 0.85, 19.4], [9.2, 1.65, 19.9], [12.2, 0.95, 20.3]].map(([px, py, pz], i) => (
-        <group key={i} position={[px, 0, pz]}>
+      {/* Natural flat river stepping stones east of the bridge */}
+      {[[6.5, 0.42], [9.5, 0.62], [12.5, 0.42]].map(([px, py], i) => (
+        <group key={i} position={[px, 0, RIVER_Z]}>
           <mesh position={[0, py / 2, 0]} castShadow receiveShadow>
-            <cylinderGeometry args={[0.95, 1.1, py, 8]} />
-            <meshStandardMaterial color="#64748b" roughness={0.9} flatShading />
+            <cylinderGeometry args={[0.98, 1.15, py, 10]} />
+            <meshStandardMaterial color="#8f897d" roughness={0.9} />
           </mesh>
-          <mesh position={[0, py, 0]} receiveShadow>
-            <cylinderGeometry args={[0.92, 0.95, 0.08, 8]} />
-            <meshStandardMaterial color="#86efac" roughness={0.85} />
+          <mesh position={[0, py + 0.02, 0]} receiveShadow>
+            <cylinderGeometry args={[0.9, 0.96, 0.06, 10]} />
+            <meshStandardMaterial color="#b5ad9e" roughness={0.88} />
           </mesh>
         </group>
       ))}
-      {/* Rocky Waterfall Cliff feeding the pond */}
-      <group position={[-23, 0, 29]}>
-        <mesh position={[0, 2.8, 0]} castShadow><dodecahedronGeometry args={[4.4, 0]} /><meshStandardMaterial color="#64748b" roughness={0.92} flatShading /></mesh>
-        <mesh position={[2.8, 1.8, -1.2]} castShadow><dodecahedronGeometry args={[3.0, 0]} /><meshStandardMaterial color="#475569" roughness={0.92} flatShading /></mesh>
-        <mesh ref={fallRef} position={[2.6, 2.6, -2.5]} rotation={[0.35, -0.5, 0]}>
-          <boxGeometry args={[1.6, 5.2, 0.35]} />
-          <meshStandardMaterial color="#bae6fd" emissive="#7dd3fc" emissiveIntensity={0.45} transparent opacity={0.85} />
-        </mesh>
-      </group>
     </group>
   );
 }
 
-// ---------- Ancient Moonstone Ruins & Levitating Obelisk (SE) ----------
-function MoonstoneRuins() {
-  const obeliskRef = useRef();
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (obeliskRef.current) {
-      obeliskRef.current.rotation.y = t * 0.65;
-      obeliskRef.current.position.y = 2.9 + Math.sin(t * 1.8) * 0.25;
-    }
-  });
-  return (
-    <group position={[24, 0, 24]}>
-      <mesh position={[0, 0.12, 0]} receiveShadow>
-        <cylinderGeometry args={[4.5, 5.0, 0.24, 8]} />
-        <meshStandardMaterial color="#475569" roughness={0.9} flatShading />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.26, 0]}>
-        <ringGeometry args={[2.3, 2.7, 24]} />
-        <meshBasicMaterial color="#22d3ee" transparent opacity={0.75} />
-      </mesh>
-      {/* Levitating crystal obelisk */}
-      <mesh ref={obeliskRef} position={[0, 2.9, 0]} castShadow>
-        <octahedronGeometry args={[1.05, 0]} />
-        <meshStandardMaterial color="#67e8f9" emissive="#06b6d4" emissiveIntensity={1.5} roughness={0.2} metalness={0.3} />
-      </mesh>
-      {/* Standing ancient monoliths */}
-      {[0, 1, 2, 3, 4, 5].map((i) => {
-        const a = (i / 6) * Math.PI * 2;
-        const h = i % 2 === 0 ? 3.4 : 2.2;
-        return (
-          <mesh key={i} position={[Math.cos(a) * 4.2, h / 2, Math.sin(a) * 4.2]} rotation={[0, -a, (i % 3 - 1) * 0.08]} castShadow>
-            <boxGeometry args={[0.7, h, 0.55]} />
-            <meshStandardMaterial color="#64748b" roughness={0.92} />
-          </mesh>
-        );
-      })}
-      {/* Levitating Ancient Parkour Slabs ascending around the Obelisk */}
-      {[[-3.6, 1.25, 0], [0, 2.65, -3.6], [3.6, 4.05, 0], [0, 5.4, 3.6]].map(([sx, sy, sz], i) => (
-        <group key={i} position={[sx, sy - 0.14, sz]}>
-          <mesh castShadow receiveShadow>
-            <boxGeometry args={[i === 3 ? 2.4 : 2.1, 0.28, i === 3 ? 2.4 : 2.1]} />
-            <meshStandardMaterial color="#475569" roughness={0.82} />
-          </mesh>
-          <mesh position={[0, 0.15, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <ringGeometry args={[0.6, 0.78, 4]} />
-            <meshBasicMaterial color="#22d3ee" transparent opacity={0.85} />
-          </mesh>
-        </group>
-      ))}
-      <pointLight position={[0, 3.0, 0]} color="#22d3ee" intensity={5.5} distance={12} />
-    </group>
-  );
-}
-
-// ---------- Campfire Glade (West) & Woodland Cottage (NE) ----------
-function CampfireGlade() {
+// ---------- West Campfire Overlook (HIGH DRY GROUND at -24, -4) & Herbalist Cottage (NE: 18, -14) ----------
+function CampfireAndCottage() {
   const flameRef = useRef();
   useFrame(({ clock }) => {
     if (flameRef.current) {
-      const s = 0.88 + Math.sin(clock.getElapsedTime() * 13) * 0.18;
-      flameRef.current.scale.set(s, s * 1.25, s);
+      const s = 0.9 + Math.sin(clock.getElapsedTime() * 11) * 0.15;
+      flameRef.current.scale.set(s, s * 1.2, s);
     }
   });
   return (
     <group>
-      <group position={[-24, 0, 14]}>
-        {/* Stone campfire ring */}
+      {/* Campfire Overlook on dry western meadow (-24, -4) */}
+      <group position={[-24, 0, -4]}>
         {[0, 1, 2, 3, 4, 5, 6].map((i) => {
           const a = (i / 7) * Math.PI * 2;
           return (
             <mesh key={i} position={[Math.cos(a) * 0.65, 0.14, Math.sin(a) * 0.65]}>
-              <dodecahedronGeometry args={[0.22, 0]} />
-              <meshStandardMaterial color="#64748b" roughness={0.9} />
+              <sphereGeometry args={[0.2, 8, 8]} />
+              <meshStandardMaterial color="#7d7970" roughness={0.92} />
             </mesh>
           );
         })}
-        <mesh ref={flameRef} position={[0, 0.45, 0]}>
-          <coneGeometry args={[0.32, 0.85, 6]} />
-          <meshStandardMaterial color="#fb923c" emissive="#f97316" emissiveIntensity={2.2} />
+        <mesh ref={flameRef} position={[0, 0.42, 0]}>
+          <coneGeometry args={[0.3, 0.8, 7]} />
+          <meshStandardMaterial color="#fb923c" emissive="#ea580c" emissiveIntensity={2.0} />
         </mesh>
-        <pointLight position={[0, 0.8, 0]} color="#fb923c" intensity={5} distance={10} />
-        {/* Log bench */}
-        <mesh position={[1.8, 0.25, 0.6]} rotation={[0, 0.4, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.24, 0.24, 1.8, 8]} />
-          <meshStandardMaterial color="#78350f" roughness={0.9} />
+        <pointLight position={[0, 0.8, 0]} color="#fb923c" intensity={4.5} distance={10} />
+        <mesh position={[1.8, 0.24, 0.5]} rotation={[0, 0.35, Math.PI / 2]} castShadow>
+          <cylinderGeometry args={[0.22, 0.22, 1.8, 8]} />
+          <meshStandardMaterial color="#6b4423" roughness={0.9} />
         </mesh>
       </group>
-      {/* Adventurer canvas tent */}
-      <group position={[-27.5, 0, 12.5]} rotation={[0, 0.5, 0]}>
+      {/* Linen Adventurer Tent (-27.5, -5.5) */}
+      <group position={[-27.5, 0, -5.5]} rotation={[0, 0.5, 0]}>
         <mesh position={[0, 1.1, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-          <coneGeometry args={[2.1, 2.2, 4]} />
-          <meshStandardMaterial color="#d97706" roughness={0.88} flatShading />
+          <coneGeometry args={[2.0, 2.2, 4]} />
+          <meshStandardMaterial color="#c99a5b" roughness={0.9} />
         </mesh>
       </group>
-      {/* Herbalist Woodland Cottage (NE) */}
-      <group position={[20, 0, -16]} rotation={[0, -0.55, 0]}>
-        <mesh position={[0, 1.3, 0]} castShadow receiveShadow>
-          <boxGeometry args={[3.8, 2.5, 3.0]} />
-          <meshStandardMaterial color="#efe3c8" roughness={0.88} />
-        </mesh>
-        <mesh position={[0, 3.35, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-          <coneGeometry args={[3.4, 2.1, 4]} />
-          <meshStandardMaterial color="#4d7c0f" roughness={0.85} flatShading />
-        </mesh>
-        <mesh position={[0, 1.15, 1.52]}>
-          <boxGeometry args={[0.7, 0.7, 0.08]} />
-          <meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.1} />
-        </mesh>
+      {/* Herbalist Woodland Cottage (NE: 18, -14) */}
+      <group position={[18, 0, -14]} rotation={[0, -0.5, 0]}>
+        <mesh position={[0, 1.3, 0]} castShadow receiveShadow><boxGeometry args={[3.8, 2.5, 3.0]} /><meshStandardMaterial color="#efe3c8" roughness={0.88} /></mesh>
+        <mesh position={[0, 3.35, 0]} rotation={[0, Math.PI / 4, 0]} castShadow><coneGeometry args={[3.4, 2.1, 4]} /><meshStandardMaterial color="#587042" roughness={0.86} /></mesh>
+        <mesh position={[0, 1.15, 1.52]}><boxGeometry args={[0.7, 0.7, 0.08]} /><meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.0} /></mesh>
       </group>
     </group>
   );
 }
 
-// ---------- Ambient Living World: Fireflies & Soaring Birds ----------
+// ---------- South Meadow Ancient Stone Ruins (Cohesive Medieval Parkour at 14, 27) ----------
+function SouthMeadowRuins() {
+  return (
+    <group position={[14, 0, 27]}>
+      <mesh position={[0, 0.12, 0]} receiveShadow>
+        <cylinderGeometry args={[4.4, 4.8, 0.24, 12]} />
+        <meshStandardMaterial color="#9c9588" roughness={0.92} />
+      </mesh>
+      {/* Central ancient carved stone column with warm brazier beacon */}
+      <mesh position={[0, 1.6, 0]} castShadow><cylinderGeometry args={[0.95, 1.15, 3.2, 10]} /><meshStandardMaterial color="#aba396" roughness={0.9} /></mesh>
+      <mesh position={[0, 3.35, 0]}><sphereGeometry args={[0.42, 12, 10]} /><meshStandardMaterial color="#fde047" emissive="#f59e0b" emissiveIntensity={1.4} /></mesh>
+      <pointLight position={[0, 3.5, 0]} color="#fde047" intensity={4.0} distance={11} />
+      {/* 4 Ascending Mossy Stone Parkour Ledges */}
+      {[[-3.4, 1.15, 0], [0, 2.45, -3.4], [3.4, 3.85, 0], [0, 5.1, 3.4]].map(([sx, sy, sz], i) => (
+        <group key={i} position={[sx, sy - 0.14, sz]}>
+          <mesh castShadow receiveShadow>
+            <boxGeometry args={[i === 3 ? 2.5 : 2.1, 0.28, i === 3 ? 2.5 : 2.1]} />
+            <meshStandardMaterial color="#b5ad9e" roughness={0.88} />
+          </mesh>
+          <mesh position={[0, -sy / 2, 0]} castShadow>
+            <cylinderGeometry args={[0.45, 0.55, sy - 0.14, 8]} />
+            <meshStandardMaterial color="#8f897d" roughness={0.92} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+// ---------- Gentle Fireflies & Soaring Birds ----------
 function LivingAmbience() {
   const fireflies = useRef([]);
   const birds = useRef();
-  const seeds = useMemo(() => Array.from({ length: 24 }, (_, i) => ({
-    x: Math.sin(i * 4.3) * 32,
-    z: Math.cos(i * 3.1) * 32,
-    y: 0.9 + (i % 5) * 0.55,
-    speed: 0.6 + (i % 4) * 0.25,
+  const seeds = useMemo(() => Array.from({ length: 18 }, (_, i) => ({
+    x: Math.sin(i * 4.3) * 28,
+    z: Math.cos(i * 3.1) * 24 - 2,
+    y: 0.9 + (i % 4) * 0.5,
+    speed: 0.5 + (i % 4) * 0.2,
     phase: i * 1.7,
   })), []);
 
@@ -1077,30 +816,28 @@ function LivingAmbience() {
     fireflies.current.forEach((m, i) => {
       if (!m) return;
       const s = seeds[i];
-      m.position.x = s.x + Math.sin(t * s.speed + s.phase) * 1.4;
-      m.position.y = s.y + Math.sin(t * 1.8 + s.phase) * 0.45;
-      m.position.z = s.z + Math.cos(t * s.speed + s.phase) * 1.4;
+      m.position.x = s.x + Math.sin(t * s.speed + s.phase) * 1.2;
+      m.position.y = s.y + Math.sin(t * 1.6 + s.phase) * 0.35;
+      m.position.z = s.z + Math.cos(t * s.speed + s.phase) * 1.2;
     });
-    if (birds.current) {
-      birds.current.rotation.y = t * 0.22;
-    }
+    if (birds.current) birds.current.rotation.y = t * 0.18;
   });
 
   return (
     <group>
       {seeds.map((s, i) => (
         <mesh key={i} ref={(el) => { fireflies.current[i] = el; }} position={[s.x, s.y, s.z]}>
-          <sphereGeometry args={[0.075, 6, 6]} />
-          <meshBasicMaterial color={i % 3 === 0 ? '#fef08a' : i % 3 === 1 ? '#a5f3fc' : '#e9d5ff'} />
+          <sphereGeometry args={[0.065, 6, 6]} />
+          <meshBasicMaterial color="#fef08a" />
         </mesh>
       ))}
-      <group ref={birds} position={[0, 17, 0]}>
-        {[0, 1, 2, 3].map((i) => {
-          const a = (i / 4) * Math.PI * 2;
+      <group ref={birds} position={[0, 18, 0]}>
+        {[0, 1, 2].map((i) => {
+          const a = (i / 3) * Math.PI * 2;
           return (
-            <group key={i} position={[Math.cos(a) * 26, (i % 2) * 2.5, Math.sin(a) * 26]} rotation={[0, -a, 0]}>
-              <mesh position={[-0.25, 0, 0]} rotation={[0, 0, 0.25]}><boxGeometry args={[0.55, 0.05, 0.2]} /><meshBasicMaterial color="#f8fafc" /></mesh>
-              <mesh position={[0.25, 0, 0]} rotation={[0, 0, -0.25]}><boxGeometry args={[0.55, 0.05, 0.2]} /><meshBasicMaterial color="#f8fafc" /></mesh>
+            <group key={i} position={[Math.cos(a) * 24, (i % 2) * 2, Math.sin(a) * 24]} rotation={[0, -a, 0]}>
+              <mesh position={[-0.25, 0, 0]} rotation={[0, 0, 0.22]}><boxGeometry args={[0.5, 0.05, 0.18]} /><meshBasicMaterial color="#f8fafc" /></mesh>
+              <mesh position={[0.25, 0, 0]} rotation={[0, 0, -0.22]}><boxGeometry args={[0.5, 0.05, 0.18]} /><meshBasicMaterial color="#f8fafc" /></mesh>
             </group>
           );
         })}
@@ -1109,16 +846,12 @@ function LivingAmbience() {
   );
 }
 
-// ---------- Click-to-Move Marker ----------
 function ClickMarker({ targetRef }) {
   const ref = useRef();
   useFrame(({ clock }) => {
     if (!ref.current) return;
     const ct = targetRef?.current;
-    if (!ct) {
-      ref.current.visible = false;
-      return;
-    }
+    if (!ct) { ref.current.visible = false; return; }
     ref.current.visible = true;
     ref.current.position.set(ct.x, 0.06, ct.z);
     const pulse = 0.85 + Math.sin(clock.getElapsedTime() * 8) * 0.15;
@@ -1132,27 +865,26 @@ function ClickMarker({ targetRef }) {
   );
 }
 
-// ---------- Main Open-World Town Scene ----------
+// ---------- Tree & Boulder Placements (100% matched to server/collision.js, zero overlap!) ----------
 const TREE_LIST = [
-  [-10, -4, 1.1, 'blossom'], [9, -8, 1.2, 'pine'], [-7, 9, 1.0, 'blossom'], [11, 6, 1.1, 'oak'],
-  [3, 12, 1.05, 'oak'], [-13, 3, 1.2, 'blossom'], [13, -2, 0.95, 'oak'], [-4, -12, 1.15, 'pine'],
-  [-22, -6, 1.3, 'pine'], [-26, -18, 1.4, 'pine'], [-8, -22, 1.25, 'pine'], [6, -20, 1.3, 'oak'],
-  [16, -24, 1.35, 'pine'], [28, -10, 1.25, 'oak'], [30, 2, 1.2, 'pine'], [32, 16, 1.3, 'oak'],
-  [14, 28, 1.2, 'oak'], [-12, 26, 1.15, 'blossom'], [-28, 4, 1.35, 'pine'], [-34, -10, 1.4, 'pine'],
-  [-20, 28, 1.25, 'oak'], [4, 34, 1.3, 'pine'], [34, -22, 1.45, 'pine'], [-32, 24, 1.3, 'pine'],
-  [38, 10, 1.35, 'pine'], [-38, -2, 1.35, 'pine'], [12, -32, 1.4, 'pine'], [-16, -32, 1.35, 'pine'],
-  [28, 34, 1.3, 'oak'], [-26, -30, 1.4, 'pine'], [40, -14, 1.35, 'pine'], [-40, 14, 1.35, 'pine'],
+  [-10, -3, 1.05, 'orchard'], [10, -8, 1.15, 'pine'], [-8, 9, 1.0, 'orchard'], [11, 9, 1.1, 'oak'],
+  [4, 11, 1.0, 'oak'], [-13, 3, 1.15, 'orchard'], [13, -1, 0.95, 'oak'], [-4, -13, 1.15, 'pine'],
+  [-21, 4, 1.25, 'pine'], [-25, -16, 1.35, 'pine'], [-8, -20, 1.25, 'pine'], [7, -19, 1.25, 'oak'],
+  [16, -22, 1.3, 'pine'], [26, -8, 1.2, 'oak'], [28, 3, 1.2, 'pine'], [28, 11, 1.25, 'oak'],
+  [22, 24, 1.2, 'oak'], [-10, 25, 1.15, 'orchard'], [-26, 8, 1.3, 'pine'], [-32, -10, 1.35, 'pine'],
+  [-20, 29, 1.25, 'oak'], [4, 31, 1.25, 'pine'], [31, -18, 1.35, 'pine'], [-28, 25, 1.25, 'pine'],
+  [34, 8, 1.3, 'pine'], [-34, 2, 1.3, 'pine'], [11, -29, 1.35, 'pine'], [-15, -29, 1.3, 'pine'],
+  [25, 32, 1.25, 'oak'], [-24, -27, 1.35, 'pine'], [35, -12, 1.3, 'pine'], [-34, -18, 1.35, 'pine'],
 ];
 
 const BOULDER_LIST = [
-  [-18, 6, 1.1], [15, -12, 1.0], [-6, -26, 1.4], [26, 16, 1.2],
-  [-30, 20, 1.3], [10, 22, 1.0], [32, -4, 1.4], [-20, -24, 1.3],
+  [-19, 6, 1.1], [14, -10, 1.0], [-5, -23, 1.35], [24, 10, 1.2],
+  [-18, 26, 1.3], [6, 25, 1.05], [27, -4, 1.35], [-21, -21, 1.3],
 ];
 
 const FLOWER_PATCHES = [
-  [-8, 3, '#f472b6'], [-6, -2, '#facc15'], [7, 4, '#fb7185'], [5, 8, '#c084fc'],
-  [-3, 9, '#facc15'], [10, 1, '#f472b6'], [14, 14, '#38bdf8'], [-14, 12, '#facc15'],
-  [18, -8, '#fb7185'], [-18, -4, '#c084fc'], [6, 26, '#f472b6'], [-8, -16, '#facc15'],
+  [-8, 3, '#f472b6'], [-5, -2, '#facc15'], [7, 4, '#fb7185'], [5, 8, '#e879f9'],
+  [-3, 9, '#facc15'], [10, 1, '#f472b6'], [8, 24, '#facc15'], [-14, 10, '#facc15'],
 ];
 
 export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTalkGus, yawRef, localControl }) {
@@ -1163,12 +895,12 @@ export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTal
 
   return (
     <>
-      <fog attach="fog" args={['#cfe6f5', 48, 138]} />
-      <hemisphereLight args={['#b8e1ff', '#3a6b35', 1.15]} />
+      <fog attach="fog" args={['#d9e6ee', 50, 132]} />
+      <hemisphereLight args={['#c8e2f8', '#446b3c', 1.1]} />
       <directionalLight
-        position={[28, 38, 18]}
-        intensity={1.65}
-        color="#fff6e0"
+        position={[26, 36, 16]}
+        intensity={1.55}
+        color="#fff2d6"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-44}
@@ -1177,17 +909,15 @@ export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTal
         shadow-camera-bottom={-44}
         shadow-bias={-0.0005}
       />
-      <directionalLight position={[-22, 14, -24]} intensity={0.45} color="#93c5fd" />
+      <directionalLight position={[-20, 14, -22]} intensity={0.4} color="#a5c8eb" />
 
-      <SkyAndVista />
+      <SkyAndHorizon />
 
-      {/* Drifting fluffy clouds */}
-      <Cloud startX={-45} y={24} z={-36} scale={1.8} speed={0.32} />
-      <Cloud startX={12} y={28} z={-28} scale={1.5} speed={0.24} />
-      <Cloud startX={48} y={22} z={18} scale={1.6} speed={0.28} />
-      <Cloud startX={-24} y={26} z={34} scale={1.4} speed={0.22} />
+      <Cloud startX={-45} y={24} z={-36} scale={1.7} speed={0.24} />
+      <Cloud startX={14} y={27} z={-26} scale={1.4} speed={0.2} />
+      <Cloud startX={46} y={23} z={16} scale={1.5} speed={0.22} />
 
-      {/* Expansive textured open-world valley floor */}
+      {/* Valley meadow ground */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         receiveShadow
@@ -1202,42 +932,46 @@ export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTal
         <meshStandardMaterial map={grassTex} roughness={0.95} />
       </mesh>
 
-      {/* Heartstone Cobblestone Plaza & Branching Adventure Trails */}
+      {/* Heartstone Cobblestone Plaza & Connected Village Lanes */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]} receiveShadow>
         <circleGeometry args={[6.8, 32]} />
         <meshStandardMaterial map={cobbleTex} roughness={0.88} />
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.018, 0]}>
         <ringGeometry args={[6.6, 7.05, 32]} />
-        <meshStandardMaterial color="#94a3b8" roughness={0.9} />
+        <meshStandardMaterial color="#a69c8e" roughness={0.9} />
       </mesh>
-      {/* North trail to Tavern */}
+      {/* North cobbled lane to Tavern */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -5.0]} receiveShadow>
         <planeGeometry args={[2.6, 5.2]} />
         <meshStandardMaterial map={cobbleTex} roughness={0.9} />
       </mesh>
-      {/* East trail to Dungeon Gate & Forge */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.35]} position={[9.5, 0.011, 1.5]} receiveShadow>
-        <planeGeometry args={[17, 2.1]} />
+      {/* East lane to Portal & Blacksmith */}
+      <mesh rotation={[-Math.PI / 2, 0, -0.22]} position={[10, 0.011, 1.8]} receiveShadow>
+        <planeGeometry args={[15, 2.2]} />
         <meshStandardMaterial map={dirtTex} roughness={0.94} />
       </mesh>
-      {/* South trail to Azure River Bridge */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 11.5]} receiveShadow>
-        <planeGeometry args={[2.4, 14]} />
+      {/* South lane to Stone Bridge & South Meadow */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 10.6]} receiveShadow>
+        <planeGeometry args={[2.6, 8.8]} />
         <meshStandardMaterial map={dirtTex} roughness={0.94} />
       </mesh>
-      {/* NW trail to Sunspire Market */}
-      <mesh rotation={[-Math.PI / 2, 0, 0.72]} position={[-8.5, 0.011, -7.2]} receiveShadow>
-        <planeGeometry args={[14, 2.0]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 24.5]} receiveShadow>
+        <planeGeometry args={[2.6, 8.5]} />
         <meshStandardMaterial map={dirtTex} roughness={0.94} />
       </mesh>
-      {/* SW trail to Campfire Glade */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.52]} position={[-14.5, 0.011, 8.2]} receiveShadow>
-        <planeGeometry args={[18, 1.8]} />
+      {/* NW lane to Market & Watchtower */}
+      <mesh rotation={[-Math.PI / 2, 0, 0.72]} position={[-8.2, 0.011, -6.8]} receiveShadow>
+        <planeGeometry args={[13.5, 2.1]} />
+        <meshStandardMaterial map={dirtTex} roughness={0.94} />
+      </mesh>
+      {/* West lane to Campfire Overlook */}
+      <mesh rotation={[-Math.PI / 2, 0, 0.16]} position={[-14.5, 0.011, -1.8]} receiveShadow>
+        <planeGeometry args={[17, 1.9]} />
         <meshStandardMaterial map={dirtTex} roughness={0.94} />
       </mesh>
 
-      {/* Landmarks & Districts */}
+      {/* Village Landmarks */}
       <GrandFountain />
       {[[-4.5, 3.2], [4.5, 3.2], [-4.5, -3.2], [4.5, -3.2]].map(([lx, lz], i) => (
         <LanternPost key={i} position={[lx, 0, lz]} />
@@ -1245,27 +979,25 @@ export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTal
       <HearthTavern />
       <GusNpc onTalk={onTalkGus} />
       <DungeonPortal onEnter={onEnterDungeon} />
-      <SageSanctuary />
+      <SageGrove />
       <WatchtowerAndMarket />
-      <EmberForge />
-      <AzureRiverAndBridge />
-      <MoonstoneRuins />
-      <CampfireGlade />
+      <BlacksmithForge />
+      <ClearwaterBrook />
+      <CampfireAndCottage />
+      <SouthMeadowRuins />
 
-      {/* Stylized Trees & Boulders */}
+      {/* Trees, Boulders & Wildflowers */}
       {TREE_LIST.map(([x, z, s, kind]) => (
-        <StylizedTree key={`${x},${z}`} position={[x, 0, z]} scale={s} kind={kind} />
+        <StorybookTree key={`${x},${z}`} position={[x, 0, z]} scale={s} kind={kind} />
       ))}
       {BOULDER_LIST.map(([x, z, s], i) => (
         <Boulder key={i} position={[x, 0, z]} scale={s} />
       ))}
-
-      {/* Wildflower patches */}
       {FLOWER_PATCHES.map(([fx, fz, fc], i) => (
         <group key={i} position={[fx, 0, fz]}>
-          <mesh position={[0, 0.1, 0]}><sphereGeometry args={[0.15, 7, 7]} /><meshBasicMaterial color={fc} /></mesh>
-          <mesh position={[0.28, 0.08, 0.2]}><sphereGeometry args={[0.12, 7, 7]} /><meshBasicMaterial color="#ffffff" /></mesh>
-          <mesh position={[-0.22, 0.09, 0.25]}><sphereGeometry args={[0.13, 7, 7]} /><meshBasicMaterial color={fc} /></mesh>
+          <mesh position={[0, 0.09, 0]}><sphereGeometry args={[0.13, 8, 8]} /><meshBasicMaterial color={fc} /></mesh>
+          <mesh position={[0.25, 0.08, 0.18]}><sphereGeometry args={[0.11, 8, 8]} /><meshBasicMaterial color="#ffffff" /></mesh>
+          <mesh position={[-0.2, 0.08, 0.22]}><sphereGeometry args={[0.12, 8, 8]} /><meshBasicMaterial color={fc} /></mesh>
         </group>
       ))}
 
@@ -1280,3 +1012,15 @@ export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTal
     </>
   );
 }
+
+export {
+  Boulder,
+  CameraRig,
+  Cloud,
+  LanternPost,
+  SkyAndHorizon as SkyAndVista,
+  StorybookTree as StylizedTree,
+  makeCobbleTexture,
+  makeDirtTexture,
+  makeGrassTexture,
+};

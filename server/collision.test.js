@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCollision, getGroundHeight, TOWN_RADIUS } from './collision.js';
+import { resolveCollision, getGroundHeight, TOWN_RADIUS, RIVER_NORTH_BANK, RIVER_SOUTH_BANK, RIVER_Z } from './collision.js';
 
 test('pushes hero out of center well', () => {
   const res = resolveCollision(0.2, 0.2);
@@ -13,7 +13,7 @@ test('pushes hero out of the inn', () => {
 });
 
 test('clamps hero within town radius', () => {
-  const res = resolveCollision(30, 0);
+  const res = resolveCollision(60, 0);
   assert.ok(Math.hypot(res.x, res.z) <= TOWN_RADIUS + 0.001);
 });
 
@@ -28,22 +28,33 @@ test('pushes hero out of lantern posts, Gus NPC, and dungeon portal', () => {
   assert.ok(Math.abs(portal.x - 7.5) >= 1.49 || Math.abs(portal.z - -3.5) >= 0.69);
 });
 
-test('blocks hero from walking into river or pond, but allows wooden bridge', () => {
-  const river = resolveCollision(4, 19.0, 0);
-  assert.ok(Math.abs(river.z - (18.5 + 4 * Math.tan(0.15))) >= 3.2);
+test('blocks hero from walking or jumping into Clearwater Brook, but allows stone bridge and stepping stones', () => {
+  // Ground-level block on north side
+  const north = resolveCollision(-5, 16.0, 0);
+  assert.equal(north.z, RIVER_NORTH_BANK);
 
-  const pond = resolveCollision(-15, 24, 0);
-  assert.ok(Math.hypot(pond.x - -15, pond.z - 24) >= 8.5);
+  // Airborne block away from stepping stones (prevents mid-river snap teleport!)
+  const air = resolveCollision(-5, 16.2, 1.5);
+  assert.equal(air.z, RIVER_NORTH_BANK);
 
-  const bridge = resolveCollision(0, 18.5, 0.48);
+  // Ground-level block on south side
+  const south = resolveCollision(-5, 19.0, 0);
+  assert.equal(south.z, RIVER_SOUTH_BANK);
+
+  // Stone bridge is smoothly walkable
+  const bridge = resolveCollision(0, RIVER_Z, 0.45);
   assert.equal(bridge.x, 0);
-  assert.equal(bridge.z, 18.5);
-  assert.equal(getGroundHeight(0, 18.5, 0.2), 0.48);
+  assert.equal(bridge.z, RIVER_Z);
+  assert.equal(getGroundHeight(0, RIVER_Z, 0.2), 0.45);
+
+  // Stepping stones are landable
+  assert.equal(getGroundHeight(6.5, RIVER_Z, 0.5), 0.42);
+  assert.equal(getGroundHeight(9.5, RIVER_Z, 0.7), 0.62);
 });
 
 test('allows standing on climbable platforms when jumping high enough', () => {
-  assert.equal(getGroundHeight(0, 0, 0.8), 0.72); // fountain rim
-  assert.equal(getGroundHeight(-16, -12.2, 1.3), 1.25); // watchtower ledge 1
+  assert.equal(getGroundHeight(0, 0, 0.8), 0.68); // fountain rim
+  assert.equal(getGroundHeight(-16, -11.2, 1.3), 1.2); // watchtower ledge 1
   const onRoof = resolveCollision(0, -7, 3.2);
   assert.equal(onRoof.x, 0);
   assert.equal(onRoof.z, -7);

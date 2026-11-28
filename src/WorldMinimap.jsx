@@ -5,27 +5,28 @@ export const WORLD_POIS = [
   { id: 'plaza', name: 'Heartstone Plaza', x: 0, z: 0, icon: '⛲', color: '#38bdf8' },
   { id: 'tavern', name: 'Hearth & Kettle Tavern', x: 0, z: -7, icon: '🍺', color: '#f59e0b' },
   { id: 'dungeon', name: 'Arcane Dungeon Gate', x: 7.5, z: -3.5, icon: '⚔️', color: '#a855f7' },
-  { id: 'sage', name: 'Whispering Sanctuary', x: -6, z: 2, icon: '🧘', color: '#818cf8' },
-  { id: 'market', name: 'Sunspire Watch & Market', x: -14, z: -12, icon: '🏰', color: '#f472b6' },
-  { id: 'forge', name: 'Ember Forge & Yard', x: 21, z: 7, icon: '⚒️', color: '#fb923c' },
-  { id: 'bridge', name: 'Azure River Bridge', x: 0, z: 18, icon: '🌉', color: '#2dd4bf' },
-  { id: 'ruins', name: 'Moonstone Ruins', x: 24, z: 24, icon: '💎', color: '#22d3ee' },
-  { id: 'camp', name: 'Campfire Glade', x: -24, z: 14, icon: '🔥', color: '#fbbf24' },
+  { id: 'sage', name: "Sage's Grove", x: -6, z: 2, icon: '🧘', color: '#818cf8' },
+  { id: 'market', name: 'North Watch & Market', x: -13, z: -11, icon: '🏰', color: '#f472b6' },
+  { id: 'forge', name: 'Blacksmith Forge', x: 18, z: 4, icon: '⚒️', color: '#fb923c' },
+  { id: 'camp', name: 'West Campfire Overlook', x: -24, z: -4, icon: '🔥', color: '#fbbf24' },
+  { id: 'bridge', name: 'Brook Stone Bridge', x: 0, z: 17.5, icon: '🌉', color: '#2dd4bf' },
+  { id: 'ruins', name: 'South Meadow Ruins', x: 14, z: 27, icon: '🏛️', color: '#94a3b8' },
 ];
 
 export function getZoneName(x, z) {
-  if (Math.hypot(x - 0, z - -7) < 6) return 'Hearth & Kettle Tavern';
-  if (Math.hypot(x - 7.5, z - -3.5) < 5.5) return 'Arcane Dungeon Gate';
-  if (Math.hypot(x - -6, z - 2) < 5.5) return 'Whispering Sanctuary';
-  if (Math.hypot(x - -14, z - -12) < 10) return 'Sunspire Watch & Market';
-  if (Math.hypot(x - 21, z - 7) < 10) return 'Ember Forge & Training Yard';
-  if (Math.hypot(x - 24, z - 24) < 10) return 'Ancient Moonstone Ruins';
-  if (Math.hypot(x - -24, z - 14) < 9) return 'Campfire Glade';
-  if (z > 13 && z < 32 && x > -22 && x < 14) return 'Azure River & Falls';
-  if (Math.hypot(x, z) < 9.5) return 'Heartstone Plaza';
-  if (z < -16) return 'Northern Pine Highlands';
-  if (x > 24) return 'Eastern Timberlands';
-  if (x < -24) return 'Western Whispering Woods';
+  if (Math.hypot(x - 0, z - -7) < 5.5) return 'Hearth & Kettle Tavern';
+  if (Math.hypot(x - 7.5, z - -3.5) < 5) return 'Arcane Dungeon Gate';
+  if (Math.hypot(x - -6, z - 2) < 5) return "Sage's Grove";
+  if (Math.hypot(x - -13, z - -11) < 9) return 'North Watch & Market';
+  if (Math.hypot(x - 18, z - 4) < 8) return 'Blacksmith Forge';
+  if (Math.hypot(x - -24, z - -4) < 8) return 'West Campfire Overlook';
+  if (Math.hypot(x - 14, z - 27) < 9) return 'South Meadow Ruins';
+  if (z >= 13.5 && z <= 21.5) return 'Clearwater Brook';
+  if (z > 21.5) return 'South Meadow';
+  if (Math.hypot(x, z) < 8.5) return 'Heartstone Plaza';
+  if (z < -16) return 'Northern Timberlands';
+  if (x > 20) return 'Eastern Woods';
+  if (x < -18) return 'Western Orchard';
   return 'Emerald Vale';
 }
 

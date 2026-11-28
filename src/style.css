@@ -136,8 +136,8 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
 }
 .minimap-river {
-  position: absolute; left: 8%; top: 61%; width: 84%; height: 10px; border-radius: 999px;
-  background: rgba(14, 165, 233, 0.65); transform: rotate(8deg); pointer-events: none;
+  position: absolute; left: 4%; top: 63.5%; width: 92%; height: 9px; border-radius: 999px;
+  background: rgba(42, 157, 143, 0.78); pointer-events: none;
 }
 .minimap-plaza {
   position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; border-radius: 50%;
