@@ -18,8 +18,6 @@ export const gainText = (gains = {}) => Object.entries(gains).map(([k, v]) => {
   return `+${v} ${ATTRIBUTE_INFO[k]?.short ?? k}`;
 }).join(' · ');
 
-const growsText = (type) => ACTIVITIES[type].grows.map((g) => ATTRIBUTE_INFO[g]?.short ?? g[0].toUpperCase() + g.slice(1)).join(' ');
-
 // A gathering: join, stay for the proof (a calm minute, or real steps from the Companion), finish together.
 function Gathering({ id, code, onStatus }) {
   const g = GATHERINGS[id];
@@ -147,7 +145,7 @@ export function NpcModal({ id, live, hero, code, onClose, onOpen, onEmote }) {
           <div className="rpg-stat-card" style={{ borderColor: def.color }}>
             <div className="rpg-stat-top">
               <span>{appraisal.stat}</span>
-              <span style={{ color: '#ffd166', fontSize: '0.74rem' }}>{appraisal.power}</span>
+              <span style={{ color: 'var(--accent)', fontSize: '0.74rem', fontWeight: 700 }}>{appraisal.power}</span>
             </div>
             <small>{appraisal.tip}</small>
           </div>
@@ -233,7 +231,7 @@ export function ShopModal({ code, heroes, myId, onClose }) {
               {sheet.discount > 0 && <small>Charisma discount: {Math.round(sheet.discount * 100)}%</small>}
             </div>
             <div className="shop-grid">
-              {sheet.shop.map((x) => {
+              {[...sheet.shop].sort((a, b) => a.price - b.price).map((x) => {
                 const worn = sheet.loadout[x.slot] === x.id;
                 return (
                   <div key={x.id} className={`shop-item ${x.rarity}`}>

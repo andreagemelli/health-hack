@@ -182,9 +182,6 @@ app.post('/api/friends/cheer', (req, res) => {
   }
   const line = CHEER_LINES[Math.floor(Math.random() * CHEER_LINES.length)];
   const delivered = town?.notifyUser(target, 'friend_event', { kind: 'cheer', from: user.username, text: line }) ?? false;
-  // Cheering a friend counts as a gentle social check-in (+CHA, daily-capped)
-  const myCode = codeByUser.get(user.username.toLowerCase());
-  if (myCode) reward(myCode, 'social');
   res.json({ ok: true, delivered, text: line });
 });
 

@@ -56,7 +56,7 @@ export function DemoModal({ open, onClose }) {
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
         <div className="rpg-modal-head">
           <strong><ChartBar size={20} weight="fill" /> Health-Prevention Engine</strong>
-          <small>Adaptive difficulty &amp; baseline-fair XP progression</small>
+          <small>Read-only interactive simulator · real Hero stats only come from your Companion app</small>
         </div>
         <div className="seg dark">
           <button type="button" className={tab === 'justright' ? 'on' : ''} onClick={() => setTab('justright')}>Just-Right Challenge</button>
@@ -68,13 +68,13 @@ export function DemoModal({ open, onClose }) {
             <div style={{ fontSize: '0.85rem', opacity: 0.78 }}>
               14-day baseline: <b>7h 30m</b> sleep · <b>60 bpm</b> resting HR
             </div>
-            <label style={{ fontSize: '0.88rem' }}>
-              Last night&apos;s sleep: <b>{Math.floor(sleepMin / 60)}h {sleepMin % 60}m</b>
-              <input type="range" min={210} max={540} step={15} value={sleepMin} onChange={(e) => setSleepMin(Number(e.target.value))} style={{ width: '100%' }} />
+            <label style={{ fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span>Last night&apos;s sleep: <b>{Math.floor(sleepMin / 60)}h {sleepMin % 60}m</b></span>
+              <input type="range" min={210} max={540} step={15} value={sleepMin} onChange={(e) => setSleepMin(Number(e.target.value))} style={{ width: '100%', padding: 0, boxSizing: 'border-box' }} />
             </label>
-            <label style={{ fontSize: '0.88rem' }}>
-              Morning resting HR: <b>{restingHr} bpm</b>
-              <input type="range" min={52} max={74} step={1} value={restingHr} onChange={(e) => setRestingHr(Number(e.target.value))} style={{ width: '100%' }} />
+            <label style={{ fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <span>Morning resting HR: <b>{restingHr} bpm</b></span>
+              <input type="range" min={52} max={74} step={1} value={restingHr} onChange={(e) => setRestingHr(Number(e.target.value))} style={{ width: '100%', padding: 0, boxSizing: 'border-box' }} />
             </label>
             <div className="rpg-callout" style={{ borderLeftColor: info.color }}>
               <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>Today&apos;s Quest: {difficulty} — {info.title}</div>

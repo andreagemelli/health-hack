@@ -125,14 +125,14 @@ function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
         </div>
         <div className="rpg-stat-card">
           <div className="rpg-stat-top">
-            <span>📱 Companion Pairing Code</span>
-            <b style={{ color: '#ffd166', letterSpacing: '0.12em' }}>{code}</b>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><DeviceMobile size={15} weight="fill" /> Companion Pairing Code</span>
+            <b style={{ color: 'var(--accent)', letterSpacing: '0.12em' }}>{code}</b>
           </div>
           <small>Log real workouts (STR/DEX/CON), sleep (WIS), hydration (Mana), and meals (Cooking) on the Companion app — then spend your power in the Catacombs!</small>
         </div>
         <div className="row">
-          <button type="button" onClick={onOpenCompanion}>Link / Switch Phone Code</button>
-          <button type="button" onClick={onClose}>Back to Lutèce</button>
+          <button type="button" onClick={onOpenCompanion}>Companion Code</button>
+          <button type="button" className="coop-btn" onClick={onClose} style={{ justifyContent: 'center' }}>Back to Lutèce</button>
         </div>
       </div>
     </div>
@@ -202,7 +202,7 @@ function ChatBox({ room }) {
       <div className="chat-log">
         {lines.map((l) => <p key={l.k} className={l.system ? 'sys' : l.npc ? 'npc' : l.id === room.sessionId ? 'me' : ''}><b>{l.name}:</b> {l.text}</p>)}
       </div>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Say hi, or name Gus, Anselme, Margaux…" maxLength={140} aria-label="Chat" />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Chat, or name Gus, Anselme…" maxLength={140} aria-label="Chat" />
     </form>
   );
 }

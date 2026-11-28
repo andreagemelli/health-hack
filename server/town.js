@@ -81,10 +81,6 @@ export class TownRoom extends Room {
     chat: (client, msg) => this.chat(client, msg?.text),
     move: (client, msg) => this.targets.set(client.sessionId, { x: clamp(msg?.x), z: clamp(msg?.z) }),
     bind: (client, msg) => this.bind(client.sessionId, String(msg?.code || '').toUpperCase()),
-    checkin: (client, msg) => {
-      const code = [...this.codes].find(([, id]) => id === client.sessionId)?.[0];
-      if (code && msg?.kind === 'water') this.applySummary(code, merge(code, { checkin: 'water' }).next);
-    },
   };
 
   npcPlan = new Map(); // npc id -> { i: waypoint index, wait: seconds spent there }
