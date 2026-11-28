@@ -206,15 +206,111 @@ function CameraFollow({ target }) {
   return null;
 }
 
-function Town({ heroes, myId, onTap }) {
+function Cloud({ startX, y, z, scale = 1, speed = 0.4 }) {
+  const ref = useRef();
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    ref.current.position.x = ((startX + clock.getElapsedTime() * speed + 35) % 70) - 35;
+  });
+  return (
+    <group ref={ref} position={[startX, y, z]} scale={scale}>
+      <mesh position={[0, 0, 0]}><sphereGeometry args={[1.4, 12, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.85} /></mesh>
+      <mesh position={[1.2, -0.2, 0.2]}><sphereGeometry args={[1.05, 12, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.85} /></mesh>
+      <mesh position={[-1.1, -0.25, -0.1]}><sphereGeometry args={[0.95, 12, 10]} /><meshBasicMaterial color="#ffffff" transparent opacity={0.85} /></mesh>
+    </group>
+  );
+}
+
+function ChimneySmoke() {
+  const puffs = useRef([]);
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    puffs.current.forEach((m, i) => {
+      if (!m) return;
+      const phase = (t * 0.55 + i * 0.33) % 1;
+      m.position.y = 4.1 + phase * 2.4;
+      m.position.x = 1.2 + Math.sin(t * 1.5 + i) * 0.25 * phase;
+      const s = 0.22 + phase * 0.45;
+      m.scale.set(s, s, s);
+      m.material.opacity = (1 - phase) * 0.55;
+    });
+  });
   return (
     <>
-      <color attach="background" args={['#cfe8f7']} />
-      <fog attach="fog" args={['#cfe8f7', 30, 60]} />
-      <hemisphereLight args={['#ffffff', '#b7d7a8', 1.35]} />
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} ref={(el) => { puffs.current[i] = el; }} position={[1.2, 4.1, -0.6]}>
+          <sphereGeometry args={[0.5, 10, 10]} />
+          <meshBasicMaterial color="#f1f5f9" transparent opacity={0.4} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+function DungeonPortal({ onEnter }) {
+  const ring = useRef();
+  useFrame(({ clock }) => {
+    if (ring.current) ring.current.rotation.z = clock.getElapsedTime() * 1.2;
+  });
+  return (
+    <group position={[7.5, 0, -3.5]} rotation={[0, -0.45, 0]} onClick={(e) => { e.stopPropagation(); onEnter?.(); }}>
+      {/* Stone arch pillars */}
+      <mesh position={[-1.1, 1.35, 0]} castShadow><boxGeometry args={[0.45, 2.7, 0.55]} /><meshStandardMaterial color="#64748b" roughness={0.85} /></mesh>
+      <mesh position={[1.1, 1.35, 0]} castShadow><boxGeometry args={[0.45, 2.7, 0.55]} /><meshStandardMaterial color="#64748b" roughness={0.85} /></mesh>
+      <mesh position={[0, 2.75, 0]} castShadow><boxGeometry args={[2.8, 0.45, 0.65]} /><meshStandardMaterial color="#475569" roughness={0.85} /></mesh>
+      {/* Swirling arcane portal */}
+      <mesh ref={ring} position={[0, 1.35, 0]}>
+        <torusGeometry args={[0.82, 0.12, 10, 24]} />
+        <meshBasicMaterial color="#a855f7" />
+      </mesh>
+      <mesh position={[0, 1.35, 0]}>
+        <circleGeometry args={[0.78, 20]} />
+        <meshBasicMaterial color="#6366f1" transparent opacity={0.65} side={2} />
+      </mesh>
+      <pointLight position={[0, 1.5, 0.6]} color="#a855f7" intensity={5} distance={7} />
+      <Html position={[0, 3.35, 0]} center>
+        <div className="label" style={{ background: '#4c1d95', color: '#fff', fontWeight: 700, cursor: 'pointer' }}>⚔️ Co-op Dungeon</div>
+      </Html>
+    </group>
+  );
+}
+
+function GusNpc() {
+  const ref = useRef();
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.position.y = Math.sin(clock.getElapsedTime() * 3) * 0.05;
+  });
+  return (
+    <group ref={ref} position={[2.6, 0, -5.0]} rotation={[0, -0.35, 0]}>
+      <mesh position={[0, 0.55, 0]} castShadow><cylinderGeometry args={[0.25, 0.34, 0.65, 12]} /><meshStandardMaterial color="#d97706" roughness={0.7} /></mesh>
+      {/* Apron */}
+      <mesh position={[0, 0.5, 0.25]} castShadow><boxGeometry args={[0.36, 0.48, 0.08]} /><meshStandardMaterial color="#fef3c7" roughness={0.8} /></mesh>
+      <mesh position={[0, 1.12, 0]} castShadow><sphereGeometry args={[0.25, 16, 16]} /><meshStandardMaterial color="#ffe0c7" roughness={0.6} /></mesh>
+      <mesh position={[0, 1.32, 0]} castShadow><cylinderGeometry args={[0.22, 0.26, 0.24, 12]} /><meshStandardMaterial color="#ffffff" roughness={0.8} /></mesh>
+      <Html position={[0, 1.75, 0]} center className="label">Gus (Innkeeper)</Html>
+    </group>
+  );
+}
+
+function LanternPost({ position }) {
+  return (
+    <group position={position}>
+      <mesh position={[0, 1.1, 0]} castShadow><cylinderGeometry args={[0.06, 0.09, 2.2, 8]} /><meshStandardMaterial color="#4a3728" roughness={0.8} /></mesh>
+      <mesh position={[0, 2.25, 0]}><sphereGeometry args={[0.16, 10, 10]} /><meshBasicMaterial color="#fde047" /></mesh>
+      <pointLight position={[0, 2.25, 0]} color="#fde047" intensity={3} distance={6} />
+    </group>
+  );
+}
+
+function Town({ heroes, myId, onTap, onEnterDungeon }) {
+  return (
+    <>
+      <color attach="background" args={['#bfe3f7']} />
+      <fog attach="fog" args={['#bfe3f7', 32, 65]} />
+      <hemisphereLight args={['#ffffff', '#a3d977', 1.35]} />
       <directionalLight
         position={[10, 16, 8]}
-        intensity={1.3}
+        intensity={1.35}
         castShadow
         shadow-mapSize={[1024, 1024]}
         shadow-camera-left={-22}
@@ -222,48 +318,75 @@ function Town({ heroes, myId, onTap }) {
         shadow-camera-top={22}
         shadow-camera-bottom={-22}
       />
+      {/* Drifting clouds */}
+      <Cloud startX={-16} y={13} z={-14} scale={1.3} speed={0.35} />
+      <Cloud startX={8} y={15} z={-10} scale={1.1} speed={0.25} />
+      <Cloud startX={-4} y={14} z={8} scale={1.0} speed={0.3} />
+
       {/* Grassy meadow */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow onPointerDown={(e) => onTap(e.point)}>
         <circleGeometry args={[22, 64]} />
-        <meshToonMaterial color="#b7e1a1" />
+        <meshStandardMaterial color="#a8df8e" roughness={0.95} />
       </mesh>
-      {/* Cobblestone town plaza */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow>
+      {/* Cobblestone town plaza & paths */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006, 0]} receiveShadow>
         <circleGeometry args={[5.5, 36]} />
-        <meshToonMaterial color="#e8dcc4" />
+        <meshStandardMaterial color="#e8dcc4" roughness={0.9} />
       </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, -4.5]} receiveShadow>
+        <planeGeometry args={[2.0, 5.0]} />
+        <meshStandardMaterial color="#dfd1b4" roughness={0.9} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, -0.45]} position={[4.5, 0.005, -2.0]} receiveShadow>
+        <planeGeometry args={[5.5, 1.6]} />
+        <meshStandardMaterial color="#dfd1b4" roughness={0.9} />
+      </mesh>
+
+      {/* Lantern posts around the plaza */}
+      {[[-4.5, 3.2], [4.5, 3.2], [-4.5, -3.2], [4.5, -3.2]].map(([lx, lz], i) => (
+        <LanternPost key={i} position={[lx, 0, lz]} />
+      ))}
+
+      {/* Flower patches & rocks */}
+      {[[-8, 3, '#f472b6'], [-6, -2, '#facc15'], [7, 4, '#fb7185'], [5, 8, '#c084fc'], [-3, 9, '#facc15'], [10, 1, '#f472b6']].map(([fx, fz, fc], i) => (
+        <group key={i} position={[fx, 0, fz]}>
+          <mesh position={[0, 0.08, 0]}><sphereGeometry args={[0.14, 8, 8]} /><meshBasicMaterial color={fc} /></mesh>
+          <mesh position={[0.25, 0.07, 0.18]}><sphereGeometry args={[0.11, 8, 8]} /><meshBasicMaterial color="#ffffff" /></mesh>
+          <mesh position={[-0.2, 0.06, 0.22]}><sphereGeometry args={[0.12, 8, 8]} /><meshBasicMaterial color={fc} /></mesh>
+        </group>
+      ))}
+
       {/* Center well / fountain */}
       <group position={[0, 0, 0]}>
         <mesh position={[0, 0.3, 0]} castShadow receiveShadow>
           <cylinderGeometry args={[0.9, 1.0, 0.6, 16]} />
-          <meshToonMaterial color="#b0b8c4" />
+          <meshStandardMaterial color="#94a3b8" roughness={0.85} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.52, 0]}>
           <circleGeometry args={[0.75, 16]} />
-          <meshToonMaterial color="#6fa8dc" />
+          <meshStandardMaterial color="#38bdf8" roughness={0.2} metalness={0.1} />
         </mesh>
       </group>
-      {/* Cosy Inn */}
+
+      {/* Cosy Inn + Smoke + Gus */}
       <group position={[0, 0, -7]}>
         <mesh position={[0, 1.25, 0]} castShadow receiveShadow>
           <boxGeometry args={[4.2, 2.5, 3.2]} />
-          <meshToonMaterial color="#fff2cc" />
+          <meshStandardMaterial color="#fff2cc" roughness={0.85} />
         </mesh>
         <mesh position={[0, 3.2, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
           <coneGeometry args={[3.5, 1.7, 4]} />
-          <meshToonMaterial color="#e07a6f" />
+          <meshStandardMaterial color="#e07a6f" roughness={0.8} />
         </mesh>
-        {/* Chimney */}
         <mesh position={[1.2, 3.4, -0.6]} castShadow>
           <boxGeometry args={[0.5, 1.2, 0.5]} />
-          <meshToonMaterial color="#b0b8c4" />
+          <meshStandardMaterial color="#94a3b8" roughness={0.85} />
         </mesh>
-        {/* Warm glowing doorway */}
+        <ChimneySmoke />
         <mesh position={[0, 0.75, 1.62]}>
           <boxGeometry args={[0.85, 1.5, 0.08]} />
           <meshBasicMaterial color="#ffd166" />
         </mesh>
-        {/* Windows */}
         {[-1.2, 1.2].map((wx) => (
           <mesh key={wx} position={[wx, 1.4, 1.62]}>
             <boxGeometry args={[0.6, 0.6, 0.08]} />
@@ -271,6 +394,9 @@ function Town({ heroes, myId, onTap }) {
           </mesh>
         ))}
       </group>
+      <GusNpc />
+      <DungeonPortal onEnter={onEnterDungeon} />
+
       {/* Trees */}
       {[
         [-10, -4, 1.1], [9, -8, 1.2], [-7, 9, 0.95], [11, 6, 1.05],
@@ -668,9 +794,18 @@ function App() {
     <>
       <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 18, 18], fov: 45 }}>
         {dungeonRoom && dungeonState ? (
-          <DungeonArena state={dungeonState} myId={dungeonRoom.sessionId} />
+          <DungeonArena
+            state={dungeonState}
+            myId={dungeonRoom.sessionId}
+            onPointerMoveDir={(dx, dz) => dungeonRoom.send('input', { dx, dz })}
+          />
         ) : (
-          <Town heroes={heroes} myId={room?.sessionId} onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))} />
+          <Town
+            heroes={heroes}
+            myId={room?.sessionId}
+            onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))}
+            onEnterDungeon={room ? enterDungeon : undefined}
+          />
         )}
       </Canvas>
       {!room ? (
