@@ -50,7 +50,7 @@ function watchAccelSteps(onCount) {
   });
 }
 
-export default function HeroHome({ t, code, server, initial, onUnlink }) {
+export default function HeroHome({ t, scheme, code, server, initial, onUnlink }) {
   const [sheet, setSheet] = useState(initial);
   const [tab, setTab] = useState('hero');
   const [learn, setLearn] = useState('quiz');
@@ -198,13 +198,34 @@ export default function HeroHome({ t, code, server, initial, onUnlink }) {
 
 // The same KayKit Hero as in town, drawn by the server's /hero viewer page (src/HeroViewer.jsx).
 // webRef lets the Hero tab try gear on (window.heroTry) and refresh right after an equip (window.heroReload).
+// The WebView stays invisible until the viewer says the Hero is drawn, and can't navigate anywhere else:
+// the app never shows the website's own screens (login, town). No viewer on the server -> a native card instead.
+const VIEWER_WAIT_MS = 12000;
 export function HeroStage({ t, server, code, height = 300, webRef, children, bleed = false }) {
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState('loading'); // loading | ready | missing
+  const viewer = `${server}/hero?code=${code}`;
+  useEffect(() => {
+    setState('loading');
+    const id = setTimeout(() => setState((s) => (s === 'ready' ? s : 'missing')), VIEWER_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [viewer]);
   return (
     <View style={[styles.stage, bleed && styles.bleed, { backgroundColor: t.stage, height }]}>
-      <WebView ref={webRef} source={{ uri: `${server}/hero?code=${code}&bg=${encodeURIComponent(t.stage)}` }} style={{ backgroundColor: 'transparent' }}
-        onLoadEnd={() => setLoading(false)} scrollEnabled={false} bounces={false} overScrollMode="never" originWhitelist={['*']} />
-      {loading && <ActivityIndicator style={StyleSheet.absoluteFill} color={t.accent} />}
+      {state !== 'missing' && (
+        <WebView ref={webRef} source={{ uri: `${viewer}&bg=${encodeURIComponent(t.stage)}` }}
+          style={{ backgroundColor: 'transparent', opacity: state === 'ready' ? 1 : 0 }}
+          onMessage={(e) => e.nativeEvent.data === 'hero-ready' && setState('ready')}
+          onShouldStartLoadWithRequest={(r) => r.url.startsWith(`${server}/hero?`)}
+          scrollEnabled={false} bounces={false} overScrollMode="never" originWhitelist={['*']} />
+      )}
+      {state === 'loading' && <ActivityIndicator style={StyleSheet.absoluteFill} color={t.accent} />}
+      {state === 'missing' && (
+        <View style={[StyleSheet.absoluteFill, styles.stageFallback]}>
+          <ShieldCheck size={56} color={t.accent} weight="fill" />
+          <Text style={[styles.label, { color: t.text }]}>Your Hero is linked</Text>
+          <Text style={[styles.tiny, styles.centerText, { color: t.muted }]}>This server can't draw the 3D Hero yet. Check the server address on the link screen.</Text>
+        </View>
+      )}
       {children}
     </View>
   );
@@ -622,6 +643,8 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 24, padding: 12, marginHorizontal: 20, marginTop: 8 },
   stage: { borderRadius: 24, overflow: 'hidden' },
   bleed: { marginHorizontal: -20, marginTop: -16, borderRadius: 0, borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  stageFallback: { alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
+  centerText: { textAlign: 'center' },
   stageTop: { position: 'absolute', top: 14, left: 20, flexDirection: 'row', alignItems: 'center', gap: 8 },
   lvlBadge: { borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
   lvlText: { fontFamily: F.bold, fontSize: 14 },
