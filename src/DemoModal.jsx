@@ -70,11 +70,11 @@ export function DemoModal({ open, onClose }) {
             </div>
             <label style={{ fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span>Last night&apos;s sleep: <b>{Math.floor(sleepMin / 60)}h {sleepMin % 60}m</b></span>
-              <input type="range" min={210} max={540} step={15} value={sleepMin} onChange={(e) => setSleepMin(Number(e.target.value))} style={{ width: '100%', padding: 0, boxSizing: 'border-box' }} />
+              <input type="range" className="demo-range" min={210} max={540} step={15} value={sleepMin} onChange={(e) => setSleepMin(Number(e.target.value))} style={{ width: '100%', padding: 0, boxSizing: 'border-box' }} />
             </label>
             <label style={{ fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: 4 }}>
               <span>Morning resting HR: <b>{restingHr} bpm</b></span>
-              <input type="range" min={52} max={74} step={1} value={restingHr} onChange={(e) => setRestingHr(Number(e.target.value))} style={{ width: '100%', padding: 0, boxSizing: 'border-box' }} />
+              <input type="range" className="demo-range" min={52} max={74} step={1} value={restingHr} onChange={(e) => setRestingHr(Number(e.target.value))} style={{ width: '100%', padding: 0, boxSizing: 'border-box' }} />
             </label>
             <div className="rpg-callout" style={{ borderLeftColor: info.color }}>
               <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>Today&apos;s Quest: {difficulty} — {info.title}</div>

@@ -1,6 +1,6 @@
 import { Room } from 'colyseus';
 import { schema, t, MapSchema } from '@colyseus/schema';
-import { CODE, latest, merge } from './ingest.js';
+import { CODE, latest } from './ingest.js';
 import { verifyToken } from './auth.js';
 import { ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, HAIRS } from './gear.js';
@@ -9,6 +9,7 @@ import { getProfile, MODELS, profiles, todaysQuest } from './profile.js';
 import { resolveCollision, isWalkable, hasClearPath } from './collision.js';
 import { careSafe } from './care.js';
 import { NPCS, PLACES, TOGETHER_RADIUS, mentionedNpc } from './paris.js';
+import { buildSyntheticHeroes, DEFAULT_SYNTHETIC_PROFILES } from './synthetic.js';
 
 const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean(),
   steps: t.number(), mana: t.number(), linked: t.boolean(),
@@ -46,22 +47,18 @@ function pickSafeSpawn(spread = 16) {
   return resolveCollision(0, 4.5, 0);
 }
 
-function pickNpcTarget(fromX, fromZ) {
+function pickNpcTarget(fromX, fromZ, anchor = null) {
   for (let i = 0; i < 16; i++) {
     const angle = Math.random() * Math.PI * 2;
-    const dist = 3 + Math.random() * 10;
-    const tx = clamp(fromX + Math.cos(angle) * dist);
-    const tz = Math.min(13.8, clamp(fromZ + Math.sin(angle) * dist));
+    const dist = 3 + Math.random() * 8;
+    const cx = anchor ? (fromX * 0.35 + anchor.x * 0.65) : fromX;
+    const cz = anchor ? (fromZ * 0.35 + anchor.z * 0.65) : fromZ;
+    const tx = clamp(cx + Math.cos(angle) * dist);
+    const tz = Math.min(34, clamp(cz + Math.sin(angle) * dist));
     if (hasClearPath(fromX, fromZ, tx, tz)) return { x: tx, z: tz };
   }
   return null;
 }
-
-// ponytail: Synthetic Heroes wander at random; drive them from Thryve profiles once the data loader exists.
-const SYNTHETIC = [
-  ['Early Bird Elsa', '#f6b26b'], ['Night Owl Nico', '#8e7cc3'],
-  ['Gym Lover Gus', '#e06666'], ['Couch Hero Camille', '#76a5af'],
-];
 
 // account (lower-case username) -> the Companion code its Hero last used in town, so the phone can sign in with the game account
 const CAFE_RADIUS = 6; // around Gus's terrace
@@ -84,6 +81,52 @@ export class TownRoom extends Room {
   };
 
   npcPlan = new Map(); // npc id -> { i: waypoint index, wait: seconds spent there }
+  syntheticAnchors = new Map(); // synthetic hero id -> { x, z } home district anchor
+
+  loadSyntheticHeroes(specs = []) {
+    for (const [id, h] of this.state.heroes.entries()) {
+      if (h.synthetic) {
+        this.state.heroes.delete(id);
+        this.targets.delete(id);
+        this.syntheticAnchors.delete(id);
+      }
+    }
+    specs.forEach((s, i) => {
+      const id = s.id || `synthetic-${i}`;
+      const anchor = s.anchor || PLACES.plaza;
+      let sp = resolveCollision(anchor.x + (Math.random() * 4 - 2), anchor.z + (Math.random() * 4 - 2));
+      if (!isWalkable(sp.x, sp.z)) sp = pickSafeSpawn(14);
+      this.syntheticAnchors.set(id, anchor);
+      this.state.heroes.set(id, new Hero({
+        model: s.model || ['barbarian', 'mage', 'rogue', 'rogue_hooded', 'knight'][i % 5],
+        name: s.name,
+        color: s.color || '#6fa8dc',
+        x: sp.x,
+        z: sp.z,
+        synthetic: true,
+        steps: s.steps ?? 0,
+        mana: s.mana ?? 0,
+        linked: true,
+        heroClass: s.heroClass || 'Adventurer',
+        level: s.level ?? 1,
+        xp: s.xp ?? 0,
+        hair: s.hair || HAIRS[i % HAIRS.length],
+        constitution: s.constitution ?? 0,
+        strength: s.strength ?? 0,
+        dexterity: s.dexterity ?? 0,
+        wisdom: s.wisdom ?? 0,
+        intelligence: s.intelligence ?? 0,
+        charisma: s.charisma ?? 0,
+        cooking: s.cooking ?? 0,
+        quest: s.quest || 'Normal',
+        meditating: s.quest === 'Rest',
+        weapon: s.weapon ?? DEFAULT_LOADOUT.weapon,
+        shield: s.shield ?? DEFAULT_LOADOUT.shield,
+        head: s.head ?? DEFAULT_LOADOUT.head,
+        cape: s.cape ?? DEFAULT_LOADOUT.cape,
+      }));
+    });
+  }
 
   onCreate() {
     this.state.heroes = new MapSchema();
@@ -94,12 +137,7 @@ export class TownRoom extends Room {
         x: at.x, z: at.z, doing: at.doing, sitting: !!at.sit, ...n.loadout }));
       this.npcPlan.set(id, { i: 0, wait: 0 });
     }
-    SYNTHETIC.forEach(([name, color], i) => {
-      const sp = pickSafeSpawn(14);
-      this.state.heroes.set(`synthetic-${i}`, new Hero({
-        model: ['barbarian', 'mage', 'rogue', 'rogue_hooded', 'knight'][i % 5],
-        name, color, x: sp.x, z: sp.z, synthetic: true, level: 2 + i, hair: HAIRS[i % HAIRS.length], ...DEFAULT_LOADOUT }));
-    });
+    this.loadSyntheticHeroes(buildSyntheticHeroes(DEFAULT_SYNTHETIC_PROFILES));
     this.setSimulationInterval((dt) => this.tick(dt / 1000), 50);
   }
 
@@ -383,7 +421,7 @@ export class TownRoom extends Room {
         this.targets.set(id, { x: coach.x + 1.3 * Math.cos(a), z: coach.z + 1.3 * Math.sin(a) });
       }
       if (hero.synthetic && (!this.targets.has(id) || Math.random() < 0.01)) {
-        const nextTarget = pickNpcTarget(hero.x, hero.z);
+        const nextTarget = pickNpcTarget(hero.x, hero.z, this.syntheticAnchors.get(id));
         if (nextTarget) this.targets.set(id, nextTarget);
       }
       const t = this.targets.get(id);
