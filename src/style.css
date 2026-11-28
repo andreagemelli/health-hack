@@ -51,6 +51,18 @@ button {
 .quest-panel { top: 96px; }
 .dungeon-btn { position: fixed; top: 96px; left: 16px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 14px rgba(35, 50, 74, 0.14); }
 .dungeon-panel { top: 96px; }
+.skill-bar {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 8px; background: rgba(255, 253, 248, 0.92);
+  backdrop-filter: blur(8px); padding: 8px 12px; border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(35, 50, 74, 0.18);
+}
+.skill-bar button { padding: 8px 14px; font-size: 0.85rem; }
+.cast-toast {
+  position: fixed; bottom: 72px; left: 50%; transform: translateX(-50%);
+  background: var(--paper); border: 2px solid var(--accent); border-radius: 999px;
+  padding: 6px 14px; font-weight: 700; font-size: 0.9rem; pointer-events: none;
+}
 
 .label {
   background: rgba(255, 253, 248, 0.92); border-radius: 999px; padding: 2px 8px;
