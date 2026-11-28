@@ -289,31 +289,22 @@ function TownTouchControls({ touchMoveRef, onJump, onDash }) {
 }
 
 // Town chat: sleek collapsible glass card. Name a townsperson (Gus, Anselme, Margaux, Bastien, Colette, Mo) to chat with them.
-// On phones it starts collapsed and folds away after sending, so it never covers the touch controls.
-function ChatBox({ room, mobile = false }) {
-  const [lines, setLines] = useState([]);
+// Messages live in App state (bound directly on room join) so nothing is ever dropped or wiped across dungeons.
+function ChatBox({ room, lines = [], mobile = false }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(!mobile);
-  const [unread, setUnread] = useState(0);
-  const openRef = useRef(open);
+  const [seenCount, setSeenCount] = useState(lines.length);
   const logRef = useRef(null);
 
   useEffect(() => {
-    openRef.current = open;
-    if (open) setUnread(0);
-  }, [open]);
-
-  useEffect(() => {
-    if (!room) return undefined;
-    return room.onMessage('chat', (m) => {
-      setLines((l) => [...l.slice(-14), { ...m, k: Math.random() }]);
-      if (!openRef.current) setUnread((u) => u + 1);
-    });
-  }, [room]);
+    if (open) setSeenCount(lines.length);
+  }, [open, lines.length]);
 
   useEffect(() => {
     if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
   }, [lines, open]);
+
+  const unread = open ? 0 : Math.max(0, lines.length - seenCount);
 
   const send = (e) => {
     e.preventDefault();
@@ -322,7 +313,6 @@ function ChatBox({ room, mobile = false }) {
     room?.send('chat', { text: msg });
     setText('');
     document.activeElement?.blur?.();
-    if (mobile) setOpen(false);
   };
 
   if (!open) {
@@ -330,7 +320,7 @@ function ChatBox({ room, mobile = false }) {
       <button
         type="button"
         className={`chat-fab${mobile ? ' mobile' : ''}`}
-        onClick={() => { setOpen(true); setUnread(0); }}
+        onClick={() => setOpen(true)}
         aria-label="Open town chat"
       >
         <ChatCircleDots size={18} weight="fill" />
@@ -383,6 +373,7 @@ function App() {
   })();
 
   const [room, setRoom] = useState(null);
+  const [chatLines, setChatLines] = useState([]);
   const [heroes, setHeroes] = useState({});
   const [npcs, setNpcs] = useState({});
   const [talkTo, setTalkTo] = useState('gus'); // which NPC the 'npc' modal is about
@@ -766,6 +757,10 @@ function App() {
         code,
         player,
       });
+      setChatLines([]);
+      r.onMessage('chat', (m) => {
+        setChatLines((l) => [...l.slice(-14), { ...m, k: `${Date.now()}-${Math.random()}` }]);
+      });
       r.onMessage('cheer', (m) => cheerBus.emit(m)); // any Hero in town: jump, bubble, sound (Hero.jsx)
       r.onMessage('code', (c) => { // an account's own Hero code (e.g. created on the phone) wins over this browser's
         setCode(c);
@@ -920,7 +915,7 @@ function App() {
         )}
         {!isMobile && <PostFx />}
       </Canvas>
-      {room && !inDungeon && <ChatBox room={room} mobile={isMobile} />}
+      {room && !inDungeon && <ChatBox room={room} lines={chatLines} mobile={isMobile} />}
       {!room ? (
         autoConnecting ? (
           <div className="login-overlay">
