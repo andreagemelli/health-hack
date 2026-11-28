@@ -929,3 +929,9 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 .invite-banner strong { font-size: 0.88rem; }
 .invite-banner small { font-size: 0.75rem; color: #5f5c7b; }
 .invite-banner-btns { display: flex; gap: 6px; flex: none; }
+
+/* ---------- GUI Audit Polish (viewport bounds, range inputs, contrast) ---------- */
+.menu { max-height: calc(100vh - 32px); }
+.demo-range { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.biome-warn { background: rgba(0, 0, 0, 0.34); padding: 2px 8px; border-radius: 999px; color: #fef08a; }
+.shop-item button:disabled { background: rgba(29, 27, 58, 0.1); color: #475569; opacity: 1; }

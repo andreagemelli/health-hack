@@ -79,7 +79,7 @@ export function FriendsModal({ open, onClose, myName, heroes = {}, onJoinDungeon
   };
 
   const cheer = async (username) => {
-    const res = await post('/api/friends/cheer', { username }, () => `Sent a cheer to ${username}! (+CHA)`);
+    const res = await post('/api/friends/cheer', { username }, () => `Sent a cheer to ${username}!`);
     if (res && onFlash) onFlash(`Cheered ${username} on!`);
   };
 
@@ -101,7 +101,7 @@ export function FriendsModal({ open, onClose, myName, heroes = {}, onJoinDungeon
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close friends">×</button>
         <div className="rpg-modal-head">
           <strong><UsersThree size={20} weight="fill" /> Friends &amp; Party</strong>
-          <small>Cheer each other on for Charisma (+CHA) and raid dungeons together (+15% ATK).</small>
+          <small>Cheer each other on in town and raid dungeons together (+15% Party Synergy ATK).</small>
         </div>
 
         <div className="friends-tabs" role="tablist">
@@ -155,7 +155,7 @@ export function FriendsModal({ open, onClose, myName, heroes = {}, onJoinDungeon
                         className="friend-act"
                         disabled={busy}
                         onClick={() => cheer(f.username)}
-                        title="Send a warm cheer (+CHA)"
+                        title="Send a warm cheer in town"
                       >
                         <HandHeart size={14} weight="fill" /> Cheer
                       </button>

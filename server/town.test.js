@@ -168,3 +168,13 @@ test('live push-ups swell the Hero and it settles back; a cheer reaches everyone
   room.cheer('PPPPP', { text: '5 push-ups', kind: 'rep' });
   assert.deepEqual(sent.at(-1), ['cheer', { id: 'p', text: '5 push-ups', kind: 'rep' }]);
 });
+
+test('stats grow only from real life: no in-game checkin mana, no CHA for cheering', async () => {
+  assert.equal(town().messages.checkin, undefined); // the water checkin message is gone
+  // index.js starts the server on import, so read the cheer handler as text.
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('./index.js', import.meta.url), 'utf8');
+  const cheer = src.slice(src.indexOf("'/api/friends/cheer'"), src.indexOf("'/api/friends/invite'"));
+  assert.ok(cheer.length > 0);
+  assert.doesNotMatch(cheer, /reward\(/);
+});
