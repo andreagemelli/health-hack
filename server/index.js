@@ -9,7 +9,8 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom } from './town.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
 import { parseSummary, merge } from './ingest.js';
-import { createStarterHero } from './party.js';
+import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
+import { createStarterHero, matchParty } from './party.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
@@ -37,6 +38,37 @@ app.post('/api/hero/:name/starter', (req, res) => {
   if (!name) return res.status(400).json({ error: 'missing hero name' });
   const hero = createStarterHero(req.body || {});
   res.json({ hero });
+});
+
+const dungeonStore = new Map();
+let nextDungeonId = 1;
+
+app.post('/api/dungeon/start', (req, res) => {
+  const pool = Array.isArray(req.body?.pool) ? req.body.pool : [{ id: 'hero-1', level: 1 }];
+  const targetLevel = Number(req.body?.targetLevel) || 1;
+  const party = matchParty(pool, targetLevel, 4);
+  const id = String(nextDungeonId++);
+  const state = createDungeon(party);
+  dungeonStore.set(id, state);
+  res.json({ id, state });
+});
+
+app.post('/api/dungeon/:id/step', (req, res) => {
+  const state = dungeonStore.get(req.params.id);
+  if (!state) return res.status(404).json({ error: 'dungeon not found' });
+  const dt = Math.min(Math.max(Number(req.body?.dt) || 1, 0.1), 5);
+  const next = stepDungeon(state, dt);
+  dungeonStore.set(req.params.id, next);
+  res.json({ id: req.params.id, state: next });
+});
+
+app.post('/api/dungeon/:id/ability', (req, res) => {
+  const state = dungeonStore.get(req.params.id);
+  if (!state) return res.status(404).json({ error: 'dungeon not found' });
+  const heroId = String(req.body?.heroId || '');
+  const { state: next, triggered } = triggerAbility(state, heroId);
+  dungeonStore.set(req.params.id, next);
+  res.json({ id: req.params.id, triggered, state: next });
 });
 
 app.get('/health', async (_req, res) => {
