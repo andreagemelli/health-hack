@@ -11,8 +11,9 @@ canvas { touch-action: none; }
 
 .panel {
   position: fixed; left: 50%; transform: translateX(-50%);
-  background: var(--paper); border-radius: 20px; padding: 20px;
-  box-shadow: 0 10px 30px rgba(35, 50, 74, 0.18);
+  background: rgba(255, 253, 248, 0.94); backdrop-filter: blur(8px);
+  border-radius: 20px; padding: 20px;
+  box-shadow: 0 12px 32px rgba(35, 50, 74, 0.2);
   width: min(360px, calc(100vw - 32px)); box-sizing: border-box;
   display: flex; flex-direction: column; gap: 12px;
 }
