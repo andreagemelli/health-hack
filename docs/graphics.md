@@ -1,6 +1,8 @@
 # Graphics: Heroes, the town and the Companion
 
-Where the visuals stand, how they are built, what we have tried, and what is still open. Terms follow `GLOSSARY.md`; the stack decision is `docs/adr/0002-3d-web-world-and-native-companion.md`.
+Where the visuals stand, how they are built, what we have tried, and what is still open.
+
+> **Status (28 Nov, afternoon):** the direction below was taken. Heroes in town are rigged KayKit Adventurers characters (#42, `src/KayKitBody.jsx`, `public/heroes/`), and the Companion shows the same 3D Hero through `/hero?code=` in a WebView. The sections below record how we got there. Terms follow `GLOSSARY.md`; the stack decision is `docs/adr/0002-3d-web-world-and-native-companion.md`.
 
 ## How a Hero gets its look
 
