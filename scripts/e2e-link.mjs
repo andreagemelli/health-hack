@@ -28,7 +28,10 @@ const { token, error } = await post('/api/auth/register', { username: user, pass
 if (!token) { console.error('register failed:', error); process.exit(2); }
 const { code } = await post('/api/companion/new', {});
 const room = await new Client(ws).joinOrCreate('town', { token, code, color: '#6fa8dc', player: user });
+const cheers = [];
 room.onMessage('code', () => {});
+room.onMessage('chat', () => {});
+room.onMessage('cheer', (m) => cheers.push(m));
 const hero = () => room.state.heroes?.get(room.sessionId);
 await expect('world Hero exists after join', () => !!hero(), Boolean);
 const start = { ...hero()?.toJSON?.() ?? hero() };
@@ -71,6 +74,11 @@ const gear = s.gear.find((g) => g.unlocked && g.slot === 'weapon' && g.id !== s.
 await post(`/api/companion/${code}/equip`, { slot: 'weapon', id: gear.id });
 await expect(`equipping ${gear.name} on the phone shows in town`, () => hero()?.weapon, (v) => v === gear.id);
 
+for (let i = 0; i < 10; i++) await post(`/api/companion/${code}/pushups`, { reps: 1 });
+await expect('live push-ups swell the Hero in town', () => hero()?.pump, (v) => v > 0.5);
+await expect('a set of 10 push-ups grows Strength in town', () => hero()?.strength, (v) => v > str);
+await expect('everyone in town gets a cheer for each push-up', () => cheers.filter((c) => c.kind === 'rep').length, (v) => v === 10);
+
 await post('/api/meditate/start', { code });
 await expect('starting Calm on the phone sits the Hero in the circle', () => hero()?.meditating, (v) => v === true);
 await post('/api/meditate/finish', { code });
@@ -102,6 +110,8 @@ const login = await post('/api/auth/login', { username: phoneUser, password });
 const room2 = await new Client(ws).joinOrCreate('town', { token: login.token, code: 'ZZZZZ', color: '#6fa8dc', player: phoneUser }); // this browser had another code
 let told = null;
 room2.onMessage('code', (c) => { told = c; });
+room2.onMessage('cheer', () => {});
+room2.onMessage('chat', () => {});
 const hero2 = () => room2.state.heroes?.get(room2.sessionId);
 await expect('a Hero created on the phone has a name and an account', () => created.name, (v) => v === phoneUser);
 await expect('logging into the game with that account brings in the phone Hero', () => told, (v) => v === created.code);

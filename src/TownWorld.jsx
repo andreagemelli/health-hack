@@ -1217,7 +1217,7 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon,
       <ClickMarker targetRef={localControl?.clickTargetRef} />
 
       {Object.entries(heroes).map(([id, h]) => (
-        <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} localControl={id === myId ? localControl : null} />
+        <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} localControl={id === myId ? localControl : null} cheerId={id} />
       ))}
 
       <CameraRig posRef={myPosRef} active={Boolean(myId && heroes[myId])} yawRef={yawRef} />
