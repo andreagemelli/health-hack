@@ -6,7 +6,14 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import { KayKitBody } from './KayKitBody.jsx';
 
-const POLL_MS = 3000; // equips and model changes on the phone show up here within a few seconds
+const POLL_MS = 3000;
+
+// Mounted inside Suspense next to the body, so it fires once the model has loaded: the Companion only shows the
+// WebView after this message, so a server without this page can never leak the website into the app.
+function Ready() {
+  useEffect(() => { window.ReactNativeWebView?.postMessage('hero-ready'); }, []);
+  return null;
+} // equips and model changes on the phone show up here within a few seconds
 
 function Viewer({ code }) {
   const [saved, setSaved] = useState(null);
@@ -29,7 +36,7 @@ function Viewer({ code }) {
       <hemisphereLight args={['#ffffff', '#f6dfcd', 1.6]} />
       <directionalLight position={[3, 5, 4]} intensity={2.2} />
       <directionalLight position={[-3, 2, -4]} intensity={0.8} color="#a29cff" />
-      <Suspense fallback={null}>{hero && <group key={hero.model} position={[0, -0.1, 0]}><KayKitBody hero={hero} motion={motion} /></group>}</Suspense>
+      <Suspense fallback={null}>{hero && <group key={hero.model} position={[0, -0.1, 0]}><KayKitBody hero={hero} motion={motion} /><Ready /></group>}</Suspense>
       <mesh rotation-x={-Math.PI / 2} position={[0, -0.09, 0]}>
         <circleGeometry args={[0.8, 32]} />
         <meshBasicMaterial color="#000" transparent opacity={0.12} />

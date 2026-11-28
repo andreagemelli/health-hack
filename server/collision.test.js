@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveCollision, TOWN_RADIUS } from './collision.js';
+import { resolveCollision, getGroundHeight, TOWN_RADIUS } from './collision.js';
 
 test('pushes hero out of center well', () => {
   const res = resolveCollision(0.2, 0.2);
@@ -26,4 +26,25 @@ test('pushes hero out of lantern posts, Gus NPC, and dungeon portal', () => {
 
   const portal = resolveCollision(7.5, -3.5);
   assert.ok(Math.abs(portal.x - 7.5) >= 1.49 || Math.abs(portal.z - -3.5) >= 0.69);
+});
+
+test('blocks hero from walking into river or pond, but allows wooden bridge', () => {
+  const river = resolveCollision(4, 19.0, 0);
+  assert.ok(Math.abs(river.z - (18.5 + 4 * Math.tan(0.15))) >= 3.2);
+
+  const pond = resolveCollision(-15, 24, 0);
+  assert.ok(Math.hypot(pond.x - -15, pond.z - 24) >= 8.5);
+
+  const bridge = resolveCollision(0, 18.5, 0.48);
+  assert.equal(bridge.x, 0);
+  assert.equal(bridge.z, 18.5);
+  assert.equal(getGroundHeight(0, 18.5, 0.2), 0.48);
+});
+
+test('allows standing on climbable platforms when jumping high enough', () => {
+  assert.equal(getGroundHeight(0, 0, 0.8), 0.72); // fountain rim
+  assert.equal(getGroundHeight(-16, -12.2, 1.3), 1.25); // watchtower ledge 1
+  const onRoof = resolveCollision(0, -7, 3.2);
+  assert.equal(onRoof.x, 0);
+  assert.equal(onRoof.z, -7);
 });

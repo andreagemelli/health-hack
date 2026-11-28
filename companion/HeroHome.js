@@ -2,9 +2,9 @@
 // Hero (the 3D Hero, its Attributes, gear and look) · Train (today's Just-Right Quest and what grows each Attribute) ·
 // Learn (the live town quiz written by Claude, and Calm) · Settings (link, permissions, reminders, Apple Watch).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { Pedometer } from 'expo-sensors';
+import { Accelerometer, Pedometer } from 'expo-sensors';
 import * as Haptics from 'expo-haptics';
 import * as Notifications from 'expo-notifications';
 import {
@@ -35,7 +35,22 @@ Notifications.setNotificationHandler({
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 
-export default function HeroHome({ t, code, server, initial, onUnlink }) {
+// Step detection from raw acceleration, for when the system pedometer is off limits (Expo Go on Android has no
+// Physical activity permission). Each step is a bump in total acceleration: smooth it, count a step when it rises
+// past HIGH (in g), re-arm once it falls back under LOW. MIN_GAP_MS caps it at ~3 steps/s so shaking can't farm steps.
+const HIGH = 1.12, LOW = 1.03, MIN_GAP_MS = 300;
+function watchAccelSteps(onCount) {
+  let smooth = 1, armed = true, last = 0, count = 0;
+  Accelerometer.setUpdateInterval(40);
+  return Accelerometer.addListener(({ x, y, z }) => {
+    smooth = smooth * 0.75 + Math.sqrt(x * x + y * y + z * z) * 0.25;
+    const now = Date.now();
+    if (armed && smooth > HIGH && now - last > MIN_GAP_MS) { armed = false; last = now; onCount(++count); }
+    else if (!armed && smooth < LOW) armed = true;
+  });
+}
+
+export default function HeroHome({ t, scheme, code, server, initial, onUnlink }) {
   const [sheet, setSheet] = useState(initial);
   const [tab, setTab] = useState('hero');
   const [learn, setLearn] = useState('quiz');
@@ -78,20 +93,37 @@ export default function HeroHome({ t, code, server, initial, onUnlink }) {
   const log = (type, withOthers = false) => api(`/api/companion/${code}/activity`, { type, withOthers }).then(handle).catch(() => setOffline(true));
   const go = (id) => { if (IN_LEARN[id]) { setLearn(IN_LEARN[id]); setTab('learn'); } else log(id); };
 
-  // Live steps from the iPhone motion sensor. Every 2,500 steps of the day grow the Hero (the server decides).
+  // Live steps from the phone's motion sensor. Every 2,500 steps of the day grow the Hero (the server decides).
+  // iPhone (CoreMotion) knows today's history. Android's step sensor doesn't, so it resumes from the day total the
+  // server already has (it only ever goes up) and adds live steps; in Expo Go it counts them from the accelerometer.
+  // ponytail: Health Connect (needs our own APK) would give Android the real day total.
   useEffect(() => {
     let sub;
+    let cancelled = false;
     (async () => {
-      const { granted } = await Pedometer.requestPermissionsAsync();
-      if (!granted) return setMotion('denied');
-      if (!(await Pedometer.isAvailableAsync())) return setMotion('unavailable');
-      const base = (await Pedometer.getStepCountAsync(startOfToday(), new Date())).steps;
+      if (Platform.OS === 'ios') {
+        const { granted } = await Pedometer.requestPermissionsAsync();
+        if (!granted) return setMotion('denied');
+        if (!(await Pedometer.isAvailableAsync())) return setMotion('unavailable');
+        const base = (await Pedometer.getStepCountAsync(startOfToday(), new Date())).steps;
+        if (cancelled) return;
+        setSteps(base);
+        setMotion('ok');
+        sub = Pedometer.watchStepCount((r) => setSteps(base + r.steps));
+        return;
+      }
+      const { granted } = await Pedometer.requestPermissionsAsync().catch(() => ({ granted: false }));
+      const pedometer = granted && (await Pedometer.isAvailableAsync().catch(() => false));
+      if (cancelled) return;
+      const base = initial?.steps || 0;
       setSteps(base);
       setMotion('ok');
-      sub = Pedometer.watchStepCount((r) => setSteps(base + r.steps));
+      sub = pedometer
+        ? Pedometer.watchStepCount((r) => setSteps(base + r.steps))
+        : watchAccelSteps((n) => setSteps(base + n));
     })().catch(() => setMotion('unavailable'));
-    return () => sub?.remove();
-  }, []);
+    return () => { cancelled = true; sub?.remove(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (steps === null) return;
@@ -166,13 +198,34 @@ export default function HeroHome({ t, code, server, initial, onUnlink }) {
 
 // The same KayKit Hero as in town, drawn by the server's /hero viewer page (src/HeroViewer.jsx).
 // webRef lets the Hero tab try gear on (window.heroTry) and refresh right after an equip (window.heroReload).
+// The WebView stays invisible until the viewer says the Hero is drawn, and can't navigate anywhere else:
+// the app never shows the website's own screens (login, town). No viewer on the server -> a native card instead.
+const VIEWER_WAIT_MS = 12000;
 export function HeroStage({ t, server, code, height = 300, webRef, children, bleed = false }) {
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState('loading'); // loading | ready | missing
+  const viewer = `${server}/hero?code=${code}`;
+  useEffect(() => {
+    setState('loading');
+    const id = setTimeout(() => setState((s) => (s === 'ready' ? s : 'missing')), VIEWER_WAIT_MS);
+    return () => clearTimeout(id);
+  }, [viewer]);
   return (
     <View style={[styles.stage, bleed && styles.bleed, { backgroundColor: t.stage, height }]}>
-      <WebView ref={webRef} source={{ uri: `${server}/hero?code=${code}&bg=${encodeURIComponent(t.stage)}` }} style={{ backgroundColor: 'transparent' }}
-        onLoadEnd={() => setLoading(false)} scrollEnabled={false} bounces={false} overScrollMode="never" originWhitelist={['*']} />
-      {loading && <ActivityIndicator style={StyleSheet.absoluteFill} color={t.accent} />}
+      {state !== 'missing' && (
+        <WebView ref={webRef} source={{ uri: `${viewer}&bg=${encodeURIComponent(t.stage)}` }}
+          style={{ backgroundColor: 'transparent', opacity: state === 'ready' ? 1 : 0 }}
+          onMessage={(e) => e.nativeEvent.data === 'hero-ready' && setState('ready')}
+          onShouldStartLoadWithRequest={(r) => r.url.startsWith(`${server}/hero?`)}
+          scrollEnabled={false} bounces={false} overScrollMode="never" originWhitelist={['*']} />
+      )}
+      {state === 'loading' && <ActivityIndicator style={StyleSheet.absoluteFill} color={t.accent} />}
+      {state === 'missing' && (
+        <View style={[StyleSheet.absoluteFill, styles.stageFallback]}>
+          <ShieldCheck size={56} color={t.accent} weight="fill" />
+          <Text style={[styles.label, { color: t.text }]}>Your Hero is linked</Text>
+          <Text style={[styles.tiny, styles.centerText, { color: t.muted }]}>This server can't draw the 3D Hero yet. Check the server address on the link screen.</Text>
+        </View>
+      )}
       {children}
     </View>
   );
@@ -590,6 +643,8 @@ const styles = StyleSheet.create({
   banner: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 24, padding: 12, marginHorizontal: 20, marginTop: 8 },
   stage: { borderRadius: 24, overflow: 'hidden' },
   bleed: { marginHorizontal: -20, marginTop: -16, borderRadius: 0, borderBottomLeftRadius: 32, borderBottomRightRadius: 32 },
+  stageFallback: { alignItems: 'center', justifyContent: 'center', gap: 8, padding: 24 },
+  centerText: { textAlign: 'center' },
   stageTop: { position: 'absolute', top: 14, left: 20, flexDirection: 'row', alignItems: 'center', gap: 8 },
   lvlBadge: { borderRadius: 14, paddingVertical: 4, paddingHorizontal: 10 },
   lvlText: { fontFamily: F.bold, fontSize: 14 },

@@ -1,63 +1,48 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import { fxBus } from './fx.js';
+import { Hero } from './Hero.jsx';
+import {
+  Boulder, CameraRig, Cloud, LanternPost, SkyAndVista, StylizedTree,
+  makeCobbleTexture, makeDirtTexture, makeGrassTexture,
+} from './TownWorld.jsx';
 
+// Dungeons are built from the same kit as the town (painted textures, sky, trees, boulders, lanterns, the same
+// sun-and-sky light rig, the same Hero and camera), so a run feels like a corner of Emerald Vale, not another game.
+// Each biome only changes the tint, the light and the props around the walls.
+// Pillar positions mirror server/dungeonRoom.js BIOMES: the server owns collision.
 export const BIOME_THEMES = {
   meadow: {
     name: 'Whispering Meadow',
-    bg: '#b7e4f9',
-    fog: '#b7e4f9',
-    floor: '#7ec868',
-    grid1: '#68b354',
-    grid2: '#73be5e',
-    wall: '#8b6343',
-    pillar: '#7a5230',
-    torch: '#fde047',
-    ambientTop: '#ffffff',
-    ambientBot: '#86efac',
+    sky: '#ffffff', fog: '#cfe6f5', fogNear: 40, fogFar: 130,
+    hemi: ['#b8e1ff', '#3a6b35', 1.15], sun: ['#fff6e0', 1.65], fill: ['#93c5fd', 0.45],
+    floor: 'grass', floorTint: '#ffffff', outer: 'grass', outerTint: '#ffffff', wall: '#d6cbb5', roof: '#2c4a7c',
+    torch: '#fde047', decor: 'meadow',
     pillars: [{ x: -4.5, z: 0, r: 1.1 }, { x: 4.5, z: 0, r: 1.1 }, { x: 0, z: -5.5, r: 1.1 }],
   },
   crypt: {
     name: 'Shadow Crypt',
-    bg: '#141522',
-    fog: '#141522',
-    floor: '#2b2d3c',
-    grid1: '#3f4259',
-    grid2: '#35374a',
-    wall: '#474a66',
-    pillar: '#525675',
-    torch: '#fb923c',
-    ambientTop: '#a5b4fc',
-    ambientBot: '#1e1b4b',
+    sky: '#4a5080', fog: '#2a2f4a', fogNear: 26, fogFar: 95,
+    hemi: ['#a5b4fc', '#1e1b4b', 0.8], sun: ['#c7d2fe', 0.95], fill: ['#818cf8', 0.45],
+    floor: 'cobble', floorTint: '#9aa2c4', outer: 'dirt', outerTint: '#5d6380', wall: '#8890b0', roof: '#3b3f6b',
+    torch: '#fb923c', decor: 'crypt',
     pillars: [{ x: -5, z: -5, r: 1.15 }, { x: 5, z: -5, r: 1.15 }, { x: -5, z: 5, r: 1.15 }, { x: 5, z: 5, r: 1.15 }],
   },
   volcano: {
     name: 'Ember Caldera',
-    bg: '#240b0b',
-    fog: '#240b0b',
-    floor: '#3f1d1d',
-    grid1: '#f97316',
-    grid2: '#7c2d12',
-    wall: '#292524',
-    pillar: '#44403c',
-    torch: '#ef4444',
-    ambientTop: '#fdba74',
-    ambientBot: '#7f1d1d',
+    sky: '#e0785a', fog: '#4a1d14', fogNear: 26, fogFar: 95,
+    hemi: ['#fdba74', '#7f1d1d', 0.85], sun: ['#ffb37a', 1.25], fill: ['#ef4444', 0.45],
+    floor: 'dirt', floorTint: '#b06548', outer: 'dirt', outerTint: '#5e2c22', wall: '#7a6660', roof: '#7f1d1d',
+    torch: '#ef4444', decor: 'volcano',
     pillars: [{ x: 0, z: 0, r: 1.6 }, { x: -6, z: -4, r: 1.1 }, { x: 6, z: 4, r: 1.1 }],
   },
   citadel: {
     name: 'Astral Citadel',
-    bg: '#13092b',
-    fog: '#13092b',
-    floor: '#25174a',
-    grid1: '#a855f7',
-    grid2: '#4c1d95',
-    wall: '#3b1f6e',
-    pillar: '#6d28d9',
-    torch: '#e879f9',
-    ambientTop: '#e9d5ff',
-    ambientBot: '#2e1065',
+    sky: '#8b6fd6', fog: '#2a1a55', fogNear: 26, fogFar: 95,
+    hemi: ['#e9d5ff', '#2e1065', 0.85], sun: ['#f0e6ff', 1.15], fill: ['#c084fc', 0.5],
+    floor: 'cobble', floorTint: '#bfaff0', outer: 'cobble', outerTint: '#54428a', wall: '#a596d6', roof: '#4c1d95',
+    torch: '#e879f9', decor: 'citadel',
     pillars: [
       { x: -5.5, z: -5.5, r: 1.1 }, { x: 5.5, z: -5.5, r: 1.1 },
       { x: -5.5, z: 5.5, r: 1.1 }, { x: 5.5, z: 5.5, r: 1.1 },
@@ -65,6 +50,25 @@ export const BIOME_THEMES = {
     ],
   },
 };
+
+// Client copy of server/dungeonRoom.js resolveArenaPos (that module pulls in the Colyseus server), used to predict
+// your own Hero's movement between server updates.
+const ARENA_HALF = 11.5;
+function resolveArenaPos(x, z, pillars) {
+  let nx = Math.max(-ARENA_HALF, Math.min(ARENA_HALF, x));
+  let nz = Math.max(-ARENA_HALF, Math.min(ARENA_HALF, z));
+  for (const p of pillars) {
+    const dx = nx - p.x;
+    const dz = nz - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < p.r) {
+      const a = d > 0.0001 ? Math.atan2(dz, dx) : 0;
+      nx = p.x + Math.cos(a) * p.r;
+      nz = p.z + Math.sin(a) * p.r;
+    }
+  }
+  return { x: nx, z: nz };
+}
 
 const ENEMY_COLORS = { slime: '#22c55e', goblin: '#dc2626', boss: '#7c3aed' };
 
@@ -74,124 +78,6 @@ function HpBar({ hp, maxHp, color = '#4ade80', width = 46 }) {
     <div className="hpbar3d" style={{ width }}>
       <div style={{ width: `${pct}%`, background: color }} />
     </div>
-  );
-}
-
-function ArenaHero({ hero, me, myPosRef }) {
-  const ref = useRef();
-  const body = useRef();
-  const leftLeg = useRef();
-  const rightLeg = useRef();
-  const leftArm = useRef();
-  const rightArm = useRef();
-  const flash = useRef(0);
-  const tunicMat = useRef();
-
-  useEffect(() => fxBus.on((events) => {
-    for (const e of events) if (e.t === 'hurt' && e.id === hero.id) flash.current = 0.15;
-  }), [hero.id]);
-
-  useFrame(({ clock }, dt) => {
-    if (!ref.current) return;
-    const dx = hero.x - ref.current.position.x;
-    const dz = hero.z - ref.current.position.z;
-    const alpha = 1 - Math.exp(-14 * dt);
-    ref.current.position.x += dx * alpha;
-    ref.current.position.z += dz * alpha;
-    if (me && myPosRef) {
-      myPosRef.current.x = ref.current.position.x;
-      myPosRef.current.z = ref.current.position.z;
-    }
-    const moving = Math.hypot(dx, dz) > 0.02;
-    const t = clock.getElapsedTime();
-    if (moving && hero.alive) ref.current.rotation.y = Math.atan2(dx, dz);
-    if (body.current) {
-      body.current.position.y = hero.alive ? (moving ? Math.abs(Math.sin(t * 12)) * 0.1 : Math.sin(t * 3) * 0.03) : 0.12;
-      const lie = hero.alive ? 0 : -Math.PI / 2;
-      body.current.rotation.x += (lie - body.current.rotation.x) * Math.min(1, dt * 8);
-    }
-    const swing = hero.alive && moving ? Math.sin(t * 12) * 0.6 : 0;
-    if (leftLeg.current) leftLeg.current.rotation.x = swing;
-    if (rightLeg.current) rightLeg.current.rotation.x = -swing;
-    if (leftArm.current) leftArm.current.rotation.x = -swing * 0.7;
-    if (rightArm.current) rightArm.current.rotation.x = swing * 0.7;
-    flash.current = Math.max(0, flash.current - dt);
-    if (tunicMat.current) tunicMat.current.emissive.set(flash.current > 0 ? '#ff2d2d' : '#000000');
-  });
-
-  const tunic = hero.alive ? hero.color : '#64748b';
-  const [start] = useState(() => [hero.x, 0, hero.z]);
-  return (
-    <group ref={ref} position={start}>
-      {me && hero.alive && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-          <ringGeometry args={[0.55, 0.68, 32]} />
-          <meshBasicMaterial color="#4ade80" transparent opacity={0.75} />
-        </mesh>
-      )}
-      {!hero.alive && (
-        <>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
-            <ringGeometry args={[1.25, 1.4, 40]} />
-            <meshBasicMaterial color="#fbbf24" transparent opacity={0.35} />
-          </mesh>
-          {hero.revive > 0 && (
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
-              <ringGeometry args={[1.25, 1.4, 40, 1, Math.PI / 2, Math.PI * 2 * hero.revive]} />
-              <meshBasicMaterial color="#4ade80" />
-            </mesh>
-          )}
-        </>
-      )}
-      {hero.shield > 0 && (
-        <mesh position={[0, 0.85, 0]}>
-          <sphereGeometry args={[0.8, 18, 14]} />
-          <meshBasicMaterial color="#6fc3ff" transparent opacity={0.22} />
-        </mesh>
-      )}
-      <group ref={body}>
-        <group ref={leftLeg} position={[-0.14, 0.28, 0]}>
-          <mesh position={[0, -0.14, 0.03]} castShadow><boxGeometry args={[0.16, 0.26, 0.22]} /><meshStandardMaterial color="#4a3728" roughness={0.8} /></mesh>
-        </group>
-        <group ref={rightLeg} position={[0.14, 0.28, 0]}>
-          <mesh position={[0, -0.14, 0.03]} castShadow><boxGeometry args={[0.16, 0.26, 0.22]} /><meshStandardMaterial color="#4a3728" roughness={0.8} /></mesh>
-        </group>
-        <mesh position={[0, 0.62, 0]} castShadow><cylinderGeometry args={[0.26, 0.34, 0.62, 12]} /><meshStandardMaterial ref={tunicMat} color={tunic} roughness={0.6} /></mesh>
-        <mesh position={[0, 0.46, 0]} castShadow><cylinderGeometry args={[0.32, 0.33, 0.1, 12]} /><meshStandardMaterial color="#5c4033" roughness={0.7} /></mesh>
-        <mesh position={[0, 0.46, 0.32]}><boxGeometry args={[0.12, 0.1, 0.04]} /><meshStandardMaterial color="#ffd166" metalness={0.4} roughness={0.3} /></mesh>
-        <mesh position={[0, 0.6, -0.28]} rotation={[0.18, 0, 0]} castShadow><boxGeometry args={[0.46, 0.58, 0.06]} /><meshStandardMaterial color="#3b4d6b" roughness={0.8} /></mesh>
-        <group ref={leftArm} position={[-0.36, 0.78, 0]}>
-          <mesh position={[0, -0.16, 0]} castShadow><capsuleGeometry args={[0.08, 0.22, 4, 8]} /><meshStandardMaterial color={tunic} roughness={0.65} /></mesh>
-          <mesh position={[-0.08, -0.22, 0.12]} rotation={[Math.PI / 2, 0, -0.3]} castShadow><cylinderGeometry args={[0.2, 0.2, 0.06, 12]} /><meshStandardMaterial color="#b0b8c4" metalness={0.35} roughness={0.4} /></mesh>
-        </group>
-        <group ref={rightArm} position={[0.36, 0.78, 0]}>
-          <mesh position={[0, -0.16, 0]} castShadow><capsuleGeometry args={[0.08, 0.22, 4, 8]} /><meshStandardMaterial color={tunic} roughness={0.65} /></mesh>
-          <mesh position={[0.02, -0.28, 0.22]} rotation={[Math.PI / 3, 0, 0]} castShadow><boxGeometry args={[0.05, 0.48, 0.05]} /><meshStandardMaterial color="#fde047" metalness={0.5} roughness={0.2} /></mesh>
-        </group>
-        <mesh position={[0, 1.18, 0]} castShadow><sphereGeometry args={[0.27, 16, 16]} /><meshStandardMaterial color="#ffe0c7" roughness={0.6} /></mesh>
-        <mesh position={[0, 1.28, -0.03]} castShadow><sphereGeometry args={[0.28, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55]} /><meshStandardMaterial color="#5c4033" roughness={0.75} /></mesh>
-        {[-0.09, 0.09].map((ex) => (
-          <group key={ex} position={[ex, 1.2, 0.23]}>
-            <mesh><sphereGeometry args={[0.045, 8, 8]} /><meshBasicMaterial color="#ffffff" /></mesh>
-            <mesh position={[0, 0, 0.025]}><sphereGeometry args={[0.026, 8, 8]} /><meshBasicMaterial color="#23324a" /></mesh>
-          </group>
-        ))}
-      </group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]}>
-        <circleGeometry args={[0.42, 20]} />
-        <meshBasicMaterial color="#000" transparent opacity={0.22} />
-      </mesh>
-      <Html position={[0, 1.95, 0]} center zIndexRange={[5, 0]}>
-        <div className="arena-tag">
-          <span className={`label${me ? ' me' : ''}`}>Lv{hero.level ?? 1} {hero.name}</span>
-          {hero.alive ? (
-            <HpBar hp={hero.hp} maxHp={hero.maxHp} color={me ? '#4ade80' : '#60a5fa'} />
-          ) : (
-            <span className="label down">{hero.revive > 0 ? 'Reviving…' : 'Down: stand close to revive'}</span>
-          )}
-        </div>
-      </Html>
-    </group>
   );
 }
 
@@ -340,34 +226,232 @@ function ArenaLoot({ loot }) {
   );
 }
 
+
+// ---------- Arena dressing, from the town kit ----------
+const TEX = { grass: makeGrassTexture, cobble: makeCobbleTexture, dirt: makeDirtTexture };
+function useGroundTexture(kind, repeat) {
+  return useMemo(() => {
+    const t = TEX[kind]();
+    t.repeat.set(repeat, repeat);
+    return t;
+  }, [kind, repeat]);
+}
+
+// Stone column with a brazier on top: same low-poly stone as the town's watchtower and lantern posts.
 function TorchPillar({ x, z, r, idx, theme }) {
   const lightRef = useRef();
   const flame = useRef();
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    if (lightRef.current) lightRef.current.intensity = 7.5 + Math.sin(t * 9 + idx * 2) * 1.5;
+    if (lightRef.current) lightRef.current.intensity = 6 + Math.sin(t * 9 + idx * 2) * 1.2;
     if (flame.current) {
-      const s = 1 + Math.sin(t * 14 + idx) * 0.12;
-      flame.current.scale.set(s, 1.2 + Math.sin(t * 11 + idx) * 0.2, s);
+      const s = 0.9 + Math.sin(t * 13 + idx) * 0.16;
+      flame.current.scale.set(s, s * 1.25, s);
     }
   });
   return (
     <group position={[x, 0, z]}>
-      <mesh position={[0, 1.3, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[r * 0.75, r * 0.85, 2.6, 8]} />
-        <meshStandardMaterial color={theme.pillar} roughness={0.85} />
+      <mesh position={[0, 0.2, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[r * 0.95, r * 1.02, 0.4, 8]} />
+        <meshStandardMaterial color={theme.wall} roughness={0.9} flatShading />
       </mesh>
-      <mesh position={[0, 2.66, 0]}><cylinderGeometry args={[r * 0.82, r * 0.75, 0.14, 8]} /><meshStandardMaterial color={theme.wall} roughness={0.85} /></mesh>
-      <mesh ref={flame} position={[0, 2.9, 0]}><coneGeometry args={[0.2, 0.45, 8]} /><meshBasicMaterial color={theme.torch} /></mesh>
-      <pointLight ref={lightRef} position={[0, 3.1, 0]} color={theme.torch} intensity={8} distance={10} />
+      <mesh position={[0, 1.45, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[r * 0.66, r * 0.78, 2.3, 8]} />
+        <meshStandardMaterial color={theme.wall} roughness={0.9} flatShading />
+      </mesh>
+      <mesh position={[0, 2.68, 0]} castShadow>
+        <cylinderGeometry args={[r * 0.85, r * 0.7, 0.24, 8]} />
+        <meshStandardMaterial color="#64748b" roughness={0.88} flatShading />
+      </mesh>
+      <mesh position={[0, 2.9, 0]}>
+        <cylinderGeometry args={[0.42, 0.3, 0.26, 6]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.6} metalness={0.4} />
+      </mesh>
+      <mesh ref={flame} position={[0, 3.25, 0]}>
+        <coneGeometry args={[0.3, 0.75, 6]} />
+        <meshStandardMaterial color={theme.torch} emissive={theme.torch} emissiveIntensity={2.2} />
+      </mesh>
+      <pointLight ref={lightRef} position={[0, 3.4, 0]} color={theme.torch} intensity={6} distance={11} />
     </group>
   );
 }
 
-// Fixed Archero-style follow camera (WASD stays screen-aligned) with a little look-ahead and hit shake.
-function FollowCamera({ posRef, myId }) {
+// Crenellated curtain wall around the arena with watchtower-style corner towers and a gate arch at the south.
+const WALL = 12.3;
+function ArenaWalls({ theme, cobble }) {
+  const merlons = useMemo(() => {
+    const list = [];
+    for (let i = -11; i <= 11; i += 2) {
+      list.push([i, -WALL], [i, WALL], [-WALL, i], [WALL, i]);
+    }
+    return list.filter(([x, z]) => !(z === WALL && Math.abs(x) < 2.5));
+  }, []);
+  const segments = [
+    [0, -WALL, 25, 0.8], [-WALL, 0, 0.8, 25], [WALL, 0, 0.8, 25],
+    [-7.25, WALL, 10.5, 0.8], [7.25, WALL, 10.5, 0.8],
+  ];
+  return (
+    <group>
+      {segments.map(([x, z, w, d], i) => (
+        <mesh key={i} position={[x, 0.8, z]} castShadow receiveShadow>
+          <boxGeometry args={[w, 1.6, d]} />
+          <meshStandardMaterial map={cobble} color={theme.wall} roughness={0.9} />
+        </mesh>
+      ))}
+      {merlons.map(([x, z], i) => (
+        <mesh key={i} position={[x, 1.85, z]} castShadow>
+          <boxGeometry args={[0.9, 0.5, 0.9]} />
+          <meshStandardMaterial color={theme.wall} roughness={0.9} flatShading />
+        </mesh>
+      ))}
+      {[[-WALL, -WALL], [WALL, -WALL], [-WALL, WALL], [WALL, WALL]].map(([x, z], i) => (
+        <group key={i} position={[x, 0, z]}>
+          <mesh position={[0, 1.6, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[1.2, 1.4, 3.2, 10]} />
+            <meshStandardMaterial color={theme.wall} roughness={0.9} flatShading />
+          </mesh>
+          <mesh position={[0, 3.45, 0]} castShadow>
+            <cylinderGeometry args={[1.45, 1.3, 0.5, 10]} />
+            <meshStandardMaterial color="#64748b" roughness={0.88} flatShading />
+          </mesh>
+          <mesh position={[0, 4.6, 0]} castShadow>
+            <coneGeometry args={[1.6, 1.9, 10]} />
+            <meshStandardMaterial color={theme.roof} roughness={0.78} flatShading />
+          </mesh>
+          <mesh position={[0, 2.3, 0]}>
+            <boxGeometry args={[2.5, 0.5, 0.12]} />
+            <meshStandardMaterial color="#fef08a" emissive={theme.torch} emissiveIntensity={0.9} />
+          </mesh>
+        </group>
+      ))}
+      {/* South gate: the arch you came through, like the town's Arcane Dungeon Gate */}
+      <group position={[0, 0, WALL]}>
+        {[-1.9, 1.9].map((x) => (
+          <mesh key={x} position={[x, 1.1, 0]} castShadow><boxGeometry args={[0.8, 2.2, 1.0]} /><meshStandardMaterial color="#334155" roughness={0.82} /></mesh>
+        ))}
+        <mesh position={[0, 2.4, 0]} castShadow><boxGeometry args={[4.6, 0.45, 1.1]} /><meshStandardMaterial color="#1e293b" roughness={0.82} /></mesh>
+        {[-1.9, 1.9].map((x) => (
+          <mesh key={x} position={[x, 1.1, -0.52]}><boxGeometry args={[0.14, 1.6, 0.04]} /><meshBasicMaterial color="#c084fc" /></mesh>
+        ))}
+        <mesh position={[0, 1.1, 0.2]}>
+          <planeGeometry args={[3, 2.2]} />
+          <meshBasicMaterial color="#4f46e5" transparent opacity={0.55} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+// Props scattered outside the walls. Deterministic so every player in the party sees the same place.
+function ringSpots(n, seed, minR = 15, spread = 18) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + Math.sin(i * 12.9898 + seed) * 0.25;
+    let r = minR + ((Math.sin(i * 78.233 + seed) * 0.5 + 0.5) * spread);
+    let x = Math.cos(a) * r;
+    let z = Math.sin(a) * r;
+    const m = Math.max(Math.abs(x), Math.abs(z));
+    if (m < 14.5) { x *= 14.5 / m; z *= 14.5 / m; }
+    out.push({ x, z, s: 0.9 + ((i * 7) % 5) * 0.12, i });
+  }
+  return out;
+}
+
+function Crystal({ position, scale = 1, color }) {
+  const ref = useRef();
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const t = clock.getElapsedTime();
+    ref.current.rotation.y = t * 0.6 + position[0];
+    ref.current.position.y = position[1] + Math.sin(t * 1.6 + position[2]) * 0.25;
+  });
+  return (
+    <mesh ref={ref} position={position} scale={[scale, scale * 1.8, scale]} castShadow>
+      <octahedronGeometry args={[0.8, 0]} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={1.3} roughness={0.2} metalness={0.3} />
+    </mesh>
+  );
+}
+
+function LavaVent({ position, scale = 1 }) {
+  const glow = useRef();
+  useFrame(({ clock }) => {
+    if (glow.current) glow.current.emissiveIntensity = 1.6 + Math.sin(clock.getElapsedTime() * 3 + position[0]) * 0.5;
+  });
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 1.6, 0]} castShadow>
+        <coneGeometry args={[2.6, 3.2, 7]} />
+        <meshStandardMaterial color="#44302b" roughness={0.95} flatShading />
+      </mesh>
+      <mesh position={[0, 3.15, 0]}>
+        <cylinderGeometry args={[0.7, 0.9, 0.2, 7]} />
+        <meshStandardMaterial ref={glow} color="#fb923c" emissive="#ea580c" emissiveIntensity={1.8} />
+      </mesh>
+    </group>
+  );
+}
+
+function Decor({ theme }) {
+  const trees = useMemo(() => ringSpots(26, 1.3), []);
+  const rocks = useMemo(() => ringSpots(12, 4.1, 14.8, 10), []);
+  const near = useMemo(() => ringSpots(10, 7.7, 14.6, 4), []);
+  const kinds = ['oak', 'pine', 'blossom'];
+  switch (theme.decor) {
+    case 'meadow':
+      return (
+        <>
+          {trees.map((p) => <StylizedTree key={p.i} position={[p.x, 0, p.z]} scale={p.s * 1.15} kind={kinds[p.i % 3]} />)}
+          {rocks.map((p) => <Boulder key={p.i} position={[p.x, 0, p.z]} scale={p.s} />)}
+          <Cloud startX={-40} y={24} z={-34} scale={1.7} speed={0.3} />
+          <Cloud startX={20} y={27} z={-26} scale={1.4} speed={0.22} />
+          <Cloud startX={44} y={22} z={20} scale={1.5} speed={0.26} />
+        </>
+      );
+    case 'crypt':
+      return (
+        <>
+          {trees.map((p) => <StylizedTree key={p.i} position={[p.x, 0, p.z]} scale={p.s * 1.25} kind="pine" />)}
+          {rocks.map((p) => <Boulder key={p.i} position={[p.x, 0, p.z]} scale={p.s * 1.1} />)}
+          {near.map((p) => (
+            <mesh key={p.i} position={[p.x, 0.5, p.z]} rotation={[0, p.i, (p.i % 3 - 1) * 0.12]} castShadow>
+              <boxGeometry args={[0.7, 1.0, 0.22]} />
+              <meshStandardMaterial color="#8890b0" roughness={0.9} flatShading />
+            </mesh>
+          ))}
+          {[[-15, -15], [15, -15], [-15, 15], [15, 15]].map(([x, z]) => <LanternPost key={`${x},${z}`} position={[x, 0, z]} />)}
+        </>
+      );
+    case 'volcano':
+      return (
+        <>
+          {trees.filter((p) => p.i % 3 === 0).map((p) => <LavaVent key={p.i} position={[p.x * 1.15, 0, p.z * 1.15]} scale={p.s} />)}
+          {trees.filter((p) => p.i % 3 !== 0).map((p) => <Boulder key={p.i} position={[p.x, 0, p.z]} scale={p.s * 1.4} />)}
+          {near.map((p) => (
+            <mesh key={p.i} rotation={[-Math.PI / 2, 0, 0]} position={[p.x, 0.02, p.z]}>
+              <circleGeometry args={[0.8 + (p.i % 3) * 0.4, 10]} />
+              <meshStandardMaterial color="#fb923c" emissive="#ea580c" emissiveIntensity={1.4} />
+            </mesh>
+          ))}
+        </>
+      );
+    default:
+      return (
+        <>
+          {trees.filter((p) => p.i % 2 === 0).map((p) => <StylizedTree key={p.i} position={[p.x, 0, p.z]} scale={p.s * 1.2} kind="pine" />)}
+          {trees.filter((p) => p.i % 2 === 1).map((p) => (
+            <Crystal key={p.i} position={[p.x, 2.2 + (p.i % 4) * 0.6, p.z]} scale={p.s * 0.9} color={p.i % 4 === 1 ? '#38bdf8' : '#c084fc'} />
+          ))}
+          {rocks.map((p) => <Boulder key={p.i} position={[p.x, 0, p.z]} scale={p.s} />)}
+        </>
+      );
+  }
+}
+
+// Hit shake for the whole world (the town camera rig stays in charge of the camera itself).
+function ShakeGroup({ myId, children }) {
+  const ref = useRef();
   const shake = useRef(0);
-  const look = useRef(null);
   useEffect(() => fxBus.on((events) => {
     for (const e of events) {
       if (e.t === 'hurt' && e.id === myId) shake.current = Math.min(0.6, shake.current + e.a / 40);
@@ -375,23 +459,111 @@ function FollowCamera({ posRef, myId }) {
       if (e.t === 'nova' && e.id === myId) shake.current = Math.max(shake.current, 0.15);
     }
   }), [myId]);
-  useFrame(({ camera }, dt) => {
-    const { x, z } = posRef.current;
-    if (!look.current) {
-      look.current = { x, z };
-      camera.position.set(x, 15, z + 11);
-    }
-    const a = 1 - Math.exp(-6 * dt);
-    look.current.x += (x - look.current.x) * a;
-    look.current.z += (z - look.current.z) * a;
+  useFrame((_, dt) => {
     shake.current = Math.max(0, shake.current - dt * 1.8);
     const s = shake.current * shake.current;
-    const jx = (Math.random() - 0.5) * s;
-    const jz = (Math.random() - 0.5) * s;
-    camera.position.set(look.current.x * 0.85 + jx, 15, look.current.z * 0.85 + 11 + jz);
-    camera.lookAt(look.current.x * 0.85 + jx, 0, look.current.z * 0.85 - 0.5 + jz);
+    if (ref.current) ref.current.position.set((Math.random() - 0.5) * s, 0, (Math.random() - 0.5) * s);
   });
-  return null;
+  return <group ref={ref}>{children}</group>;
+}
+
+// A dungeon Hero is the town Hero (same model, look, gear and animations), plus run-only overlays.
+function ArenaHero({ id, h, look, me, myPosRef, predict }) {
+  const hero = {
+    ...look,
+    name: h.name, color: h.color, level: h.level ?? 1, x: h.x, z: h.z,
+    mana: 0, steps: 0, linked: false, meditating: false, synthetic: false,
+  };
+  return (
+    <Hero hero={hero} me={me} myPosRef={me ? myPosRef : undefined} predict={me ? predict : undefined} fxId={id} down={!h.alive}>
+      {!h.alive && (
+        <>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
+            <ringGeometry args={[1.25, 1.4, 40]} />
+            <meshBasicMaterial color="#fbbf24" transparent opacity={0.35} />
+          </mesh>
+          {h.revive > 0 && (
+            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+              <ringGeometry args={[1.25, 1.4, 40, 1, Math.PI / 2, Math.PI * 2 * h.revive]} />
+              <meshBasicMaterial color="#4ade80" />
+            </mesh>
+          )}
+        </>
+      )}
+      {h.shield > 0 && (
+        <mesh position={[0, 0.95, 0]}>
+          <sphereGeometry args={[0.95, 18, 14]} />
+          <meshBasicMaterial color="#6fc3ff" transparent opacity={0.2} depthWrite={false} />
+        </mesh>
+      )}
+      <Html position={[0, 2.02, 0]} center zIndexRange={[5, 0]}>
+        {h.alive
+          ? <HpBar hp={h.hp} maxHp={h.maxHp} color={me ? '#4ade80' : '#60a5fa'} />
+          : <span className="label down">{h.revive > 0 ? 'Reviving…' : 'Down: stand close to revive'}</span>}
+      </Html>
+    </Hero>
+  );
+}
+
+export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef }) {
+  const theme = BIOME_THEMES[state.biome] || BIOME_THEMES.crypt;
+  const myPosRef = useRef({ x: 0, y: 0, z: 2.5 });
+  const floorTex = useGroundTexture(theme.floor, 6);
+  const outerTex = useGroundTexture(theme.outer, 40);
+  const wallTex = useGroundTexture('cobble', 3);
+  const me = state.heroes[myId];
+  const predict = useMemo(() => ({
+    dirRef,
+    speed: me?.speed,
+    resolve: (x, z) => resolveArenaPos(x, z, theme.pillars),
+  }), [dirRef, me?.speed, theme]);
+
+  return (
+    <>
+      <fog attach="fog" args={[theme.fog, theme.fogNear, theme.fogFar]} />
+      <hemisphereLight args={theme.hemi} />
+      <directionalLight
+        position={[28, 38, 18]}
+        intensity={theme.sun[1]}
+        color={theme.sun[0]}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-24}
+        shadow-camera-right={24}
+        shadow-camera-top={24}
+        shadow-camera-bottom={-24}
+        shadow-bias={-0.0005}
+      />
+      <directionalLight position={[-22, 14, -24]} intensity={theme.fill[1]} color={theme.fill[0]} />
+
+      <SkyAndVista tint={theme.sky} />
+
+      <ShakeGroup myId={myId}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
+          <circleGeometry args={[120, 64]} />
+          <meshStandardMaterial map={outerTex} color={theme.outerTint} roughness={0.95} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0]} receiveShadow>
+          <planeGeometry args={[24.6, 24.6]} />
+          <meshStandardMaterial map={floorTex} color={theme.floorTint} roughness={0.92} />
+        </mesh>
+
+        <ArenaWalls theme={theme} cobble={wallTex} />
+        {theme.pillars.map((p, i) => <TorchPillar key={i} x={p.x} z={p.z} r={p.r} idx={i} theme={theme} />)}
+        <Decor theme={theme} />
+
+        {Object.entries(state.heroes).map(([id, h]) => (
+          <ArenaHero key={id} id={id} h={h} look={looks[h.name] || {}} me={id === myId} myPosRef={myPosRef} predict={predict} />
+        ))}
+        {Object.entries(state.enemies).map(([id, e]) => <ArenaEnemy key={id} enemy={e} />)}
+        {Object.entries(state.projectiles).map(([id, p]) => <ArenaProjectile key={id} proj={p} />)}
+        {Object.entries(state.loot || {}).map(([id, l]) => <ArenaLoot key={id} loot={l} />)}
+        <EffectsLayer myId={myId} />
+      </ShakeGroup>
+
+      <CameraRig posRef={myPosRef} active={Boolean(me)} yawRef={yawRef} />
+    </>
+  );
 }
 
 let fxSeq = 0;
@@ -499,56 +671,3 @@ function EffectsLayer({ myId }) {
   });
 }
 
-export function DungeonArena({ state, myId }) {
-  const theme = BIOME_THEMES[state.biome] || BIOME_THEMES.crypt;
-  const myPosRef = useRef({ x: 0, z: 2.5 });
-
-  return (
-    <>
-      <color attach="background" args={[theme.bg]} />
-      <fog attach="fog" args={[theme.fog, 26, 54]} />
-      <hemisphereLight args={[theme.ambientTop, theme.ambientBot, 0.95]} />
-      <directionalLight
-        position={[8, 16, 8]}
-        intensity={1.15}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-14}
-        shadow-camera-right={14}
-        shadow-camera-top={14}
-        shadow-camera-bottom={-14}
-      />
-
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[24, 24]} />
-        <meshStandardMaterial color={theme.floor} roughness={0.9} />
-      </mesh>
-      <gridHelper args={[24, 12, theme.grid1, theme.grid2]} position={[0, 0.01, 0]} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <planeGeometry args={[80, 80]} />
-        <meshBasicMaterial color={theme.bg} />
-      </mesh>
-
-      {[
-        [0, 1, -12.3, 25, 2, 0.6],
-        [0, 1, 12.3, 25, 2, 0.6],
-        [-12.3, 1, 0, 0.6, 2, 25],
-        [12.3, 1, 0, 0.6, 2, 25],
-      ].map(([x, y, z, w, h, d], i) => (
-        <mesh key={i} position={[x, y, z]} castShadow receiveShadow>
-          <boxGeometry args={[w, h, d]} />
-          <meshStandardMaterial color={theme.wall} roughness={0.85} />
-        </mesh>
-      ))}
-
-      {theme.pillars.map((p, i) => <TorchPillar key={i} x={p.x} z={p.z} r={p.r} idx={i} theme={theme} />)}
-
-      {Object.entries(state.heroes).map(([id, h]) => <ArenaHero key={id} hero={{ ...h, id }} me={id === myId} myPosRef={myPosRef} />)}
-      {Object.entries(state.enemies).map(([id, e]) => <ArenaEnemy key={id} enemy={e} />)}
-      {Object.entries(state.projectiles).map(([id, p]) => <ArenaProjectile key={id} proj={p} />)}
-      {Object.entries(state.loot || {}).map(([id, l]) => <ArenaLoot key={id} loot={l} />)}
-      <EffectsLayer myId={myId} />
-      <FollowCamera posRef={myPosRef} myId={myId} />
-    </>
-  );
-}
