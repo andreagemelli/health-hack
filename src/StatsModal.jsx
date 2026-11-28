@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BIOME_THEMES } from './DungeonArena.jsx';
 import { bestWave } from './progress.js';
 import { deriveHeroStats } from '../server/stats.js';
-import { ArrowRight, Fire, Leaf, Skull, Sparkle, Sword, Trophy, UsersThree } from '@phosphor-icons/react';
+import { ArrowRight, Check, Copy, Fire, Leaf, Shuffle, Skull, Sparkle, Sword, Trophy, UsersThree } from '@phosphor-icons/react';
 
 const ATTR_META = [
   { key: 'strength', label: 'STR', hint: 'Gym · +ATK & Higher Jump' },
@@ -62,7 +62,7 @@ export function StatsModal({ open, onClose, profile, heroes }) {
                 <i style={{ background: h.color || '#6fa8dc' }} />
                 <b>{h.name}</b>{h.synthetic ? <em className="synth-tag">NPC</em> : null}
               </span>
-              <small>Lv{h.level ?? 1} · {(h.steps ?? 0).toLocaleString()} steps · {h.mana ?? 0} Mana</small>
+              <small>Lv {h.level ?? 1} · {(h.steps ?? 0).toLocaleString()} steps · {h.mana ?? 0} Mana</small>
             </div>
           ))}
         </div>
@@ -72,35 +72,43 @@ export function StatsModal({ open, onClose, profile, heroes }) {
 }
 
 const BIOME_LIST = [
-  {
-    id: 'meadow', level: 1, tag: 'Easy',
-    icon: Leaf, accent: '#17784e', soft: '#e6f7ee', border: '#b6e3c8',
-    mechanic: 'Healing Sunwells',
-    desc: 'Sunlit enchanted glade with mossy runestones and emerald Sunwells that restore HP.',
-  },
-  {
-    id: 'crypt', level: 3, tag: 'Normal',
-    icon: Skull, accent: '#4c44e0', soft: '#efedff', border: '#d4cffc',
-    mechanic: 'Spike Traps & 2× Nova',
-    desc: 'Gothic catacomb with a central Sanctuary (2× Nova charge) and iron spike grates.',
-  },
-  {
-    id: 'volcano', level: 6, tag: 'Hard',
-    icon: Fire, accent: '#b45309', soft: '#fff1e6', border: '#fcd5b5',
-    mechanic: 'Lava Geysers & +35% Forge',
-    desc: 'Obsidian forge over molten lava. Hold the central crag for +35% ATK while dodging geysers.',
-  },
-  {
-    id: 'citadel', level: 10, tag: 'Epic',
-    icon: Sparkle, accent: '#0369a1', soft: '#e6f4ff', border: '#bae0ff',
-    mechanic: 'Warp Portals & Starfall',
-    desc: 'Floating starlight observatory with low-gravity haste, linked Warp Portals, and Starfall beams.',
-  },
+  { id: 'meadow', level: 1, tag: 'Easy', icon: Leaf, accent: '#17784e', soft: '#e6f7ee', border: '#b6e3c8', mechanic: 'Healing Sunwells', desc: 'Sunlit glade with HP-restoring Sunwells.' },
+  { id: 'crypt', level: 3, tag: 'Normal', icon: Skull, accent: '#4c44e0', soft: '#efedff', border: '#d4cffc', mechanic: 'Spike Traps · 2× Nova', desc: 'Gothic catacomb with Sanctuary & spike grates.' },
+  { id: 'volcano', level: 6, tag: 'Hard', icon: Fire, accent: '#b45309', soft: '#fff1e6', border: '#fcd5b5', mechanic: 'Geysers · +35% Forge', desc: 'Molten obsidian forge with +35% ATK center.' },
+  { id: 'citadel', level: 10, tag: 'Epic', icon: Sparkle, accent: '#0369a1', soft: '#e6f4ff', border: '#bae0ff', mechanic: 'Warp Portals · Starfall', desc: 'Low-gravity observatory with teleport pads.' },
 ];
+
+const PARTY_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const makePartyCode = () => Array.from({ length: 5 }, () => PARTY_CHARS[Math.floor(Math.random() * PARTY_CHARS.length)]).join('');
 
 export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
   const [partyCode, setPartyCode] = useState('');
+  const [openRuns, setOpenRuns] = useState([]);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const poll = () => fetch('/api/dungeon/open')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive && Array.isArray(d?.runs)) setOpenRuns(d.runs); })
+      .catch(() => {});
+    poll();
+    const id = setInterval(poll, 2500);
+    return () => { alive = false; clearInterval(id); };
+  }, [open]);
+
   if (!open) return null;
+
+  const copyInvite = (biomeId = 'meadow') => {
+    const code = partyCode.trim() || makePartyCode();
+    if (!partyCode.trim()) setPartyCode(code);
+    const url = `${location.origin}/?dungeon=${biomeId}&party=${encodeURIComponent(code)}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="picker">
@@ -109,18 +117,59 @@ export function DungeonPickerModal({ open, level = 1, onClose, onJoin }) {
           <span className="picker-emblem" aria-hidden="true"><Sword size={22} weight="fill" /></span>
           <div>
             <strong>Choose a Dungeon</strong>
-            <small>Co-op waves below Lutèce. Your Hero&apos;s real-life Attributes set your HP, attack, and speed.</small>
+            <small>Solo or co-op (up to 8 Heroes · +15% Party Synergy ATK with friends).</small>
           </div>
         </div>
 
-        <div className="picker-party">
-          <UsersThree size={18} weight="fill" />
-          <input
-            value={partyCode}
-            onChange={(e) => setPartyCode(e.target.value.toUpperCase().slice(0, 12))}
-            placeholder="Optional party code — share it with friends to join the same run"
-            aria-label="Party code"
-          />
+        {/* Live Co-op Lobby: 1-click join any active run */}
+        <div className="coop-box">
+          <div className="coop-head">
+            <span><UsersThree size={15} weight="fill" /> Play with Friends</span>
+            <small>{openRuns.length ? `${openRuns.length} active ${openRuns.length === 1 ? 'run' : 'runs'}` : 'Share a link or join live'}</small>
+          </div>
+
+          {openRuns.length > 0 && (
+            <div className="open-runs">
+              {openRuns.map((r, i) => (
+                <div key={`${r.biome}-${r.partyCode}-${i}`} className="open-run-row">
+                  <div>
+                    <strong>{BIOME_THEMES[r.biome]?.name || r.biome}</strong>
+                    <small>
+                      Wave {r.wave} · {r.players.slice(0, 3).join(', ')}{r.count > 3 ? ` +${r.count - 3}` : ''} ({r.count}/{r.maxClients})
+                      {r.partyCode ? ` · Code ${r.partyCode}` : ''}
+                    </small>
+                  </div>
+                  <button type="button" className="join-run-btn" onClick={() => onJoin(r.biome, r.partyCode)}>
+                    Join
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="coop-controls">
+            <input
+              value={partyCode}
+              onChange={(e) => setPartyCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))}
+              placeholder="Party code (blank = open lobby)"
+            />
+            <button
+              type="button"
+              className="coop-btn"
+              onClick={() => setPartyCode(makePartyCode())}
+              title="Generate a private party code"
+            >
+              <Shuffle size={15} weight="bold" /> New
+            </button>
+            <button
+              type="button"
+              className="coop-btn accent"
+              onClick={() => copyInvite('crypt')}
+              title="Copy direct invite link for friends"
+            >
+              {copied ? <><Check size={15} weight="bold" /> Copied</> : <><Copy size={15} weight="bold" /> Invite</>}
+            </button>
+          </div>
         </div>
 
         <div className="biomes">

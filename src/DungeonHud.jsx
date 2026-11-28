@@ -151,8 +151,16 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
   const [banner, setBanner] = useState(null);
   const [flash, setFlash] = useState(0);
   const [hint, setHint] = useState(true);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [best, setBest] = useState(() => bestWave(state.biome));
   const bannerTimer = useRef();
+
+  const copyRunInvite = () => {
+    const url = `${location.origin}/?dungeon=${state.biome}${state.partyCode ? `&party=${encodeURIComponent(state.partyCode)}` : ''}`;
+    navigator.clipboard?.writeText(url).catch(() => {});
+    setInviteCopied(true);
+    setTimeout(() => setInviteCopied(false), 2000);
+  };
 
   useEffect(() => {
     const id = setTimeout(() => setHint(false), 7000);
@@ -216,6 +224,9 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
                 {me.biomeBuff === 'sunwell' ? 'Sunwell +HP' : me.biomeBuff === 'sanctuary' ? 'Sanctuary 2× Nova' : me.biomeBuff === 'forge' ? 'Forge +35% ATK' : 'Astral +15% Spd'}
               </span>
             )}
+            {party.length >= 2 && (
+              <span className="mini-chip water">Co-op +15% ATK</span>
+            )}
             {Object.entries(owned).map(([k, n]) => (
               <span key={k} className="mini-chip" title={UPGRADES[k]?.name}><GearIcon name={UPGRADES[k]?.icon} size={14} />{n > 1 ? ` ×${n}` : ''}</span>
             ))}
@@ -233,6 +244,9 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
           <div className="dungeon-wave"><b>Wave {state.wave}</b><span>{state.status === 'active' ? `${enemiesLeft} left` : state.status === 'intermission' ? 'cleared' : 'ended'}</span></div>
           <div className="dungeon-score"><span>Score</span><b>{state.score}</b></div>
           <div className="dungeon-score"><span>Écus</span><b><Coins size={16} weight="fill" /> {me?.earned ?? 0}</b></div>
+          <button type="button" className="dungeon-invite-btn" onClick={copyRunInvite} title="Copy direct invite link for friends">
+            {inviteCopied ? 'Invite link copied!' : state.partyCode ? `Invite · ${state.partyCode}` : 'Invite Friend'}
+          </button>
         </div>
       </div>
 

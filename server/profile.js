@@ -34,6 +34,10 @@ export const ACTIVITIES = {
   meditate: { kind: 'calm', label: 'Meditated', grows: ['intelligence'] },
   quiz: { kind: 'mind', label: 'Quiz answer', grows: ['intelligence'] },
   steps: { kind: 'steps', label: '2,500 steps', as: 'walk', grows: ['dexterity', 'constitution'] },
+  // Live, for the town to see: a little XP every 250 steps, push-ups in sets of 10, meeting people at Gus's café.
+  stride: { kind: 'stride', label: '250 more steps', grows: ['xp'] },
+  pushups: { kind: 'strength', label: '10 push-ups', grows: ['strength'] },
+  meet: { kind: 'meet', label: 'Met someone at the café', grows: ['charisma'], together: true },
 };
 // Workout names as wearables and health stores write them (HealthKit, Health Connect, Thryve) -> an activity above.
 // Any sport we don't know still counts as a walk: Constitution grows from every sport.
@@ -49,10 +53,12 @@ const SPORTS = {
 export const sportActivity = (name) => SPORTS[String(name || '').toLowerCase().replace(/[^a-z]/g, '')] || 'walk';
 
 // How many times a day each kind grows the Hero. Consistency over volume; rest is a valid day.
-export const DAILY_LIMIT = { sport: 2, checkin: 3, rest: 1, calm: 2, mind: 3, steps: 4 };
+export const DAILY_LIMIT = { sport: 2, checkin: 3, rest: 1, calm: 2, mind: 3, steps: 4, stride: 40, strength: 5, meet: 3 }; // stride: 40 x 250 = 10k steps, then rest
 export const WATER_LIMIT = 8;
 const SPORT_XP = 10;
 const CALM_XP = 10;
+const STRIDE_XP = 2;
+const SET_XP = 10;
 const LOG_SIZE = 20;
 
 const today = () => Math.floor(Date.now() / 86_400_000);
@@ -86,7 +92,8 @@ export function getProfile(code, { hero, name, color, model, loadout }) {
 const snapshot = (h) => ({ xp: h.xp, level: h.level, mana: h.mana, ecus: h.ecus ?? 0, cooking: h.professions?.cooking ?? 0, ...h.attributes });
 
 // Register something the player really did. Returns exactly what it changed, so the phone can show it.
-export function logActivity(p, { type, withOthers = false }, day = today()) {
+// source: 'manual' when the player logged it on the phone (editable, deletable), 'auto' when tracked for them.
+export function logActivity(p, { type, withOthers = false, minutes, note, source = 'auto' }, day = today()) {
   const a = ACTIVITIES[type];
   if (!a) return { error: 'unknown activity' };
   withOthers = !!withOthers || !!a.together;
@@ -113,7 +120,15 @@ export function logActivity(p, { type, withOthers = false }, day = today()) {
   } else if (a.kind === 'calm') {
     grow('intelligence'); // a calm mind: Père Anselme's breath circle
     if (withOthers) grow('charisma');
-    h.xp += CALM_XP;
+    h.xp += withOthers ? CALM_XP * 2 : CALM_XP; // together counts double
+  } else if (a.kind === 'stride') {
+    h.xp += STRIDE_XP;
+  } else if (a.kind === 'strength') {
+    grow('strength');
+    h.xp += SET_XP;
+  } else if (a.kind === 'meet') {
+    grow('charisma');
+    h.xp += SET_XP;
   } else if (a.kind === 'mind') {
     p.hero = applyDay(h, { dayIndex: day, checkins: { mind: 1 } }, [], false).hero;
   }
@@ -124,9 +139,45 @@ export function logActivity(p, { type, withOthers = false }, day = today()) {
   const after = snapshot(p.hero);
   const gains = Object.fromEntries(Object.keys(after).filter((k) => k !== 'level' && after[k] > before[k]).map((k) => [k, after[k] - before[k]]));
   const unlocked = unlockedIds(p.hero).filter((id) => !unlockedBefore.has(id));
-  const entry = { at: Date.now(), type, label: a.label + (withOthers ? ' with others' : ''), gains, unlocked };
-  p.log = [entry, ...p.log].slice(0, LOG_SIZE);
+  const entry = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: Date.now(), type, label: a.label + (withOthers && !a.together ? ' with others' : ''), gains, unlocked, together: withOthers, source, ...cleanDetails({ minutes, note }) };
+  // Strides (every 250 steps) cheer in town but stay out of the log, so real activities aren't pushed out.
+  if (a.kind !== 'stride') p.log = [entry, ...p.log].slice(0, LOG_SIZE);
   return { counted: true, entry, gains, leveledUp: after.level > before.level, unlocked };
+}
+
+const cleanDetails = ({ minutes, note }) => ({
+  ...(Number.isFinite(Number(minutes)) && minutes !== '' && minutes !== null && minutes !== undefined ? { minutes: Math.max(1, Math.min(600, Math.round(Number(minutes)))) } : {}),
+  ...(typeof note === 'string' && note.trim() ? { note: note.trim().slice(0, 80) } : {}),
+});
+
+// Fix the details of something the player logged themselves (how long, a note). Rewards don't change: consistency, not volume.
+export function editEntry(p, id, details) {
+  const e = p.log.find((x) => x.id === id);
+  if (!e || e.source !== 'manual') return null;
+  delete e.minutes; delete e.note;
+  Object.assign(e, cleanDetails(details));
+  return e;
+}
+
+// Remove something logged by mistake: give back exactly what it gave, and free its daily slot.
+export function deleteEntry(p, id, day = today()) {
+  const i = p.log.findIndex((x) => x.id === id);
+  const e = p.log[i];
+  if (!e || e.source !== 'manual') return null;
+  const h = p.hero;
+  for (const [k, v] of Object.entries(e.gains || {})) {
+    if (k === 'xp') h.xp = Math.max(0, h.xp - v);
+    else if (k === 'mana') h.mana = Math.max(0, h.mana - v);
+    else if (k === 'ecus') h.ecus = Math.max(0, (h.ecus ?? 0) - v);
+    else if (k === 'cooking') h.professions.cooking = Math.max(0, (h.professions?.cooking ?? 0) - v);
+    else if (k in h.attributes) h.attributes[k] = Math.max(0, h.attributes[k] - v);
+  }
+  h.level = 1 + Math.floor(h.xp / XP_PER_LEVEL);
+  const a = ACTIVITIES[e.type];
+  const key = e.type === 'water' ? 'water' : a?.kind;
+  if (p.day === day && Math.floor(e.at / 86_400_000) === day && p.counts[key]) p.counts[key] -= 1;
+  p.log.splice(i, 1);
+  return e;
 }
 
 export function equip(p, slot, id) {

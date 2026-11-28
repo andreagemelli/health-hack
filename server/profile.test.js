@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStarterHero } from './party.js';
-import { getProfile, logActivity, equip, setLook, todaysQuest, view, DAILY_LIMIT } from './profile.js';
+import { getProfile, logActivity, editEntry, deleteEntry, equip, setLook, todaysQuest, view, DAILY_LIMIT } from './profile.js';
 
 const fresh = (code) => getProfile(code, { hero: createStarterHero({ focus: 'cardio' }), name: 'Tess', color: '#6fa8dc' });
 
@@ -51,10 +51,10 @@ test('look only accepts the palette; view marks locked gear', () => {
   assert.equal(v.gear.find((g) => g.id === 'wood_sword').unlocked, true);
 });
 
-test('meditating with others grows Intelligence and Charisma, earns Écus, and lands in the log', () => {
+test('meditating with others grows Intelligence and Charisma, counts double XP, earns Écus, and lands in the log', () => {
   const p = fresh('EEEEE');
   const r = logActivity(p, { type: 'meditate', withOthers: true }, 7);
-  assert.deepEqual(r.gains, { xp: 10, ecus: 5, intelligence: 1, charisma: 1 });
+  assert.deepEqual(r.gains, { xp: 20, ecus: 5, intelligence: 1, charisma: 1 }); // together: double the calm XP
   assert.equal(p.log[0].label, 'Meditated with others');
   assert.equal(logActivity(p, { type: 'nap' }, 7).error, 'unknown activity');
 });
@@ -70,4 +70,40 @@ test("today's Quest never pushes after a short night, and suggests what grows th
   const light = todaysQuest(p, { sleepMinutes: 360 }, 9);
   assert.equal(light.difficulty, 'Light');
   assert.ok(light.suggest.every((id) => ['walk', 'yoga', 'mind', 'meditate', 'sleep', 'social', 'quiz'].includes(id)));
+});
+
+test('live activities: strides give small capped XP, a set of push-ups grows Strength, meeting at the café grows Charisma', () => {
+  const p = fresh('LLLLL');
+  assert.deepEqual(logActivity(p, { type: 'stride' }, 3).gains, { xp: 2 });
+  for (let i = 1; i < DAILY_LIMIT.stride; i++) logActivity(p, { type: 'stride' }, 3);
+  assert.equal(logActivity(p, { type: 'stride' }, 3).counted, false); // 10k steps of XP a day, then rest is progress too
+  assert.equal(logActivity(p, { type: 'pushups' }, 3).gains.strength, 1);
+  const met = logActivity(p, { type: 'meet' }, 3);
+  assert.equal(met.gains.charisma, 1);
+  assert.equal(met.entry.label, 'Met someone at the café');
+  assert.equal(met.entry.together, true);
+});
+
+test('strides cheer in town but never crowd real activities out of the log', () => {
+  const p = fresh('SSSSS');
+  logActivity(p, { type: 'gym' }, 4);
+  for (let i = 0; i < 30; i++) logActivity(p, { type: 'stride' }, 4);
+  assert.equal(p.log[0].type, 'gym');
+  assert.equal(p.log.filter((e) => e.type === 'stride').length, 0);
+});
+
+test('entries you logged yourself can be edited and deleted; deleting gives back exactly what it gave', () => {
+  const p = fresh('MMMMM');
+  const before = JSON.stringify(p.hero.attributes) + p.hero.xp;
+  const r = logActivity(p, { type: 'gym', minutes: 45, note: 'legs day', source: 'manual' }, 6);
+  assert.equal(r.entry.minutes, 45);
+  assert.equal(editEntry(p, r.entry.id, { minutes: 30, note: '' }).minutes, 30);
+  assert.equal(p.log[0].note, undefined);
+  deleteEntry(p, r.entry.id, 6);
+  assert.equal(JSON.stringify(p.hero.attributes) + p.hero.xp, before); // as if it never happened
+  assert.equal(p.log.length, 0);
+  assert.equal(logActivity(p, { type: 'gym', source: 'manual' }, 6).counted, true); // the daily slot is free again
+  const auto = logActivity(p, { type: 'quiz' }, 6); // tracked for you: not editable
+  assert.equal(editEntry(p, auto.entry.id, { minutes: 5 }), null);
+  assert.equal(deleteEntry(p, auto.entry.id, 6), null);
 });
