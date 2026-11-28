@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { Html, OrbitControls } from '@react-three/drei';
 import { Client } from '@colyseus/sdk';
 import { resolveCollision } from '../server/collision.js';
 import { DungeonArena } from './DungeonArena.jsx';
@@ -45,15 +46,48 @@ function Tree({ position, scale = 1 }) {
   );
 }
 
-function CameraFollow({ target }) {
+function CameraFollow({ posRef, active, yawRef }) {
+  const ctrlRef = useRef();
+  const prev = useRef(null);
   useFrame(({ camera }) => {
-    if (!target) return;
-    camera.position.x += (target.x - camera.position.x) * 0.12;
-    camera.position.y += (12 - camera.position.y) * 0.12;
-    camera.position.z += (target.z + 12 - camera.position.z) * 0.12;
-    camera.lookAt(target.x, 0.8, target.z);
+    const ctrl = ctrlRef.current;
+    if (!ctrl || !active || !posRef?.current) return;
+    const { x, z } = posRef.current;
+    if (!prev.current) {
+      prev.current = { x, z };
+      ctrl.target.set(x, 0.8, z);
+      camera.position.set(x, 11, z + 13);
+      ctrl.update();
+      return;
+    }
+    const dx = x - prev.current.x;
+    const dz = z - prev.current.z;
+    if (dx !== 0 || dz !== 0) {
+      ctrl.target.x += dx;
+      ctrl.target.z += dz;
+      camera.position.x += dx;
+      camera.position.z += dz;
+      prev.current.x = x;
+      prev.current.z = z;
+    }
+    ctrl.update();
+    if (yawRef) {
+      yawRef.current = Math.atan2(camera.position.x - ctrl.target.x, camera.position.z - ctrl.target.z);
+    }
   });
-  return null;
+  return (
+    <OrbitControls
+      ref={ctrlRef}
+      makeDefault
+      enablePan={false}
+      enableDamping
+      dampingFactor={0.08}
+      minPolarAngle={0.25}
+      maxPolarAngle={Math.PI / 2.25}
+      minDistance={7}
+      maxDistance={26}
+    />
+  );
 }
 
 // The Sage's meditation circle (server/town.js SAGE). Heroes walk here and glow while their player meditates.
@@ -214,7 +248,9 @@ function LanternPost({ position }) {
   );
 }
 
-function Town({ heroes, myId, onTap, onEnterDungeon }) {
+function Town({ heroes, myId, onTap, onEnterDungeon, yawRef }) {
+  const myPosRef = useRef({ x: 0, z: 0 });
+  const downPos = useRef(null);
   return (
     <>
       <color attach="background" args={['#bfe3f7']} />
@@ -235,8 +271,17 @@ function Town({ heroes, myId, onTap, onEnterDungeon }) {
       <Cloud startX={8} y={15} z={-10} scale={1.1} speed={0.25} />
       <Cloud startX={-4} y={14} z={8} scale={1.0} speed={0.3} />
 
-      {/* Grassy meadow */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow onPointerDown={(e) => onTap(e.point)}>
+      {/* Grassy meadow (quick click moves; drag rotates camera) */}
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        receiveShadow
+        onPointerDown={(e) => { downPos.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerUp={(e) => {
+          if (!downPos.current) return;
+          if (Math.hypot(e.clientX - downPos.current.x, e.clientY - downPos.current.y) < 6) onTap(e.point);
+          downPos.current = null;
+        }}
+      >
         <circleGeometry args={[22, 64]} />
         <meshStandardMaterial color="#a8df8e" roughness={0.95} />
       </mesh>
@@ -315,8 +360,8 @@ function Town({ heroes, myId, onTap, onEnterDungeon }) {
         [3, 12, 1.0], [-13, 3, 1.15], [13, -2, 0.9], [-4, -12, 1.1],
       ].map(([x, z, s]) => <Tree key={`${x},${z}`} position={[x, 0, z]} scale={s} />)}
       <Sage />
-      {Object.entries(heroes).map(([id, h]) => <Hero key={id} hero={h} me={id === myId} />)}
-      <CameraFollow target={myId ? heroes[myId] : null} />
+      {Object.entries(heroes).map(([id, h]) => <Hero key={id} hero={h} me={id === myId} myPosRef={myPosRef} />)}
+      <CameraFollow posRef={myPosRef} active={Boolean(myId && heroes[myId])} yawRef={yawRef} />
     </>
   );
 }
@@ -559,6 +604,7 @@ function App() {
   const toast = useProgressToast(mine);
   const mineRef = useRef(mine);
   mineRef.current = mine;
+  const yawRef = useRef(0);
 
   useEffect(() => {
     if (!room || dungeonRoom) return;
@@ -581,14 +627,20 @@ function App() {
     window.addEventListener('keyup', onKeyUp);
     const iv = setInterval(() => {
       if (keys.size === 0 || !mineRef.current) return;
-      let dx = 0;
-      let dz = 0;
-      if (keys.has('w') || keys.has('arrowup')) dz -= 1.8;
-      if (keys.has('s') || keys.has('arrowdown')) dz += 1.8;
-      if (keys.has('a') || keys.has('arrowleft')) dx -= 1.8;
-      if (keys.has('d') || keys.has('arrowright')) dx += 1.8;
-      if (dx !== 0 || dz !== 0) {
-        const pos = resolveCollision(mineRef.current.x + dx, mineRef.current.z + dz);
+      let fwd = 0;
+      let right = 0;
+      if (keys.has('w') || keys.has('arrowup')) fwd += 1;
+      if (keys.has('s') || keys.has('arrowdown')) fwd -= 1;
+      if (keys.has('a') || keys.has('arrowleft')) right -= 1;
+      if (keys.has('d') || keys.has('arrowright')) right += 1;
+      if (fwd !== 0 || right !== 0) {
+        const yaw = yawRef.current || 0;
+        const mag = Math.hypot(fwd, right);
+        const nf = (fwd / mag) * 1.8;
+        const nr = (right / mag) * 1.8;
+        const wx = -Math.sin(yaw) * nf + Math.cos(yaw) * nr;
+        const wz = -Math.cos(yaw) * nf - Math.sin(yaw) * nr;
+        const pos = resolveCollision(mineRef.current.x + wx, mineRef.current.z + wz);
         room.send('move', pos);
       }
     }, 100);
@@ -760,6 +812,7 @@ function App() {
             myId={room?.sessionId}
             onTap={(p) => room?.send('move', resolveCollision(p.x, p.z))}
             onEnterDungeon={room ? enterDungeon : undefined}
+            yawRef={yawRef}
           />
         )}
       </Canvas>

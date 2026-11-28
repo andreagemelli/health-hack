@@ -1,13 +1,21 @@
 export const TOWN_RADIUS = 21.2;
 
 export const OBSTACLES = [
-  { type: 'circle', x: 0, z: 0, r: 1.35 }, // center well
-  { type: 'box', x: 0, z: -7, hw: 2.5, hd: 2.0 }, // inn
+  { type: 'circle', x: 0, z: 0, r: 1.4 }, // center well
+  { type: 'box', x: 0, z: -7, hw: 2.55, hd: 2.05 }, // inn
+  { type: 'circle', x: 2.6, z: -5.0, r: 0.7 }, // Gus NPC
+  { type: 'box', x: 7.5, z: -3.5, hw: 1.5, hd: 0.7 }, // dungeon portal archway
+  // 4 lantern posts
+  { type: 'circle', x: -4.5, z: 3.2, r: 0.45 },
+  { type: 'circle', x: 4.5, z: 3.2, r: 0.45 },
+  { type: 'circle', x: -4.5, z: -3.2, r: 0.45 },
+  { type: 'circle', x: 4.5, z: -3.2, r: 0.45 },
+  // 8 trees
   ...[-10, 9, -7, 11, 3, -13, 13, -4].map((x, i) => ({
     type: 'circle',
     x,
     z: [-4, -8, 9, 6, 12, 3, -2, -12][i],
-    r: 0.75,
+    r: 0.85,
   })),
 ];
 
