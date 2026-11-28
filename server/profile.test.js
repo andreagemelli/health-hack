@@ -51,10 +51,10 @@ test('look only accepts the palette; view marks locked gear', () => {
   assert.equal(v.gear.find((g) => g.id === 'wood_sword').unlocked, true);
 });
 
-test('meditating with others grows Wisdom and Charisma, and lands in the log', () => {
+test('meditating with others grows Intelligence and Charisma, earns Écus, and lands in the log', () => {
   const p = fresh('EEEEE');
   const r = logActivity(p, { type: 'meditate', withOthers: true }, 7);
-  assert.deepEqual(r.gains, { xp: 10, wisdom: 1, charisma: 1 });
+  assert.deepEqual(r.gains, { xp: 10, ecus: 5, intelligence: 1, charisma: 1 });
   assert.equal(p.log[0].label, 'Meditated with others');
   assert.equal(logActivity(p, { type: 'nap' }, 7).error, 'unknown activity');
 });

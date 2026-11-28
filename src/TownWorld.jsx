@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { Hero } from './Hero.jsx';
-import { BeerStein, FlowerLotus, Sword } from '@phosphor-icons/react';
+import { BeerStein, FlowerLotus, Skull, Sword } from '@phosphor-icons/react';
+import { AlanHq, ArcDeTriomphe, Canal, ChampDeMars, EiffelTower, LouvrePyramid, NotreDame, ParisSkyline, SacreCoeur, Townsfolk } from './ParisLandmarks.jsx';
 
 // ---------- Procedural Canvas Textures (Zero external assets, painterly MMORPG feel) ----------
 export function makeGrassTexture() {
@@ -177,7 +178,7 @@ export function CameraRig({ posRef, active, yawRef }) {
 }
 
 // ---------- Sky, Sun, Clouds, Mountains & Floating Isles ----------
-export function SkyAndVista({ tint = '#ffffff' } = {}) {
+export function SkyAndVista({ tint = '#ffffff', mountains: showMountains = true } = {}) {
   const skyTex = useMemo(() => makeSkyTexture(), []);
   const mountains = useMemo(() => {
     const list = [];
@@ -237,8 +238,8 @@ export function SkyAndVista({ tint = '#ffffff' } = {}) {
         </mesh>
       </group>
 
-      {/* Distant panoramic mountain peaks */}
-      {mountains.map((m, i) => (
+      {/* Distant panoramic mountain peaks (the town has Paris rooftops instead) */}
+      {showMountains && mountains.map((m, i) => (
         <group key={i} position={[m.x, -2, m.z]} rotation={[0, m.rot, 0]}>
           <mesh position={[0, m.h / 2, 0]}>
             <coneGeometry args={[m.r, m.h, 6]} />
@@ -584,30 +585,6 @@ function HearthTavern() {
   );
 }
 
-// ---------- Gus the Innkeeper NPC ----------
-function GusNpc({ onTalk }) {
-  const ref = useRef();
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.position.y = Math.sin(clock.getElapsedTime() * 2.8) * 0.04;
-  });
-  return (
-    <group
-      ref={ref}
-      position={[2.6, 0, -5.0]}
-      rotation={[0, -0.4, 0]}
-      onClick={(e) => { e.stopPropagation(); onTalk?.(); }}
-    >
-      <mesh position={[0, 0.58, 0]} castShadow><cylinderGeometry args={[0.28, 0.36, 0.72, 12]} /><meshStandardMaterial color="#b45309" roughness={0.75} /></mesh>
-      <mesh position={[0, 0.52, 0.27]} castShadow><boxGeometry args={[0.38, 0.52, 0.08]} /><meshStandardMaterial color="#fef3c7" roughness={0.85} /></mesh>
-      <mesh position={[0, 1.18, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#ffe0c7" roughness={0.55} /></mesh>
-      <mesh position={[0, 1.42, 0]} castShadow><cylinderGeometry args={[0.24, 0.26, 0.28, 12]} /><meshStandardMaterial color="#ffffff" roughness={0.85} /></mesh>
-      <Html zIndexRange={[3, 0]} position={[0, 1.95, 0]} center>
-        <div className="world-tag npc-tag" onClick={() => onTalk?.()}><BeerStein size={13} weight="fill" /> Gus · Innkeeper</div>
-      </Html>
-    </group>
-  );
-}
-
 // ---------- Arcane Dungeon Portal (Runic Arch + Orbiting Shards + Braziers) ----------
 function DungeonPortal({ onEnter }) {
   const ring = useRef();
@@ -665,120 +642,17 @@ function DungeonPortal({ onEnter }) {
       ))}
       <pointLight position={[0, 1.7, 0.9]} color="#a855f7" intensity={7} distance={10} />
       <Html zIndexRange={[3, 0]} position={[0, 3.75, 0]} center>
-        <div className="world-tag portal-tag" onClick={() => onEnter?.()}><Sword size={13} weight="fill" /> Arcane Dungeon Gate</div>
+        <div className="world-tag portal-tag" onClick={() => onEnter?.()}><Skull size={13} weight="fill" /> Les Catacombes · Dungeons</div>
       </Html>
     </group>
   );
 }
 
-// ---------- Sage's Whispering Sanctuary ----------
-function SageSanctuary() {
-  const crystalRef = useRef();
-  useFrame(({ clock }) => {
-    const t = clock.getElapsedTime();
-    if (crystalRef.current) {
-      crystalRef.current.rotation.y = t * 0.9;
-      crystalRef.current.position.y = 2.45 + Math.sin(t * 2) * 0.15;
-    }
-  });
-  return (
-    <group position={[-6, 0, 2]}>
-      {/* Raised zen stone platform */}
-      <mesh position={[0, 0.08, 0]} receiveShadow>
-        <cylinderGeometry args={[2.8, 3.0, 0.16, 24]} />
-        <meshStandardMaterial color="#cbd5e1" roughness={0.88} />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.17, 0]}>
-        <ringGeometry args={[2.1, 2.45, 36]} />
-        <meshBasicMaterial color="#818cf8" transparent opacity={0.75} />
-      </mesh>
-      {/* Wooden torii sanctuary gate behind Sage */}
-      <group position={[0, 0, -2.55]}>
-        <mesh position={[-1.4, 1.4, 0]} castShadow><cylinderGeometry args={[0.12, 0.14, 2.8, 8]} /><meshStandardMaterial color="#991b1b" roughness={0.75} /></mesh>
-        <mesh position={[1.4, 1.4, 0]} castShadow><cylinderGeometry args={[0.12, 0.14, 2.8, 8]} /><meshStandardMaterial color="#991b1b" roughness={0.75} /></mesh>
-        <mesh position={[0, 2.75, 0]} castShadow><boxGeometry args={[3.5, 0.22, 0.28]} /><meshStandardMaterial color="#7f1d1d" roughness={0.75} /></mesh>
-        <mesh position={[0, 2.25, 0]} castShadow><boxGeometry args={[2.9, 0.14, 0.16]} /><meshStandardMaterial color="#991b1b" roughness={0.75} /></mesh>
-      </group>
-      {/* Floating mana crystal */}
-      <mesh ref={crystalRef} position={[0, 2.45, 0]}>
-        <octahedronGeometry args={[0.26, 0]} />
-        <meshStandardMaterial color="#c4b5fd" emissive="#8b5cf6" emissiveIntensity={1.6} />
-      </mesh>
-      {/* Sage NPC */}
-      <mesh position={[0, 0.65, 0]} castShadow><coneGeometry args={[0.45, 1.15, 16]} /><meshStandardMaterial color="#5b52d6" roughness={0.7} /></mesh>
-      <mesh position={[0, 1.38, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#f1c27d" roughness={0.6} /></mesh>
-      <mesh position={[0, 1.15, 0.18]}><coneGeometry args={[0.16, 0.42, 12]} /><meshStandardMaterial color="#f8fafc" roughness={0.8} /></mesh>
-      <pointLight position={[0, 2.2, 0]} color="#a78bfa" intensity={3.5} distance={7} />
-      <Html zIndexRange={[3, 0]} position={[0, 2.15, 0]} center>
-        <div className="world-tag sage-tag"><FlowerLotus size={13} weight="fill" /> Sage · Meditation Sanctuary</div>
-      </Html>
-    </group>
-  );
-}
-
-// ---------- Sunspire Watchtower & Market Square (NW) ----------
-function WatchtowerAndMarket() {
-  const flagRef = useRef();
-  useFrame(({ clock }) => {
-    if (flagRef.current) flagRef.current.rotation.y = Math.sin(clock.getElapsedTime() * 3.5) * 0.22;
-  });
+// ---------- Marché stalls by Alan HQ (NW) ----------
+function MarketStalls() {
   return (
     <group>
-      {/* Stone Medieval Watchtower */}
-      <group position={[-16, 0, -15]}>
-        <mesh position={[0, 3.6, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[1.95, 2.35, 7.2, 10]} />
-          <meshStandardMaterial color="#8c96a4" roughness={0.9} flatShading />
-        </mesh>
-        <mesh position={[0, 7.35, 0]} castShadow>
-          <cylinderGeometry args={[2.35, 2.1, 0.9, 10]} />
-          <meshStandardMaterial color="#64748b" roughness={0.88} flatShading />
-        </mesh>
-        <mesh position={[0, 9.2, 0]} castShadow>
-          <coneGeometry args={[2.65, 3.0, 10]} />
-          <meshStandardMaterial color="#2c4a7c" roughness={0.78} flatShading />
-        </mesh>
-        {/* Flagpole + fluttering pennant */}
-        <mesh position={[0, 11.4, 0]}>
-          <cylinderGeometry args={[0.04, 0.04, 1.8, 6]} />
-          <meshStandardMaterial color="#cbd5e1" />
-        </mesh>
-        <mesh ref={flagRef} position={[0.65, 11.8, 0]}>
-          <boxGeometry args={[1.3, 0.55, 0.05]} />
-          <meshStandardMaterial color="#eab308" emissive="#ca8a04" emissiveIntensity={0.25} />
-        </mesh>
-        {/* Glowing arched window */}
-        <mesh position={[0.9, 5.4, 1.75]} rotation={[0, 0.5, 0]}>
-          <boxGeometry args={[0.55, 0.85, 0.1]} />
-          <meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.2} />
-        </mesh>
-        {/* Climbable Spiral Stone Parkour Ledges & Lookout Balcony */}
-        <mesh position={[0, 1.1, 2.8]} castShadow receiveShadow>
-          <boxGeometry args={[2.2, 0.3, 1.7]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
-        </mesh>
-        <mesh position={[2.9, 2.6, 0]} castShadow receiveShadow>
-          <boxGeometry args={[1.7, 0.3, 2.2]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 4.2, -2.8]} castShadow receiveShadow>
-          <boxGeometry args={[2.2, 0.3, 1.7]} />
-          <meshStandardMaterial color="#cbd5e1" roughness={0.85} />
-        </mesh>
-        <mesh position={[0, 5.75, 0]} castShadow receiveShadow>
-          <cylinderGeometry args={[2.55, 2.4, 0.25, 10]} />
-          <meshStandardMaterial color="#92400e" roughness={0.85} />
-        </mesh>
-        {/* Golden Vista Chest on Watchtower Balcony */}
-        <mesh position={[0, 6.1, 1.95]} castShadow>
-          <boxGeometry args={[0.65, 0.45, 0.45]} />
-          <meshStandardMaterial color="#f59e0b" emissive="#d97706" emissiveIntensity={0.45} metalness={0.4} roughness={0.35} />
-        </mesh>
-      </group>
-
-      {/* Market Stall 1 */}
       <MarketStall position={[-11, 0, -10]} rotation={[0, 0.35, 0]} color="#dc2626" accent="#fef2f2" />
-      {/* Market Stall 2 */}
       <MarketStall position={[-15.5, 0, -8.5]} rotation={[0, 0.85, 0]} color="#0d9488" accent="#f0fdfa" />
     </group>
   );
@@ -810,68 +684,6 @@ function MarketStall({ position, rotation, color, accent }) {
       <mesh position={[-0.7, 1.2, 0.2]}><sphereGeometry args={[0.18, 8, 8]} /><meshStandardMaterial color="#ef4444" /></mesh>
       <mesh position={[-0.35, 1.2, 0.1]}><sphereGeometry args={[0.18, 8, 8]} /><meshStandardMaterial color="#22c55e" /></mesh>
       <mesh position={[0.6, 1.22, 0.1]}><cylinderGeometry args={[0.16, 0.16, 0.34, 8]} /><meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={0.6} /></mesh>
-    </group>
-  );
-}
-
-// ---------- Ember Forge & Training Grounds (East) ----------
-function EmberForge() {
-  const fireRef = useRef();
-  useFrame(({ clock }) => {
-    if (fireRef.current) {
-      const s = 0.9 + Math.sin(clock.getElapsedTime() * 11) * 0.16;
-      fireRef.current.scale.set(s, s * 1.15, s);
-    }
-  });
-  return (
-    <group>
-      <group position={[21, 0, 7]} rotation={[0, -0.35, 0]}>
-        {/* Stone floor */}
-        <mesh position={[0, 0.12, 0]} receiveShadow>
-          <boxGeometry args={[4.8, 0.24, 3.6]} />
-          <meshStandardMaterial color="#475569" roughness={0.92} />
-        </mesh>
-        {/* Timber pillars & sloped shingle roof */}
-        {[[-2.1, -1.5], [2.1, -1.5], [-2.1, 1.5], [2.1, 1.5]].map(([px, pz], i) => (
-          <mesh key={i} position={[px, 1.5, pz]} castShadow>
-            <boxGeometry args={[0.24, 2.8, 0.24]} />
-            <meshStandardMaterial color="#451a03" roughness={0.9} />
-          </mesh>
-        ))}
-        <mesh position={[0, 3.05, 0]} rotation={[0.18, 0, 0]} castShadow>
-          <boxGeometry args={[5.2, 0.22, 4.1]} />
-          <meshStandardMaterial color="#334155" roughness={0.85} />
-        </mesh>
-        {/* Stone furnace with glowing embers */}
-        <mesh position={[-1.2, 1.1, -0.6]} castShadow>
-          <boxGeometry args={[1.5, 2.0, 1.3]} />
-          <meshStandardMaterial color="#52525b" roughness={0.92} />
-        </mesh>
-        <mesh ref={fireRef} position={[-1.2, 0.9, 0.12]}>
-          <dodecahedronGeometry args={[0.42, 0]} />
-          <meshStandardMaterial color="#fb923c" emissive="#ea580c" emissiveIntensity={2.2} />
-        </mesh>
-        <pointLight position={[-1.2, 1.2, 0.6]} color="#f97316" intensity={5.5} distance={9} />
-        {/* Iron anvil */}
-        <mesh position={[0.9, 0.55, 0.3]} castShadow>
-          <boxGeometry args={[0.85, 0.45, 0.48]} />
-          <meshStandardMaterial color="#1e293b" metalness={0.65} roughness={0.4} />
-        </mesh>
-      </group>
-      {/* Climbable Crate Step beside the Forge */}
-      <mesh position={[18.2, 0.52, 6.2]} castShadow receiveShadow>
-        <boxGeometry args={[1.5, 1.04, 1.5]} />
-        <meshStandardMaterial color="#92400e" roughness={0.88} />
-      </mesh>
-      {/* Training dummies */}
-      {[[16.5, 10.5], [18.5, 11.5]].map(([dx, dz], i) => (
-        <group key={i} position={[dx, 0, dz]}>
-          <mesh position={[0, 0.9, 0]} castShadow><cylinderGeometry args={[0.1, 0.12, 1.8, 8]} /><meshStandardMaterial color="#78350f" /></mesh>
-          <mesh position={[0, 1.25, 0]} castShadow><cylinderGeometry args={[0.28, 0.24, 0.72, 10]} /><meshStandardMaterial color="#d6b98c" /></mesh>
-          <mesh position={[0, 1.35, 0]} rotation={[0, 0, Math.PI / 2]} castShadow><cylinderGeometry args={[0.07, 0.07, 1.2, 6]} /><meshStandardMaterial color="#78350f" /></mesh>
-          <mesh position={[0, 1.8, 0]} castShadow><sphereGeometry args={[0.22, 10, 10]} /><meshStandardMaterial color="#d6b98c" /></mesh>
-        </group>
-      ))}
     </group>
   );
 }
@@ -1002,65 +814,6 @@ function MoonstoneRuins() {
   );
 }
 
-// ---------- Campfire Glade (West) & Woodland Cottage (NE) ----------
-function CampfireGlade() {
-  const flameRef = useRef();
-  useFrame(({ clock }) => {
-    if (flameRef.current) {
-      const s = 0.88 + Math.sin(clock.getElapsedTime() * 13) * 0.18;
-      flameRef.current.scale.set(s, s * 1.25, s);
-    }
-  });
-  return (
-    <group>
-      <group position={[-24, 0, 14]}>
-        {/* Stone campfire ring */}
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => {
-          const a = (i / 7) * Math.PI * 2;
-          return (
-            <mesh key={i} position={[Math.cos(a) * 0.65, 0.14, Math.sin(a) * 0.65]}>
-              <dodecahedronGeometry args={[0.22, 0]} />
-              <meshStandardMaterial color="#64748b" roughness={0.9} />
-            </mesh>
-          );
-        })}
-        <mesh ref={flameRef} position={[0, 0.45, 0]}>
-          <coneGeometry args={[0.32, 0.85, 6]} />
-          <meshStandardMaterial color="#fb923c" emissive="#f97316" emissiveIntensity={2.2} />
-        </mesh>
-        <pointLight position={[0, 0.8, 0]} color="#fb923c" intensity={5} distance={10} />
-        {/* Log bench */}
-        <mesh position={[1.8, 0.25, 0.6]} rotation={[0, 0.4, Math.PI / 2]} castShadow>
-          <cylinderGeometry args={[0.24, 0.24, 1.8, 8]} />
-          <meshStandardMaterial color="#78350f" roughness={0.9} />
-        </mesh>
-      </group>
-      {/* Adventurer canvas tent */}
-      <group position={[-27.5, 0, 12.5]} rotation={[0, 0.5, 0]}>
-        <mesh position={[0, 1.1, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-          <coneGeometry args={[2.1, 2.2, 4]} />
-          <meshStandardMaterial color="#d97706" roughness={0.88} flatShading />
-        </mesh>
-      </group>
-      {/* Herbalist Woodland Cottage (NE) */}
-      <group position={[20, 0, -16]} rotation={[0, -0.55, 0]}>
-        <mesh position={[0, 1.3, 0]} castShadow receiveShadow>
-          <boxGeometry args={[3.8, 2.5, 3.0]} />
-          <meshStandardMaterial color="#efe3c8" roughness={0.88} />
-        </mesh>
-        <mesh position={[0, 3.35, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
-          <coneGeometry args={[3.4, 2.1, 4]} />
-          <meshStandardMaterial color="#4d7c0f" roughness={0.85} flatShading />
-        </mesh>
-        <mesh position={[0, 1.15, 1.52]}>
-          <boxGeometry args={[0.7, 0.7, 0.08]} />
-          <meshStandardMaterial color="#fef08a" emissive="#f59e0b" emissiveIntensity={1.1} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
 // ---------- Ambient Living World: Fireflies & Soaring Birds ----------
 function LivingAmbience() {
   const fireflies = useRef([]);
@@ -1134,15 +887,16 @@ function ClickMarker({ targetRef }) {
 }
 
 // ---------- Main Open-World Town Scene ----------
+// Plane trees line the avenues, cherry blossoms in the gardens. Kept in sync with the trunks in server/collision.js.
 const TREE_LIST = [
-  [-10, -4, 1.1, 'blossom'], [9, -8, 1.2, 'pine'], [-7, 9, 1.0, 'blossom'], [11, 6, 1.1, 'oak'],
-  [3, 12, 1.05, 'oak'], [-13, 3, 1.2, 'blossom'], [13, -2, 0.95, 'oak'], [-4, -12, 1.15, 'pine'],
-  [-22, -6, 1.3, 'pine'], [-26, -18, 1.4, 'pine'], [-8, -22, 1.25, 'pine'], [6, -20, 1.3, 'oak'],
-  [16, -24, 1.35, 'pine'], [28, -10, 1.25, 'oak'], [30, 2, 1.2, 'pine'], [32, 16, 1.3, 'oak'],
-  [14, 28, 1.2, 'oak'], [-12, 26, 1.15, 'blossom'], [-28, 4, 1.35, 'pine'], [-34, -10, 1.4, 'pine'],
-  [-20, 28, 1.25, 'oak'], [4, 34, 1.3, 'pine'], [34, -22, 1.45, 'pine'], [-32, 24, 1.3, 'pine'],
-  [38, 10, 1.35, 'pine'], [-38, -2, 1.35, 'pine'], [12, -32, 1.4, 'pine'], [-16, -32, 1.35, 'pine'],
-  [28, 34, 1.3, 'oak'], [-26, -30, 1.4, 'pine'], [40, -14, 1.35, 'pine'], [-40, 14, 1.35, 'pine'],
+  [-10, -4, 1.1, 'blossom'], [9, -8, 1.2, 'oak'], [-7, 9, 1.0, 'blossom'], [11, 6, 1.1, 'oak'],
+  [3, 12, 1.05, 'oak'], [-13, 3, 1.2, 'blossom'], [13, -2, 0.95, 'oak'], [-4, -12, 1.15, 'oak'],
+  [-26, -18, 1.4, 'oak'], [-8, -22, 1.25, 'oak'], [6, -20, 1.3, 'oak'],
+  [16, -24, 1.35, 'oak'], [28, -10, 1.25, 'oak'], [30, 2, 1.2, 'oak'], [32, 16, 1.3, 'oak'],
+  [14, 28, 1.2, 'oak'], [-12, 26, 1.15, 'blossom'], [-34, -10, 1.4, 'oak'],
+  [-20, 28, 1.25, 'blossom'], [34, -22, 1.45, 'oak'], [-32, 24, 1.3, 'blossom'],
+  [38, 10, 1.35, 'oak'], [-38, -2, 1.35, 'oak'], [12, -32, 1.4, 'oak'], [-16, -32, 1.35, 'oak'],
+  [28, 34, 1.3, 'blossom'], [-26, -30, 1.4, 'oak'], [40, -14, 1.35, 'oak'], [-40, 14, 1.35, 'blossom'],
 ];
 
 const BOULDER_LIST = [
@@ -1156,7 +910,7 @@ const FLOWER_PATCHES = [
   [18, -8, '#fb7185'], [-18, -4, '#c084fc'], [6, 26, '#f472b6'], [-8, -16, '#facc15'],
 ];
 
-export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTalkGus, yawRef, localControl }) {
+export function TownWorld({ heroes, npcs, myId, myPosRef, onTap, onEnterDungeon, onTalkNpc, yawRef, localControl }) {
   const downPos = useRef(null);
   const grassTex = useMemo(() => makeGrassTexture(), []);
   const cobbleTex = useMemo(() => makeCobbleTexture(), []);
@@ -1180,7 +934,7 @@ export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTal
       />
       <directionalLight position={[-22, 14, -24]} intensity={0.45} color="#93c5fd" />
 
-      <SkyAndVista />
+      <SkyAndVista mountains={false} />
 
       {/* Drifting fluffy clouds */}
       <Cloud startX={-45} y={24} z={-36} scale={1.8} speed={0.32} />
@@ -1212,29 +966,39 @@ export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTal
         <ringGeometry args={[6.6, 7.05, 32]} />
         <meshStandardMaterial color="#94a3b8" roughness={0.9} />
       </mesh>
-      {/* North trail to Tavern */}
+      {/* North trail to the Café */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, -5.0]} receiveShadow>
         <planeGeometry args={[2.6, 5.2]} />
         <meshStandardMaterial map={cobbleTex} roughness={0.9} />
       </mesh>
-      {/* East trail to Dungeon Gate & Forge */}
+      {/* East trail to the Catacombs and the Arc */}
       <mesh rotation={[-Math.PI / 2, 0, -0.35]} position={[9.5, 0.011, 1.5]} receiveShadow>
         <planeGeometry args={[17, 2.1]} />
         <meshStandardMaterial map={dirtTex} roughness={0.94} />
       </mesh>
-      {/* South trail to Azure River Bridge */}
+      {/* South trail to the Seine bridge */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.011, 11.5]} receiveShadow>
         <planeGeometry args={[2.4, 14]} />
         <meshStandardMaterial map={dirtTex} roughness={0.94} />
       </mesh>
-      {/* NW trail to Sunspire Market */}
+      {/* NE avenue to the Louvre */}
+      <mesh rotation={[-Math.PI / 2, 0, 0.59]} position={[10, 0.011, -8]} receiveShadow>
+        <planeGeometry args={[14, 2.0]} />
+        <meshStandardMaterial map={cobbleTex} roughness={0.9} />
+      </mesh>
+      {/* Quai from the bridge to Notre-Dame's parvis */}
+      <mesh rotation={[-Math.PI / 2, 0, -0.49]} position={[3, 0.011, 24.2]} receiveShadow>
+        <planeGeometry args={[7, 2.2]} />
+        <meshStandardMaterial map={cobbleTex} roughness={0.9} />
+      </mesh>
+      {/* NW trail to the Marché and Alan HQ */}
       <mesh rotation={[-Math.PI / 2, 0, 0.72]} position={[-8.5, 0.011, -7.2]} receiveShadow>
         <planeGeometry args={[14, 2.0]} />
         <meshStandardMaterial map={dirtTex} roughness={0.94} />
       </mesh>
-      {/* SW trail to Campfire Glade */}
-      <mesh rotation={[-Math.PI / 2, 0, -0.52]} position={[-14.5, 0.011, 8.2]} receiveShadow>
-        <planeGeometry args={[18, 1.8]} />
+      {/* West avenue to the Champ de Mars */}
+      <mesh rotation={[-Math.PI / 2, 0, -0.05]} position={[-11.5, 0.011, 1.8]} receiveShadow>
+        <planeGeometry args={[11, 1.8]} />
         <meshStandardMaterial map={dirtTex} roughness={0.94} />
       </mesh>
 
@@ -1244,14 +1008,22 @@ export function TownWorld({ heroes, myId, myPosRef, onTap, onEnterDungeon, onTal
         <LanternPost key={i} position={[lx, 0, lz]} />
       ))}
       <HearthTavern />
-      <GusNpc onTalk={onTalkGus} />
       <DungeonPortal onEnter={onEnterDungeon} />
-      <SageSanctuary />
-      <WatchtowerAndMarket />
-      <EmberForge />
+      <MarketStalls />
       <AzureRiverAndBridge />
       <MoonstoneRuins />
-      <CampfireGlade />
+
+      {/* Fantasy Paris */}
+      <EiffelTower />
+      <ChampDeMars />
+      <NotreDame />
+      <ArcDeTriomphe />
+      <LouvrePyramid />
+      <AlanHq />
+      <Canal />
+      <SacreCoeur />
+      <ParisSkyline />
+      <Townsfolk npcs={npcs} onTalk={onTalkNpc} />
 
       {/* Stylized Trees & Boulders */}
       {TREE_LIST.map(([x, z, s, kind]) => (

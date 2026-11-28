@@ -12,9 +12,3 @@ export function careSafe(text) {
   const t = text.trim();
   return t.length > 0 && t.length <= 400 && !BLOCKED.some((re) => re.test(t));
 }
-
-export const FALLBACK_LINES = [
-  'Welcome, traveller! The hearth is warm and the soup is suspiciously green. Rest a while.',
-  'Ah, a hero! Every step out there makes the legends a little longer.',
-  'Long rest last night? The best adventurers know when to put their boots up.',
-];

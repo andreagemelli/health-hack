@@ -1,9 +1,10 @@
-// Meditate with others at the Sage. A session counts once it lasts MIN_MS; meditating alongside
-// another Hero for part of it counts as "with others". Calm is never a competition: no scores, no ranking.
+// A gathering: a habit done in the same place at the same time (Père Anselme's breath circle, the Seine Run Club).
+// A session counts once it lasts minMs; overlapping with another Hero counts as "with others".
+// `extra` rides along (e.g. steps at the start) so the caller can check real proof on finish. Never a competition.
 export const MIN_MS = 60_000; // one minute of guided breathing
 const STALE_MS = 5 * 60_000; // a session nobody finished is dropped
 
-export function createCircle({ now = () => Date.now() } = {}) {
+export function createCircle({ now = () => Date.now(), minMs = MIN_MS } = {}) {
   const sessions = new Map(); // code -> { name, startedAt, withOthers }
 
   const prune = () => {
@@ -17,9 +18,9 @@ export function createCircle({ now = () => Date.now() } = {}) {
   };
 
   return {
-    start(code, name) {
+    start(code, name, extra = {}) {
       prune();
-      sessions.set(code, { name: String(name || 'Hero').slice(0, 20), startedAt: now(), withOthers: false });
+      sessions.set(code, { name: String(name || 'Hero').slice(0, 20), startedAt: now(), withOthers: false, extra });
       markTogether();
       return this.status(code);
     },
@@ -32,7 +33,8 @@ export function createCircle({ now = () => Date.now() } = {}) {
       return {
         meditating: !!mine,
         elapsedMs: mine ? now() - mine.startedAt : 0,
-        minMs: MIN_MS,
+        minMs,
+        extra: mine?.extra,
         others: [...sessions].filter(([c]) => c !== code).map(([, s]) => s.name),
       };
     },
@@ -42,8 +44,8 @@ export function createCircle({ now = () => Date.now() } = {}) {
       const s = sessions.get(code);
       sessions.delete(code);
       if (!s) return { counted: false, reason: 'not meditating' };
-      if (now() - s.startedAt < MIN_MS) return { counted: false, reason: 'too short' };
-      return { counted: true, withOthers: s.withOthers };
+      if (now() - s.startedAt < minMs) return { counted: false, reason: 'too short', extra: s.extra };
+      return { counted: true, withOthers: s.withOthers, extra: s.extra };
     },
 
     names: () => { prune(); return [...sessions.values()].map((s) => s.name); },

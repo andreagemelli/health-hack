@@ -8,6 +8,7 @@ import { createStarterHero } from './party.js';
 import { getProfile, MODELS, profiles, todaysQuest } from './profile.js';
 import { resolveCollision } from './collision.js';
 import { careSafe } from './care.js';
+import { NPCS, PLACES, TOGETHER_RADIUS, mentionedNpc } from './paris.js';
 
 const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean(),
   steps: t.number(), mana: t.number(), linked: t.boolean(),
@@ -17,14 +18,16 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
   cooking: t.number(),
   weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string(),
-  quest: t.string() }); // today's Just-Right tier (Rest/Light/Normal/Bold), from Watch sleep + resting HR
-const TownState = schema({ heroes: t.map(Hero) });
+  quest: t.string(), // today's Just-Right tier (Rest/Light/Normal/Bold), from Watch sleep + resting HR
+  ecus: t.number(), gathering: t.string() }); // the gathering it is in ('meditate', 'runclub' or '')
+// Townsfolk (server/paris.js): they walk their routine in their habitat, and everyone sees the same thing.
+const Npc = schema({ name: t.string(), title: t.string(), icon: t.string(), model: t.string(), color: t.string(),
+  x: t.number(), z: t.number(), doing: t.string(), sitting: t.boolean(),
+  weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string() });
+const TownState = schema({ heroes: t.map(Hero), npcs: t.map(Npc) });
 
 const CHAT_MAX = 140;
 const CHAT_GAP_MS = 800; // one message per player per 0.8s
-const GUS = /\bgus\b/i; // mention Gus and the innkeeper answers
-
-export const SAGE = { x: -6, z: 2 }; // the meditation circle in town
 const SIZE = 54; // open-world town bounds
 const SPEED = 7.5; // units per second (supports sprint)
 const clamp = (v) => Math.max(-SIZE, Math.min(SIZE, Number(v) || 0));
@@ -61,8 +64,17 @@ export class TownRoom extends Room {
     },
   };
 
+  npcPlan = new Map(); // npc id -> { i: waypoint index, wait: seconds spent there }
+
   onCreate() {
     this.state.heroes = new MapSchema();
+    this.state.npcs = new MapSchema();
+    for (const [id, n] of Object.entries(NPCS)) {
+      const at = n.routine[0];
+      this.state.npcs.set(id, new Npc({ name: n.name, title: n.title, icon: n.icon, model: n.model, color: n.color,
+        x: at.x, z: at.z, doing: at.doing, sitting: !!at.sit, ...n.loadout }));
+      this.npcPlan.set(id, { i: 0, wait: 0 });
+    }
     SYNTHETIC.forEach(([name, color], i) => {
       this.state.heroes.set(`synthetic-${i}`, new Hero({
         model: ['barbarian', 'mage', 'rogue', 'rogue_hooded', 'knight'][i % 5],
@@ -122,8 +134,9 @@ export class TownRoom extends Room {
       return false;
     }
     this.broadcast('chat', { id: client.sessionId, name: hero.name, text });
-    if (GUS.test(text)) {
-      Promise.resolve(this.npcReply?.(text)).then((reply) => reply && this.broadcast('chat', { id: 'gus', name: 'Gus', text: reply, npc: true }))
+    const npc = mentionedNpc(text);
+    if (npc) {
+      Promise.resolve(this.npcReply?.(npc, text)).then((reply) => reply && this.broadcast('chat', { id: npc, name: NPCS[npc].name, text: reply, npc: true }))
         .catch(() => {});
     }
     return true;
@@ -176,15 +189,36 @@ export class TownRoom extends Room {
     return id ? this.state.heroes.get(id) : undefined;
   }
 
-  // The Hero sits in the Sage's circle while its player meditates on the phone.
-  setMeditating(code, on) {
+  // A gathering (server/paris.js): the Hero walks to it and joins in. In the breath circle it sits around
+  // Père Anselme on the parvis; in the Run Club it jogs behind Coach Margaux (see tick).
+  setGathering(code, id) {
     const hero = this.heroByCode(code);
     if (!hero) return;
-    hero.meditating = !!on;
-    if (on) { // walk over and sit in the circle around the Sage
+    hero.gathering = id || '';
+    hero.meditating = id === 'meditate';
+    if (id === 'meditate') {
       const a = Math.random() * Math.PI * 2;
-      this.targets.set(this.codes.get(code), { x: SAGE.x + 1.7 * Math.cos(a), z: SAGE.z + 1.7 * Math.sin(a) });
+      this.targets.set(this.codes.get(code), { x: PLACES.parvis.x + 1.9 * Math.cos(a), z: PLACES.parvis.z + 1.9 * Math.sin(a) });
     }
+  }
+
+  setMeditating(code, on) { this.setGathering(code, on ? 'meditate' : ''); }
+
+  heroByName(name) {
+    const key = String(name || '').toLowerCase();
+    for (const [code, id] of this.codes) {
+      const h = this.state.heroes.get(id);
+      if (h && !h.synthetic && h.name.toLowerCase() === key) return { code, hero: h };
+    }
+    return null;
+  }
+
+  // Other Heroes standing near a spot: they count as doing it "together".
+  othersNear(code, at, r = TOGETHER_RADIUS) {
+    const me = this.codes.get(code);
+    let n = 0;
+    this.state.heroes.forEach((h, id) => { if (id !== me && !h.synthetic && Math.hypot(h.x - at.x, h.z - at.z) < r) n++; });
+    return n;
   }
 
   // The profile (progression, gear, look) changed, e.g. from the phone: the Hero in town mirrors it.
@@ -209,6 +243,7 @@ export class TownRoom extends Room {
     for (const a of ATTRIBUTES) hero[a] = p.hero.attributes[a];
     Object.assign(hero, p.loadout);
     hero.quest = todaysQuest(p, latest.get(code)).difficulty;
+    hero.ecus = p.hero.ecus ?? 0;
     return true;
   }
 
@@ -231,8 +266,36 @@ export class TownRoom extends Room {
     return true;
   }
 
+  // Each NPC walks to its next waypoint, does that thing for a while, then moves on.
+  tickNpcs(dt) {
+    this.state.npcs?.forEach((n, id) => {
+      const def = NPCS[id];
+      const plan = this.npcPlan.get(id);
+      const wp = def.routine[plan.i];
+      const dx = wp.x - n.x, dz = wp.z - n.z, d = Math.hypot(dx, dz);
+      n.doing = wp.doing;
+      if (d > 0.05) {
+        const step = Math.min(d, def.speed * dt);
+        n.x += (dx / d) * step;
+        n.z += (dz / d) * step;
+        n.sitting = false;
+        return;
+      }
+      n.sitting = !!wp.sit;
+      plan.wait += dt;
+      if (plan.wait >= wp.wait) { plan.i = (plan.i + 1) % def.routine.length; plan.wait = 0; }
+    });
+  }
+
   tick(dt) {
+    this.tickNpcs(dt);
+    const coach = this.state.npcs?.get('margaux');
+    let runner = 0;
     this.state.heroes.forEach((hero, id) => {
+      if (hero.gathering === 'runclub' && coach) { // jog in a little pack behind the coach
+        const a = runner++ * 2.1;
+        this.targets.set(id, { x: coach.x + 1.3 * Math.cos(a), z: coach.z + 1.3 * Math.sin(a) });
+      }
       if (hero.synthetic && (!this.targets.has(id) || Math.random() < 0.01)) {
         this.targets.set(id, { x: rand(), z: rand() });
       }

@@ -3,7 +3,8 @@ import { BIOME_THEMES } from './DungeonArena.jsx';
 import { fxBus, sfx } from './fx.js';
 import { UPGRADES } from '../server/upgrades.js';
 import { bestWave } from './progress.js';
-import { Heart, House, Shield, Sparkle, SpeakerHigh, SpeakerSlash, Star } from '@phosphor-icons/react';
+import { Coins, Heart, House, Shield, Sparkle, SpeakerHigh, SpeakerSlash, Star } from '@phosphor-icons/react';
+import { GearIcon } from './icons.jsx';
 
 const isTouch = typeof window !== 'undefined' && ('ontouchstart' in window || window.matchMedia?.('(pointer: coarse)').matches);
 
@@ -91,7 +92,7 @@ function UpgradePicker({ choices, onPick }) {
           if (!u) return null;
           return (
             <button type="button" key={k} className="pick-card" style={{ animationDelay: `${i * 70}ms` }} onClick={() => onPick(k)}>
-              <span className="pick-icon">{u.icon}</span>
+              <span className="pick-icon"><GearIcon name={u.icon} size={44} /></span>
               <strong>{u.name}</strong>
               <small>{u.desc}</small>
               {!isTouch && <kbd>{i + 1}</kbd>}
@@ -118,6 +119,7 @@ function GameOver({ state, myId, best, onRestart, onLeave }) {
           <div><b>{state.score}</b><span>Score</span></div>
           <div><b>{me?.kills ?? 0}</b><span>Your defeats</span></div>
           <div><b>{(me?.dealt ?? 0).toLocaleString()}</b><span>Damage dealt</span></div>
+          <div><b><Coins size={20} weight="fill" /> {me?.earned ?? 0}</b><span>Écus for the Boutique</span></div>
         </div>
         {party.length > 1 && (
           <div className="over-party">
@@ -209,7 +211,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
             <span><Heart size={14} weight="fill" /> {Math.ceil(me?.hp ?? 0)} / {me?.maxHp ?? 0}</span>
             {me?.shield > 0 && <span><Shield size={14} weight="fill" /> {Math.ceil(me.shield)}</span>}
             {Object.entries(owned).map(([k, n]) => (
-              <span key={k} className="mini-chip" title={UPGRADES[k]?.name}>{UPGRADES[k]?.icon}{n > 1 ? ` ×${n}` : ''}</span>
+              <span key={k} className="mini-chip" title={UPGRADES[k]?.name}><GearIcon name={UPGRADES[k]?.icon} size={14} />{n > 1 ? ` ×${n}` : ''}</span>
             ))}
           </div>
         </div>
@@ -224,6 +226,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
           <div className="zone-banner"><span className="zone-dot" />{BIOME_THEMES[state.biome]?.name || 'Dungeon'}</div>
           <div className="dungeon-wave"><b>Wave {state.wave}</b><span>{state.status === 'active' ? `${enemiesLeft} left` : state.status === 'intermission' ? 'cleared' : 'ended'}</span></div>
           <div className="dungeon-score"><span>Score</span><b>{state.score}</b></div>
+          <div className="dungeon-score"><span>Écus</span><b><Coins size={16} weight="fill" /> {me?.earned ?? 0}</b></div>
         </div>
       </div>
 
@@ -267,7 +270,7 @@ export function DungeonHud({ state, myId, room, onLeave, muted, onToggleMute, on
         <div className="hotbar-wrap">
           {hint && <div className="dungeon-tip">{isTouch ? 'Let go of the pad to shoot' : 'Stand still to auto-shoot'}</div>}
           <div className="controls-strip">
-            {isTouch ? 'Pad Move · Nova heals & blasts · Drag Orbit' : 'WASD Move · E Dash · Space Nova · Stand still to shoot · Drag Orbit'}
+            {isTouch ? 'Pad Move · Nova heals & blasts · Drag Orbit' : 'WASD Move · E Dash · Space Nova spell (Intelligence adds bolts, spell kills drop Écus) · Drag Orbit'}
           </div>
         </div>
       )}

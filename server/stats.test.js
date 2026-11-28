@@ -80,10 +80,10 @@ test('DungeonRoom applies Wisdom, Intelligence, Charisma, Mana, and Cooking live
   assert.equal(h.crit, 0.25); // INT (0.05 + 5 * 0.04)
   assert.equal(h.pierce, 1); // INT >= 5
 
-  // Cast Nova: Mana adds projectiles (8 + 2 = 10), WIS adds shield (25 + 16 = 41), CHA heals allies
+  // Cast Nova: Mana and INT add projectiles (8 + 2 + 2 = 12), WIS adds shield (25 + 16 = 41), CHA heals allies
   h.hp = 60;
   assert.equal(room.castAbility('h1'), true);
-  assert.equal(room.state.projectiles.size, 10);
+  assert.equal(room.state.projectiles.size, 12);
   assert.equal(h.shield, 65); // 24 + 41
   assert.equal(h.hp, 60 + 31); // CHA novaHeal = 15 + 4 * 4 = 31
 

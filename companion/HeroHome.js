@@ -10,7 +10,8 @@ import * as Notifications from 'expo-notifications';
 import {
   Barbell, Bell, Bicycle, BookOpen, Brain, CaretDown, CaretUp, CheckCircle, Drop, Flower, ForkKnife, GearSix, House,
   Crosshair, Crown, Diamond, Fire, HardHat, Leaf, MagicWand, PawPrint, Shield, ShieldStar, Sparkle, Sun, Sword, Waves, Wind,
-  LinkBreak, Lock, Moon, PersonSimpleRun, PersonSimpleWalk, ShieldCheck, Sneaker, SwimmingPool, Target, Users, Watch, WifiSlash,
+  Cloud, Flag, Flower, Knife, PaintBrush, ShieldCheckered,
+  LinkBreak, Lock, Moon, PersonSimpleRun, PersonSimpleWalk, ShieldCheck, Sneaker, SwimmingPool, Target, Users, Watch, WifiSlash, SoccerBall,
 } from 'phosphor-react-native';
 import Quiz from './Quiz';
 import Meditate from './Meditate';
@@ -22,7 +23,7 @@ const STEP_MILESTONE = 2500;
 const TABS = [['hero', 'Hero', House], ['train', 'Train', Barbell], ['learn', 'Learn', Brain], ['settings', 'Settings', GearSix]];
 const ICONS = {
   run: PersonSimpleRun, walk: PersonSimpleWalk, cycling: Bicycle, swim: SwimmingPool, gym: Barbell, yoga: Flower,
-  water: Drop, cooking: ForkKnife, mind: BookOpen, social: Users, sleep: Moon, meditate: Flower, quiz: Brain,
+  team: SoccerBall, water: Drop, cooking: ForkKnife, mind: BookOpen, social: Users, sleep: Moon, meditate: Flower, quiz: Brain,
 };
 const IN_LEARN = { meditate: 'calm', quiz: 'quiz' }; // these happen in the Learn tab, not as a tap-to-log
 const TILE_KINDS = new Set(['sport', 'checkin', 'rest']);
@@ -247,7 +248,7 @@ function Section({ t, title, children, collapsible = false }) {
 }
 
 // Gear icons by name (server/gear.js), the same Phosphor icons the world draws (src/icons.jsx).
-const GEAR_ICON = { Sword, Sun, Crosshair, MagicWand, Shield, ShieldCheck, ShieldStar, PawPrint, HardHat, Sparkle, Leaf, Crown, Wind, Waves, Diamond, Fire };
+const GEAR_ICON = { Sword, Sun, Crosshair, MagicWand, Shield, ShieldCheck, ShieldStar, PawPrint, HardHat, Sparkle, Leaf, Crown, Wind, Waves, Diamond, Fire, PaintBrush, Flower, Knife, ShieldCheckered, Flag, Cloud };
 const SLOT_ICON = { weapon: Sword, shield: Shield, head: Crown, cape: Wind };
 const GearGlyph = ({ name, slot, size, color }) => { const I = GEAR_ICON[name] || SLOT_ICON[slot] || Sword; return <I size={size} color={color} weight="fill" />; };
 const RARITY = { common: '#7a7891', rare: '#2f7de1', epic: '#9b4dff' };
@@ -301,7 +302,7 @@ function HeroTab({ t, sheet, api, code, server, setSheet }) {
         <View style={[styles.xpTrack, { backgroundColor: t.soft }]}><View style={[styles.xpFill, { width: `${pct}%`, backgroundColor: '#ffb84d' }]} /></View>
         <View style={styles.between}>
           <Text style={[styles.small, { color: t.muted }]}>{sheet.xpInto} / {sheet.xpPerLevel} XP to level {sheet.level + 1}</Text>
-          <Text style={[styles.small, { color: t.muted }]}>Mana {sheet.manaPool}/{sheet.maxMana} · Cooking {sheet.cooking}</Text>
+          <Text style={[styles.small, { color: t.muted }]}>Mana {sheet.manaPool}/{sheet.maxMana} · Cooking {sheet.cooking} · {sheet.ecus ?? 0} Écus</Text>
         </View>
       </View>
 
@@ -460,7 +461,7 @@ function TrainTab({ t, sheet, log, go, steps, motion }) {
 
       {Object.entries(ATTR).map(([k, a]) => {
         const acts = sheet.activities.filter((x) => TILE_KINDS.has(x.kind) && x.grows.includes(k));
-        const extra = k === 'wisdom' ? 'meditate' : k === 'intelligence' ? 'quiz' : null;
+        const extra = k === 'intelligence' ? 'meditate' : null; // Père Anselme's calm minute and the town quiz live in Learn
         return (
           <View key={k} style={[styles.attrCard, { backgroundColor: t.surface, borderColor: q?.attribute === k ? t.accent : t.line, borderWidth: q?.attribute === k ? 2 : 1 }]}>
             <View style={styles.between}>
@@ -470,10 +471,11 @@ function TrainTab({ t, sheet, log, go, steps, motion }) {
               </View>
               <Text style={[styles.label, { color: t.text }]}>{sheet.attributes[k]}</Text>
             </View>
+            {sheet.attributeInfo?.[k] && <Text style={[styles.tiny, { color: t.muted }]}>In town: {sheet.attributeInfo[k].power}</Text>}
             <View style={styles.tiles}>{acts.map((x) => <Tile key={x.id} a={x} />)}</View>
             {extra && (
               <Pressable onPress={() => go(extra)} accessibilityRole="button">
-                <Text style={[styles.small, { color: t.accent }]}>{extra === 'meditate' ? 'Or a calm minute in Learn' : 'Or the live town quiz in Learn'}</Text>
+                <Text style={[styles.small, { color: t.accent }]}>Or a calm minute or the town quiz in Learn</Text>
               </Pressable>
             )}
           </View>
@@ -524,7 +526,7 @@ function LearnTab({ t, sheet, server, code, sub, setSub, onQuiz, onCalm }) {
       <Text style={[styles.small, { color: t.muted }]}>
         {sub === 'quiz'
           ? 'Everyone in town answers the same question at once. Claude writes them live, and code checks each one against our care rules. A right answer grows Intelligence.'
-          : 'One minute of guided breathing, together with whoever else is in the circle. Grows Wisdom.'}
+          : 'One minute of guided breathing, together with whoever else is in the circle. Grows Intelligence, which powers your spells.'}
       </Text>
       {sub === 'quiz'
         ? <Quiz t={t} f={F} server={server} code={code} onReward={onQuiz} />

@@ -97,6 +97,26 @@ test('a Hero created on the phone comes into town when its account logs in on an
   assert.deepEqual(sent, [['code', 'PHQNE']]); // the browser switches to the account's code
 });
 
+test('NPCs walk their routine in their habitat, and Run Club members jog behind the coach', () => {
+  const room = new TownRoom();
+  room.setSimulationInterval = () => {};
+  room.onCreate();
+  room.clients = [];
+  const anselme = room.state.npcs.get('anselme');
+  assert.equal(anselme.sitting, true); // starts by leading the breath circle on the parvis
+  for (let i = 0; i < 400; i++) room.tick(0.05); // 20 s: done sitting, off to light candles
+  assert.equal(anselme.sitting, false);
+  assert.notEqual(anselme.doing, 'Leading the breath circle');
+
+  join(room, 'r', { name: 'Runner', code: 'RUNAA' });
+  room.setGathering('RUNAA', 'runclub');
+  for (let i = 0; i < 200; i++) room.tick(0.05);
+  const coach = room.state.npcs.get('margaux');
+  const me = room.state.heroes.get('r');
+  assert.ok(Math.hypot(me.x - coach.x, me.z - coach.z) < 3);
+  assert.equal(room.othersNear('RUNAA', coach), 0); // NPCs don't count as company, only other Heroes
+});
+
 test('joining with customized model, starter gear, and playstyle applies them to the Hero in town', () => {
   const room = town();
   join(room, 'custom', {

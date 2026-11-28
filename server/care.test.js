@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { careSafe, FALLBACK_LINES } from './care.js';
+import { careSafe } from './care.js';
+import { NPCS } from './paris.js';
 
 test('blocks medical advice and shaming', () => {
   for (const bad of [
@@ -14,7 +15,7 @@ test('blocks medical advice and shaming', () => {
 
 test('lets friendly lines through, including every fallback', () => {
   assert.equal(careSafe('The road north is lovely at dawn. Fancy a stroll?'), true);
-  for (const line of FALLBACK_LINES) assert.equal(careSafe(line), true, line);
+  for (const npc of Object.values(NPCS)) for (const line of npc.lines) assert.equal(careSafe(line), true, line);
 });
 
 test('rejects empty and overlong output', () => {

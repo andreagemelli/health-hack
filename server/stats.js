@@ -27,7 +27,7 @@ export function deriveHeroStats(input = {}) {
   const reviveRate = Number((1 + Math.min(1.5, cha * 0.15)).toFixed(2));
   const dashCdMs = Math.max(1000, 2000 - dex * 90);
   const startShield = Math.min(45, Math.round(mana * 3));
-  const novaShots = 8 + Math.min(4, Math.floor(mana / 4));
+  const novaShots = 8 + Math.min(4, Math.floor(mana / 4)) + Math.min(4, Math.floor(int / 2)); // a calm mind adds bolts
   const healOrb = 25 + Math.min(30, cooking * 5);
   const waveHealBonus = Math.min(35, cooking * 5 + con * 2);
 

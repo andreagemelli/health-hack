@@ -399,11 +399,17 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .world-tag {
   padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
   white-space: nowrap; backdrop-filter: blur(4px);
-  border: 1px solid var(--line); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--line); box-shadow: 0 3px 10px rgba(29, 27, 58, 0.18);
 }
-.portal-tag { background: rgba(76, 29, 149, 0.9); color: #f5d0fe; border-color: #c084fc; cursor: pointer; }
-.npc-tag { background: rgba(120, 53, 15, 0.9); color: #fef3c7; border-color: #fbbf24; cursor: pointer; }
-.sage-tag { background: rgba(49, 46, 129, 0.88); color: #e0e7ff; border-color: #818cf8; pointer-events: none; }
+.portal-tag { background: #2e2b55; color: #fff; border-color: #2e2b55; cursor: pointer; }
+.npc-tag { background: rgba(255, 255, 255, 0.95); color: var(--ink); border-color: var(--line); cursor: pointer; }
+.sage-tag { background: var(--soft); color: var(--accent); border-color: #cfcaff; pointer-events: none; }
+.npc-tag { display: grid; justify-items: center; gap: 1px; border: 2px solid var(--npc, var(--accent)); background: rgba(255, 255, 255, 0.95); color: var(--ink); }
+.npc-tag b { font-size: 11.5px; }
+.npc-tag small { font-weight: 600; font-size: 10px; color: var(--ink-dim); }
+.landmark-tag { background: rgba(255, 250, 240, 0.9); color: #1d1b3a; border-color: #d6c7a6; pointer-events: none; }
+.gather-tag { background: var(--soft); color: var(--accent); border-color: #cfcaff; pointer-events: none; }
+.alan-tag { background: rgba(76, 68, 224, 0.92); color: #fff; border-color: #c7c3ff; pointer-events: none; font-size: 12px; }
 
 .label {
   background: rgba(255, 255, 255, 0.94); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 2px 8px rgba(29, 27, 58, 0.15);
@@ -727,3 +733,31 @@ svg { flex: none; }
 .hb-icon { display: grid; place-items: center; height: 24px; }
 .slot-icon, .tile-ico { display: grid; place-items: center; color: var(--accent); }
 .rpg-icon-btn svg { display: block; }
+/* Townsfolk dialog, gatherings and the Louvre Boutique */
+.npc-modal { border-top: 3px solid var(--npc, var(--gold)); }
+.npc-service { display: grid; gap: 8px; }
+.npc-service > button { display: flex; justify-content: space-between; align-items: center; background: var(--soft); color: var(--accent); border: 1px solid #dcd8ff; --x: rgba(129, 140, 248, 0.45); color: var(--ink); }
+.npc-service small { opacity: 0.75; font-weight: 800; letter-spacing: 0.06em; }
+.npc-hint { margin: 0; font-size: 0.78rem; opacity: 0.72; }
+.gathering { display: grid; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--tint); border: 1px solid var(--line); }
+.gathering-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.gathering-head small { opacity: 0.7; }
+button.ghost { background: transparent; border: 1px solid var(--line); color: var(--ink); }
+.shop-purse { display: flex; justify-content: space-between; align-items: baseline; }
+.shop-purse b { font-size: 1.2rem; color: var(--ink); }
+.shop-purse small { color: var(--ok); font-weight: 700; }
+.shop-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.shop-item { display: grid; justify-items: center; gap: 4px; padding: 10px 6px; border-radius: 14px; text-align: center;
+  background: var(--tint); border: 1.5px solid var(--c, var(--line)); }
+.shop-item b { font-size: 0.78rem; }
+.shop-item button { padding: 6px 12px; font-size: 0.8rem; }
+.gift { display: grid; gap: 8px; padding-top: 6px; border-top: 1px solid var(--line); }
+.gift small { opacity: 0.72; }
+@media (max-width: 480px) { .shop-grid { grid-template-columns: repeat(2, 1fr); } }
+.attr-why { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 3px; font-size: 0.76rem; }
+.attr-why b { display: inline-block; width: 34px; color: var(--accent); }
+.attr-why span { opacity: 0.7; }
+.over-stats b, .shop-purse b, .npc-modal strong, .rpg-modal-head strong, .dungeon-score b, .menu-body h3 small, .gathering button, .npc-service > button, .shop-item button, .gift b {
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.pick-icon { display: grid; place-items: center; color: var(--accent); }

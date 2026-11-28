@@ -7,7 +7,14 @@
 **Synthetic Hero**: a Hero driven by a synthetic wearable profile instead of a real player. Synthetic Heroes populate the world alongside real players' Heroes.
 _Avoid_: NPC (that means a villager, below), bot.
 
-**NPC**: a villager in the world that players can talk to, such as an innkeeper or a trainer. An NPC is not a Hero and has no player behind it.
+**NPC**: a townsperson players can talk to (Gus, Père Anselme, Coach Margaux, Maître Bastien, Madame Colette, Mo). Each lives in one landmark of Lutèce, walks a daily routine there, is voiced by Claude, and owns one real-life habit. An NPC is not a Hero and has no player behind it.
+
+**Lutèce**: the town, a fantasy Paris (`server/paris.js`, `src/ParisLandmarks.jsx`).
+
+**Gathering**: a habit done at an NPC's spot at the same time as other Heroes: Père Anselme's breath circle (a calm minute) or the Seine Run Club (real steps from the Companion). Doing it with another Hero counts as together.
+
+**Écu**: the town's coin. Earned in the Catacombs (cleared waves, spell kills) and by doing a habit together; never from raw volume. Spent at the Louvre Boutique on cosmetic gear, or given to a Hero standing next to you.
+_Avoid_: gold, coins, points.
 
 **Companion**: the app a player carries on their phone. It gathers their real-life health data from whatever tracks it, sends it to the world, and shows a preview of their Hero. The world updates from what the Companion sends.
 
@@ -15,8 +22,8 @@ _Avoid_: NPC (that means a villager, below), bot.
 - **Strength**: gym and strength training.
 - **Dexterity**: cardio (a light run, a brisk walk).
 - **Constitution**: any sport activity.
-- **Wisdom**: Long Rest.
-- **Intelligence**: mind Check-ins (reading, learning, a calm moment).
+- **Wisdom**: Long Rest, and yoga.
+- **Intelligence**: mind Check-ins (reading, learning, the town quiz) and meditation in Père Anselme's breath circle.
 - **Charisma**: doing things with others.
 _Avoid_: stat, stats (kept only as the name of the organisers' "Player stats" topic).
 
@@ -36,7 +43,7 @@ _Avoid_: task, goal.
 
 **Level**: how far a Hero has grown. It rises with showing up and improving, never with raw volume.
 
-**Dungeon**: a group adventure inside the game that Heroes enter together. It is pure play, with no health task inside it; Heroes bring the strength their players earned in real life. Harder Dungeons drop better rewards.
+**Dungeon**: (in town, the Catacombs) a group adventure inside the game that Heroes enter together. It is pure play, with no health task inside it; Heroes bring the strength their players earned in real life. Harder Dungeons drop better rewards.
 _Avoid_: quest (a Quest is always real-life).
 
 **Party**: the Heroes who enter a Dungeon together. A Party is matched by Level, so a player who shows up less plays with Heroes at their own Level and never feels the gap.
