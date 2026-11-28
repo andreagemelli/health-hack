@@ -360,6 +360,19 @@ export function BiomeArchitecture({ biome, theme, cobble }) {
         <SunwellPad x={-6.2} z={4.5} r={2.1} />
         <SunwellPad x={6.2} z={-4.5} r={2.1} />
 
+        {/* Scattered wildflower tufts across the sunlit glade */}
+        {[
+          [-8.5, -7.2, '#f9a8d4'], [-3.2, 7.8, '#fde047'], [7.8, 6.4, '#93c5fd'],
+          [8.6, -8.2, '#f9a8d4'], [-9.2, 1.4, '#fde047'], [2.5, -8.8, '#fef08a'],
+          [-1.8, 3.2, '#f9a8d4'], [5.2, 2.4, '#fde047'],
+        ].map(([fx, fz, col], i) => (
+          <group key={i} position={[fx, 0.06, fz]}>
+            <mesh position={[0, 0, 0]}><dodecahedronGeometry args={[0.16, 0]} /><meshStandardMaterial color={col} roughness={0.7} /></mesh>
+            <mesh position={[0.24, -0.02, 0.14]}><dodecahedronGeometry args={[0.12, 0]} /><meshStandardMaterial color="#ffffff" roughness={0.7} /></mesh>
+            <mesh position={[-0.2, -0.02, 0.18]}><dodecahedronGeometry args={[0.11, 0]} /><meshStandardMaterial color={col} roughness={0.7} /></mesh>
+          </group>
+        ))}
+
         {/* Low rustic stone border & timber flower arches */}
         {[
           [0, -WALL, 24.4, 0.55], [-WALL, 0, 0.55, 24.4], [WALL, 0, 0.55, 24.4],
@@ -413,6 +426,17 @@ export function BiomeArchitecture({ biome, theme, cobble }) {
           <meshStandardMaterial color="#271c19" roughness={0.95} flatShading />
         </mesh>
         <ForgeRing x={0} z={0} r={3.9} />
+
+        {/* Glowing branching magma fissures across the obsidian arena floor */}
+        {[
+          [4.8, -5.2, 4.5, 0.16, 0.6], [-5.2, 5.4, 4.8, 0.16, -0.5],
+          [-6.4, -7.2, 3.6, 0.14, 1.1], [6.8, 6.2, 3.8, 0.14, -1.2],
+        ].map(([cx, cz, len, w, rot], i) => (
+          <mesh key={i} position={[cx, 0.02, cz]} rotation={[-Math.PI / 2, 0, rot]}>
+            <planeGeometry args={[len, w]} />
+            <meshBasicMaterial color="#fb923c" transparent opacity={0.65} />
+          </mesh>
+        ))}
 
         {/* Jagged basalt perimeter ridges & glowing iron braziers */}
         {[

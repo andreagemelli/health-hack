@@ -7,7 +7,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { TownRoom, codeByUser } from './town.js';
-import { DungeonRoom } from './dungeonRoom.js';
+import { DungeonRoom, activeDungeons } from './dungeonRoom.js';
 import { careSafe } from './care.js';
 import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
@@ -97,6 +97,26 @@ app.post('/api/hero/:name/starter', (req, res) => {
 
 const dungeonStore = new Map();
 let nextDungeonId = 1;
+
+app.get('/api/dungeon/open', (_req, res) => {
+  const runs = [];
+  for (const r of activeDungeons) {
+    if (!r.state?.heroes || r.state.heroes.size === 0 || r.state.status === 'gameover') continue;
+    const players = [];
+    r.state.heroes.forEach((h) => players.push(h.name));
+    runs.push({
+      biome: r.state.biome,
+      partyCode: r.partyCode || '',
+      wave: r.state.wave,
+      status: r.state.status,
+      players,
+      count: players.length,
+      maxClients: r.maxClients || 8,
+    });
+  }
+  runs.sort((a, b) => b.count - a.count || a.wave - b.wave);
+  res.json({ runs });
+});
 
 app.post('/api/dungeon/start', (req, res) => {
   const pool = Array.isArray(req.body?.pool) ? req.body.pool : [{ id: 'hero-1', level: 1 }];

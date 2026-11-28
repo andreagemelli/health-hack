@@ -484,7 +484,7 @@ function App() {
         s.loot?.forEach((l, id) => {
           nextLoot[id] = { kind: l.kind, x: l.x, z: l.z };
         });
-        setDungeonState({ biome: s.biome, wave: s.wave, score: s.score, status: s.status, countdown: s.countdown, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
+        setDungeonState({ biome: s.biome, partyCode: s.partyCode || '', wave: s.wave, score: s.score, status: s.status, countdown: s.countdown, heroes: nextHeroes, enemies: nextEnemies, projectiles: nextProjectiles, loot: nextLoot });
       });
       dr.onLeave(() => {
         setDungeonRoom((cur) => (cur === dr ? null : cur));
@@ -629,10 +629,28 @@ function App() {
     }
   };
 
+  const pendingInviteRef = useRef((() => {
+    try {
+      const q = new URLSearchParams(location.search);
+      const biome = q.get('dungeon');
+      const party = (q.get('party') || '').toUpperCase().slice(0, 12);
+      return biome && BIOME_THEMES[biome] ? { biome, party } : null;
+    } catch { return null; }
+  })());
+
   useEffect(() => {
     if (hasStoredToken && !room) join();
   }, []);
   useEffect(() => () => room?.leave(), [room]);
+
+  // If opened from a friend's shared dungeon invite link, drop straight into their run once in town!
+  useEffect(() => {
+    const inv = pendingInviteRef.current;
+    if (!room || !inv || dungeonRoom) return;
+    pendingInviteRef.current = null;
+    try { history.replaceState(null, '', location.pathname); } catch {}
+    enterDungeon(inv.biome, inv.party);
+  }, [room, dungeonRoom]);
 
   const walkTo = (point) => {
     const target = resolveCollision(point.x, point.z);
@@ -675,7 +693,7 @@ function App() {
           />
         )}
       </Canvas>
-      {room && <ChatBox room={room} />}
+      {room && !inDungeon && <ChatBox room={room} />}
       {!room ? (
         connecting ? (
           <div className="login-overlay">
