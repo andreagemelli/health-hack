@@ -65,6 +65,21 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 .hero-shot { border-radius: var(--r-card); overflow: hidden; background: var(--stage); border: 1px solid var(--line);
   box-shadow: 0 40px 80px -32px rgb(var(--shadow) / 0.45); }
 .hero-shot img { aspect-ratio: 16 / 10; object-fit: cover; width: 100%; }
+.eyebrow { font-size: 0.85rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 16px; }
+.sub { margin-top: 14px; }
+
+/* The loop: three numbered steps on one hairline */
+.loop-grid { list-style: none; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(20px, 3vw, 40px); }
+.loop-grid li { border-top: 2px solid var(--ink); padding-top: 18px; }
+.loop-n { display: block; font-size: 3rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--accent); margin-bottom: 12px; }
+.loop-grid p { margin-top: 6px; font-size: 1rem; }
+
+/* Care rules */
+.care-grid { margin-top: 44px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.care-item { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 24px; }
+.care-item h3 { margin-top: 16px; }
+.care-item p { margin-top: 6px; font-size: 1rem; }
+.gear.flip { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
 
 /* Daily quest: tinted band, interactive */
 .band { background: var(--stage); }
@@ -83,7 +98,6 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 .quest-note { margin-top: 10px; }
 
 /* Attributes: bento, six cells with real variation */
-.attrs .sub { margin-top: 14px; }
 .bento { margin-top: 44px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
 .cell { border-radius: var(--r-card); padding: 26px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 220px; border: 1px solid var(--line);
   transition: transform 0.35s var(--ease), box-shadow 0.35s var(--ease); }
@@ -100,15 +114,12 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 
 /* Gear: image + text split */
 .gear { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(28px, 5vw, 80px); align-items: center; }
-.gear-shot { border-radius: var(--r-card); overflow: hidden; box-shadow: 0 40px 80px -32px rgb(var(--shadow) / 0.5); }
+.gear-shot { border-radius: var(--r-card); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 80px -32px rgb(var(--shadow) / 0.5); }
 .gear-copy p { margin: 18px 0 30px; }
 
 /* Companion */
 .app { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(28px, 6vw, 96px); align-items: center; }
 .app-main { display: grid; gap: 44px; }
-.phones { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.phones img { border-radius: var(--r-card); border: 1px solid var(--line); box-shadow: 0 32px 60px -28px rgb(var(--shadow) / 0.5); }
-.phones img:nth-child(2) { transform: translateY(44px); }
 .app-copy p { margin: 18px 0 28px; }
 .app-copy small { display: block; margin-top: 14px; color: var(--muted); font-weight: 600; }
 .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
@@ -140,14 +151,14 @@ section { padding-block: clamp(64px, 9vw, 120px); }
 /* Mobile: every multi-column layout collapses to one column below 768px */
 @media (max-width: 900px) {
   .nav nav { display: none; }
-  .hero, .quest-grid, .gear, .app { grid-template-columns: 1fr; }
-  .phones { max-width: 460px; padding-bottom: 44px; }
+  .hero, .quest-grid, .gear, .gear.flip, .app, .loop-grid { grid-template-columns: 1fr; }
+  .care-grid { grid-template-columns: repeat(2, 1fr); }
   .hero { padding-block: 32px 48px; }
   .bento { grid-template-columns: repeat(2, 1fr); }
   .c3, .c2 { grid-column: span 1; } .c6 { grid-column: span 2; }
 }
 @media (max-width: 560px) {
-  .bento { grid-template-columns: 1fr; }
+  .bento, .care-grid { grid-template-columns: 1fr; }
   .c3, .c2, .c6 { grid-column: span 1; }
   .cell { min-height: 0; }
   .actions .btn { flex: 1 1 100%; justify-content: center; }
