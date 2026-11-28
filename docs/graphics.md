@@ -9,7 +9,7 @@ One profile per Companion code holds the look, and every place that draws the He
 1. **Profile** (`server/profile.js`): tunic colour, skin, hair colour and style, boots, eye colour, glasses, beard, plus the gear loadout (weapon, shield, head, cape). `setLook()` only accepts values from fixed palettes (`SKINS`, `HAIRS`, `HAIR_STYLES`, `BOOTS`, `EYES`, `GLASSES`, `BEARDS`, `TUNICS` in `server/gear.js`). Gear is unlocked by real-life Attributes (`server/gear.js`), never bought.
 2. **Town state** (`server/town.js`): `refresh(code)` copies the profile onto the Hero in the Colyseus state, so every browser in town sees the change live.
 3. **3D Hero in town** (`src/Hero.jsx`): built from three.js primitives (spheres, capsules, rounded boxes). Gear meshes come from `src/gear3d.jsx`, made for a smaller head and scaled onto the current one.
-4. **Phone avatar** (`companion/Avatar.js`): an SVG drawing of the same look, shoulders up, for the Companion (Expo Go). It does not share code with the 3D Hero.
+4. **Phone Hero**: the Companion shows the same KayKit model through the server's `/hero?code=` page (`src/HeroViewer.jsx`) in a WebView, so phone and town cannot drift. The old SVG avatar is gone.
 
 ## What we have tried
 

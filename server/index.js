@@ -13,7 +13,7 @@ import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
-import { profiles, getProfile, logActivity, equip, setLook, view } from './profile.js';
+import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view } from './profile.js';
 import { createQuiz } from './quiz.js';
 import { createCircle, stepMilestones } from './meditation.js';
 
@@ -192,7 +192,7 @@ const companion = (req, res, next) => {
 const sheet = (req) => {
   const live = town?.heroByCode(req.code);
   const day = latest.get(req.code);
-  return { ...view(req.profile), online: !!live, steps: live?.steps ?? day?.steps ?? 0, mana: live?.mana ?? day?.water ?? 0 };
+  return { ...view(req.profile), quest: todaysQuest(req.profile, day), online: !!live, steps: live?.steps ?? day?.steps ?? 0, mana: live?.mana ?? day?.water ?? 0 };
 };
 
 app.get('/api/companion/:code', companion, (req, res) => res.json(sheet(req)));
