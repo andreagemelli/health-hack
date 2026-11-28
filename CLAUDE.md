@@ -15,7 +15,7 @@ In git:
 - `docs/track.md`: the challenge, the 5 Play topics, jury criteria, side challenges, deadlines. Read it first.
 - `docs/design-sync.md`: what must match between the world and the Companion.
 - `README.md`: what the app is, how to run, test and deploy it, env vars, controls, repo map.
-- `docs/adr/`: decisions. 0001 the Play track, 0002 3D web world + native Companion, 0003 only real life grows a Hero, 0004 Lutèce (fantasy Paris), Écus and townsfolk.
+- `docs/adr/`: decisions. 0001 the Play track, 0002 3D web world + native Companion, 0003 only real life grows a Hero, 0004 Lumière (fantasy Paris), Écus and townsfolk.
 - `docs/graphics.md`: how a Hero's look flows to the world and the phone, what we tried, open doubts.
 - `GLOSSARY.md`: the domain language (Hero, Attribute, Check-in, Quest, Long Rest, Dungeon, Party, Companion…). Use these terms.
 - `scripts/check.sh`: harness entry point (data and key guards, then all unit tests). `scripts/e2e-link.mjs` checks phone → world; `scripts/seed-wearables.mjs` pushes the wearable dataset to a running server.

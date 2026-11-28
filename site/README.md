@@ -1,6 +1,6 @@
 # Landing site
 
-Public entry page: what Health Hack Town is, a button into the world (which has its own register and login), and the Companion app. Static, no server. It is its own package so it deploys as a separate Qovery service on its own URL.
+Public entry page: what Heroes of Lumière is, a button into the world (which has its own register and login), and the Companion app. Static, no server. It is its own package so it deploys as a separate Qovery service on its own URL.
 
 Tokens, font and radius rules mirror the world and the Companion: see `docs/design-sync.md`. It follows the system light or dark theme.
 

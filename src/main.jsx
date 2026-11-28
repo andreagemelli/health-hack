@@ -8,6 +8,7 @@ import { StatsModal, DungeonPickerModal } from './StatsModal.jsx';
 import { GEAR, TUNICS, isUnlocked } from '../server/gear.js';
 import { ATTRIBUTES, XP_PER_LEVEL } from '../server/hero.js';
 import { HeroMenu } from './HeroMenu.jsx';
+import { PostFx } from './PostFx.jsx';
 import { DemoModal } from './DemoModal.jsx';
 import { DungeonHud } from './DungeonHud.jsx';
 import { TownWorld } from './TownWorld.jsx';
@@ -174,7 +175,7 @@ function QuestModal({ open, onClose, hero, code, onOpenCompanion }) {
         </div>
         <div className="row">
           <button type="button" onClick={onOpenCompanion}>Companion Code</button>
-          <button type="button" className="coop-btn" onClick={onClose} style={{ justifyContent: 'center' }}>Back to Lutèce</button>
+          <button type="button" className="coop-btn" onClick={onClose} style={{ justifyContent: 'center' }}>Back to Lumière</button>
         </div>
       </div>
     </div>
@@ -854,7 +855,7 @@ function App() {
     room?.send('intro_done');
     try { localStorage.setItem(introKeyRef.current, '1'); } catch {}
     if (celebrate) {
-      setFlashMsg("You're all set! Explore Lutèce or dive into Les Catacombes.");
+      setFlashMsg("You're all set! Explore Lumière or dive into Les Catacombes.");
       setTimeout(() => setFlashMsg(''), 4200);
     }
   };
@@ -907,6 +908,7 @@ function App() {
             introStep={introStep}
           />
         )}
+        <PostFx />
       </Canvas>
       {room && !inDungeon && <ChatBox room={room} mobile={isMobile} />}
       {!room ? (
@@ -914,7 +916,7 @@ function App() {
           <div className="login-overlay">
             <div className="rpg-login loading-card">
               <div className="spinner" />
-              <p>Entering Lutèce…</p>
+              <p>Entering Lumière…</p>
             </div>
           </div>
         ) : (

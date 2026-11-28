@@ -1,8 +1,8 @@
-# Health Hack Town
+# Heroes of Lumière
 
 **A multiplayer health-prevention game: what you do in real life grows your Hero in a shared 3D town.**
 
-Walk, sleep well, drink water, cook a healthy meal, meditate or train with friends, and your Hero gets stronger, unlocks gear and earns Écus. Inside the game, everything is play: explore Lutèce (a fantasy Paris), chat, team up with friends, and run co-op dungeons with the strength real life gave you. The game never rewards screen time over real life, never pushes someone who is run down (rest is a valid answer), and never compares players on raw totals.
+Walk, sleep well, drink water, cook a healthy meal, meditate or train with friends, and your Hero gets stronger, unlocks gear and earns Écus. Inside the game, everything is play: explore Lumière (a fantasy Paris), chat, team up with friends, and run co-op dungeons with the strength real life gave you. The game never rewards screen time over real life, never pushes someone who is run down (rest is a valid answer), and never compares players on raw totals.
 
 Built at **AI Health Hack #2 (Alan × Qovery × AWS)**, Play track: *"make health prevention a game people want to play"*. The lead topic is the **Just-Right Challenge**: today's Quest is sized to how you slept and how rested you are. See `docs/track.md`.
 
@@ -11,7 +11,7 @@ Built at **AI Health Hack #2 (Alan × Qovery × AWS)**, Play track: *"make healt
 ## What's in it
 
 ### The world (web, `src/`)
-- **Lutèce**, a fantasy Paris in 3D: the Eiffel Tower, Notre-Dame, the Seine, the Louvre, Sacré-Cœur and Alan HQ, with a minimap and a wayfinder.
+- **Lumière**, a fantasy Paris in 3D: the Eiffel Tower, Notre-Dame, the Seine, the Louvre, Sacré-Cœur and Alan HQ, with a minimap and a wayfinder.
 - **Your Hero**: a rigged, animated KayKit character (knight, barbarian, mage, rogue, hooded rogue) holding the gear you earned. Create it in the 3-step **Hero Forge**, or on the phone.
 - **Townsfolk who each own one real-life habit** (`server/paris.js`, ADR 0004). Claude voices them through the hackathon gateway, and code filters every line against the care rules.
 

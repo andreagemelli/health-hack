@@ -52,7 +52,7 @@ const Cta = ({ href, children, ghost }) => (
 function Nav() {
   return (
     <header className="nav">
-      <a className="brand" href="#top"><span className="mark"><Mountains size={18} weight="fill" aria-hidden /></span>Health Hack Town</a>
+      <a className="brand" href="#top"><span className="mark"><Mountains size={18} weight="fill" aria-hidden /></span>Heroes of Lumière</a>
       <nav aria-label="Sections">
         <a href="#together">Together</a>
         <a href="#loop">How it works</a>
@@ -287,7 +287,7 @@ function AppSection() {
       <div className="app-main">
         <Reveal className="app-copy">
           <h2>Carry your Hero in your pocket.</h2>
-          <p>The Companion counts your steps and push-ups, logs a glass of water and keeps your Hero in sync with town. Reminders are gentle.</p>
+          <p>The Lumière Companion counts your steps and push-ups, logs a glass of water and keeps your Hero in sync with town. Reminders are gentle.</p>
           <Cta href={APP_URL}>Get the app</Cta>
           <small>iPhone and Android. Only daily totals and what you log leave your phone.</small>
         </Reveal>

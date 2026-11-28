@@ -7,9 +7,9 @@
 **Synthetic Hero**: a Hero driven by a synthetic wearable profile instead of a real player. Synthetic Heroes populate the world alongside real players' Heroes.
 _Avoid_: NPC (that means a villager, below), bot.
 
-**NPC**: a townsperson players can talk to (Gus, Père Anselme, Coach Margaux, Maître Bastien, Madame Colette, Mo). Each lives in one landmark of Lutèce, walks a daily routine there, is voiced by Claude, and owns one real-life habit. An NPC is not a Hero and has no player behind it.
+**NPC**: a townsperson players can talk to (Gus, Père Anselme, Coach Margaux, Maître Bastien, Madame Colette, Mo). Each lives in one landmark of Lumière, walks a daily routine there, is voiced by Claude, and owns one real-life habit. An NPC is not a Hero and has no player behind it.
 
-**Lutèce**: the town, a fantasy Paris (`server/paris.js`, `src/ParisLandmarks.jsx`).
+**Lumière**: the town, a fantasy Paris (`server/paris.js`, `src/ParisLandmarks.jsx`). The game is called **Heroes of Lumière**; the phone app is the **Lumière Companion** (Companion for short).
 
 **Gathering**: a habit done at an NPC's spot at the same time as other Heroes: Père Anselme's breath circle (a calm minute) or the Seine Run Club (real steps from the Companion). Doing it with another Hero counts as together.
 

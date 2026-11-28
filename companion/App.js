@@ -143,7 +143,7 @@ function LinkScreen({ t, code, setCode, server, setServer, linking, error, onLin
   return (
     <ScrollView contentContainerStyle={[styles.page, styles.full]} keyboardShouldPersistTaps="handled">
       <View style={[styles.hero, { backgroundColor: t.stage }]}>
-        <Text style={[styles.kicker, { color: t.accent }]}>HERO COMPANION</Text>
+        <Text style={[styles.kicker, { color: t.accent }]}>LUMIÈRE COMPANION</Text>
         <Text style={[styles.display, { color: t.text }]}>Bring your Hero along.</Text>
         <Text style={[styles.body, { color: t.text }]}>Link the Hero you play online. Everything you do in real life grows it, in town and here.</Text>
       </View>

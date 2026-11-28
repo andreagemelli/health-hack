@@ -58,7 +58,7 @@ Terms are defined in `GLOSSARY.md`; the big decisions are in `docs/adr/` (0002 s
 - A shared real-time 3D town. Synthetic Heroes, driven by Thryve profiles, live alongside real players.
 - When the player is away, their Hero mirrors their day: it walks when they walk and camps when they sleep. The player can also take control.
 - **Dungeons** are pure play with friends, with no health task inside. The mechanic is survivors-like: waves come in, Heroes attack automatically, and each Hero has a class Ability the player triggers at the right moment. The difficulty scales with the Party's progression.
-- **NPCs** live in a fantasy Paris (Lutèce), one per landmark, each walking a routine and owning one habit best done together (ADR 0004). Claude voices them, and code filters what they say against the care rules. Claude does nothing else in production.
+- **NPCs** live in a fantasy Paris (Lumière), one per landmark, each walking a routine and owning one habit best done together (ADR 0004). Claude voices them, and code filters what they say against the care rules. Claude does nothing else in production.
 - **Écus**, the town's coin, come from the Catacombs and from doing habits together, and buy cosmetic gear at the Louvre Boutique or gifts for a Hero standing next to you.
 
 **Joining.**
@@ -70,6 +70,8 @@ Terms are defined in `GLOSSARY.md`; the big decisions are in `docs/adr/` (0002 s
 
 **Data.** The Thryve dataset is loaded into the app's database at runtime by a seed script run from a laptop. It never goes into git or the Docker image. The database is wiped after the event.
 
-**Built since** (see `README.md` for the full tour): the Companion runs in Expo Go on iPhone and Android (steps from the phone's sensor, Apple Watch through an iOS Shortcut), the town became Lutèce with habit-owning townsfolk and Écus (ADR 0004), Heroes are rigged KayKit characters, and co-op dungeons, friends and chat are in.
+**Built since** (see `README.md` for the full tour): the Companion runs in Expo Go on iPhone and Android (steps from the phone's sensor, Apple Watch through an iOS Shortcut), the town became Lumière with habit-owning townsfolk and Écus (ADR 0004), Heroes are rigged KayKit characters, and co-op dungeons, friends and chat are in.
 
-**Open:** the demo script; the final name ("Health Hack Town" for now).
+**Named:** the game is Heroes of Lumière, the phone app is the Lumière Companion, the town is Lumière.
+
+**Open:** the demo script.

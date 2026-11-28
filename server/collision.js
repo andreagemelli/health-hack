@@ -7,7 +7,7 @@ const RIVER_HALF_W = 3.25;
 
 // Climbable 3D platforms (bridges, fountain tiers, roofs, parkour ledges, river stepping stones)
 export const PLATFORMS = [
-  // Walkable Parisian limestone bridges across the Seine (Pont de Lutèce & Pont de l'Est)
+  // Walkable Parisian limestone bridges across the Seine (Pont de Lumière & Pont de l'Est)
   { type: 'box', x: 0, z: 18.5, hw: 1.75, hd: 4.2, y: 0.48 },
   { type: 'box', x: 20, z: 21.5, hw: 1.75, hd: 4.2, y: 0.48 },
   // River stepping-stone pillars (parkour river crossing)
@@ -29,7 +29,7 @@ export const PLATFORMS = [
   // Market stall canopies
   { type: 'box', x: -11, z: -10, hw: 1.6, hd: 1.1, y: 2.62 },
   { type: 'box', x: -15.5, z: -8.5, hw: 1.6, hd: 1.1, y: 2.62 },
-  // Ruines de Lutèce levitating parkour slabs
+  // Ruines de Lumière levitating parkour slabs
   { type: 'box', x: 20.4, z: 24, hw: 1.1, hd: 1.1, y: 1.25 },
   { type: 'box', x: 24, z: 20.4, hw: 1.1, hd: 1.1, y: 2.65 },
   { type: 'box', x: 27.6, z: 24, hw: 1.1, hd: 1.1, y: 4.05 },
@@ -72,7 +72,7 @@ export const OBSTACLES = [
   // Canal Saint-Martin by Alan HQ (from north edge to footbridge at z -16..-14, then to vaulted tunnel at z -6)
   { type: 'box', x: -22.5, z: -38, hw: 1.2, hd: 22 },
   { type: 'box', x: -22.5, z: -10, hw: 1.2, hd: 4.2 },
-  // Ruines de Lutèce (SE)
+  // Ruines de Lumière (SE)
   { type: 'circle', x: 24, z: 24, r: 1.5 }, // central obelisk pedestal
   // Boulevard & Park Trees (trunks synced with TownWorld.jsx TREE_LIST)
   ...[

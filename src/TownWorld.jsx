@@ -783,7 +783,7 @@ function AzureRiverAndBridge() {
       <group position={[0, 0, 18.5]} rotation={[0, -0.15, 0]}>
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} receiveShadow>
           <planeGeometry args={[244, 6.2]} />
-          <meshStandardMaterial ref={waterRef} map={waterTex} color="#2f93a8" emissive="#0e7490" emissiveIntensity={0.18} roughness={0.18} metalness={0.15} />
+          <meshStandardMaterial ref={waterRef} map={waterTex} color="#2f93a8" emissive="#0e7490" emissiveIntensity={0.18} roughness={0.34} metalness={0.15} />
         </mesh>
         {/* Continuous Rive Droite & Rive Gauche Limestone Quai Promenades */}
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.022, -4.6]} receiveShadow>
@@ -813,7 +813,7 @@ function AzureRiverAndBridge() {
         ))}
       </group>
 
-      {/* Pont de Lutèce (center: x=0, z=18.5) & Pont de l'Est (east: x=20, z=21.5) */}
+      {/* Pont de Lumière (center: x=0, z=18.5) & Pont de l'Est (east: x=20, z=21.5) */}
       <ParisianBridge x={0} z={18.5} />
       <ParisianBridge x={20} z={21.5} />
 
@@ -1048,7 +1048,7 @@ function LivingAmbience() {
 // ---------- Main Open-World Town Scene ----------
 // Intentional Parisian boulevard allées and symmetrical park groves (synced with server/collision.js).
 const TREE_LIST = [
-  // Grand South Boulevard flanking Pont de Lutèce
+  // Grand South Boulevard flanking Pont de Lumière
   [-4.2, 10.5, 1.1, 'oak'], [4.2, 10.5, 1.1, 'oak'],
   // Champ de Mars symmetrical cherry-blossom & plane tree allées
   [-18.5, -4.5, 1.15, 'blossom'], [-24.5, -4.5, 1.2, 'oak'], [-30.5, -4.5, 1.15, 'blossom'],
@@ -1080,11 +1080,11 @@ export function TownWorld({ heroes, npcs, myId, myPosRef, onEnterDungeon, onTalk
   return (
     <>
       <fog attach="fog" args={['#cfe6f5', 48, 138]} />
-      <hemisphereLight args={['#b8e1ff', '#3a6b35', 1.15]} />
+      <hemisphereLight args={['#b8e1ff', '#5b6b3a', 1.0]} />
       <directionalLight
-        position={[28, 38, 18]}
-        intensity={1.65}
-        color="#fff6e0"
+        position={[30, 30, 20]}
+        intensity={2.1}
+        color="#ffe9c4"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-44}
