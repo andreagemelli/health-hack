@@ -15,6 +15,7 @@ const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.n
   skin: t.string(), hairStyle: t.string(), boots: t.string(), meditating: t.boolean(),
   eyes: t.string(), glasses: t.string(), beard: t.string(), model: t.string(),
   constitution: t.number(), strength: t.number(), dexterity: t.number(), wisdom: t.number(), intelligence: t.number(), charisma: t.number(),
+  cooking: t.number(),
   weapon: t.string(), shield: t.string(), head: t.string(), cape: t.string() });
 const TownState = schema({ heroes: t.map(Hero) });
 
@@ -178,6 +179,7 @@ export class TownRoom extends Room {
     hero.heroClass = p.hero.heroClass || 'Adventurer';
     hero.level = p.hero.level;
     hero.xp = p.hero.xp;
+    hero.cooking = p.hero.professions?.cooking ?? 0;
     for (const a of ATTRIBUTES) hero[a] = p.hero.attributes[a];
     Object.assign(hero, p.loadout);
     return true;
