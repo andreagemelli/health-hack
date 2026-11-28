@@ -295,6 +295,8 @@ export class DungeonRoom extends Room {
   }
 
   resetRun() {
+    this.slams = [];
+    this.bossSlamCd = 4.2;
     this.state.wave = 1;
     this.state.score = 0;
     this.state.status = 'active';
@@ -387,7 +389,7 @@ export class DungeonRoom extends Room {
 
   applyEnemyDamage(eid, enemy, amount, attackerId, critBonus = 0, knockX = 0, knockZ = 0) {
     const attacker = attackerId ? this.state.heroes.get(attackerId) : null;
-    const critChance = Math.min(0.85, (attacker?.crit ?? 0.05) + critBonus);
+    const critChance = Math.min(1, (attacker?.crit ?? 0.05) + critBonus);
     const crit = Math.random() < critChance;
     const dmg = Math.max(1, Math.round(amount * (crit ? 1.85 : 1)));
     enemy.hp -= dmg;
@@ -927,7 +929,7 @@ export class DungeonRoom extends Room {
         const ownerId = this.owners.get(pid);
         const owner = ownerId ? this.state.heroes.get(ownerId) : null;
         const critBonus = p.kind === 'arrow' ? 0.1 : 0;
-        const crit = Math.random() < Math.min(0.85, (owner?.crit ?? 0.05) + critBonus);
+        const crit = Math.random() < Math.min(1, (owner?.crit ?? 0.05) + critBonus);
         const dmg = Math.round((p.damage || 18) * (crit ? 2 : 1));
         e.hp -= dmg;
         if (owner) owner.dealt += dmg;
