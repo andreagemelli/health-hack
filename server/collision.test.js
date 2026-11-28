@@ -28,17 +28,22 @@ test('pushes hero out of lantern posts, Gus NPC, and dungeon portal', () => {
   assert.ok(Math.abs(portal.x - 7.5) >= 1.49 || Math.abs(portal.z - -3.5) >= 0.69);
 });
 
-test('blocks hero from walking into river or pond, but allows wooden bridge', () => {
+test('blocks hero from walking into full-length Seine river, but allows both bridges', () => {
   const river = resolveCollision(4, 19.0, 0);
   assert.ok(Math.abs(river.z - (18.5 + 4 * Math.tan(0.15))) >= 3.2);
 
-  const pond = resolveCollision(-15, 24, 0);
-  assert.ok(Math.hypot(pond.x - -15, pond.z - 24) >= 8.5);
+  // Far west & far east river also blocks (no dead-end river)
+  const farWest = resolveCollision(-35, 18.5 + -35 * Math.tan(0.15), 0);
+  assert.ok(Math.abs(farWest.z - (18.5 + -35 * Math.tan(0.15))) >= 3.2);
 
   const bridge = resolveCollision(0, 18.5, 0.48);
   assert.equal(bridge.x, 0);
   assert.equal(bridge.z, 18.5);
   assert.equal(getGroundHeight(0, 18.5, 0.2), 0.48);
+
+  const eastBridge = resolveCollision(20, 21.5, 0.48);
+  assert.equal(eastBridge.x, 20);
+  assert.equal(eastBridge.z, 21.5);
 });
 
 test('allows standing on climbable platforms when jumping high enough', () => {

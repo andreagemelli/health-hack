@@ -929,3 +929,5 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
 .invite-banner strong { font-size: 0.88rem; }
 .invite-banner small { font-size: 0.75rem; color: #5f5c7b; }
 .invite-banner-btns { display: flex; gap: 6px; flex: none; }
+
+.minimap-river { left: -8%; width: 116%; transform: rotate(8.5deg); }

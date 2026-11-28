@@ -1,15 +1,15 @@
 export const TOWN_RADIUS = 56;
 
-// River geometry matches TownWorld.jsx (plane at [0, 0.03, 18.5], rotation [-PI/2, 0, -0.15], width 52, depth 6.2)
+// Seine river geometry matches TownWorld.jsx (plane at [0, 0.03, 18.5], rotation [0, -0.15, 0], full horizon width 244, depth 6.2)
 const RIVER_SLOPE = Math.tan(0.15);
 const RIVER_Z0 = 18.5;
 const RIVER_HALF_W = 3.25;
-const POND = { x: -15, z: 24, r: 8.6 };
 
-// Climbable 3D platforms (bridge, fountain tiers, roofs, parkour ledges, river stepping stones, boulders)
+// Climbable 3D platforms (bridges, fountain tiers, roofs, parkour ledges, river stepping stones)
 export const PLATFORMS = [
-  // Walkable wooden bridge across the Azure River
-  { type: 'box', x: 0, z: 18.5, hw: 1.75, hd: 3.9, y: 0.48 },
+  // Walkable Parisian limestone bridges across the Seine (Pont de Lutèce & Pont de l'Est)
+  { type: 'box', x: 0, z: 18.5, hw: 1.75, hd: 4.1, y: 0.48 },
+  { type: 'box', x: 20, z: 21.5, hw: 1.75, hd: 4.1, y: 0.48 },
   // River stepping-stone pillars (parkour river crossing)
   { type: 'circle', x: 6.2, z: 19.4, r: 1.05, y: 0.85 },
   { type: 'circle', x: 9.2, z: 19.9, r: 1.05, y: 1.65 },
@@ -34,11 +34,6 @@ export const PLATFORMS = [
   { type: 'box', x: 24, z: 20.4, hw: 1.1, hd: 1.1, y: 2.65 },
   { type: 'box', x: 27.6, z: 24, hw: 1.1, hd: 1.1, y: 4.05 },
   { type: 'box', x: 24, z: 27.6, hw: 1.25, hd: 1.25, y: 5.4 },
-  // Climbable boulders
-  ...[
-    [-18, 6, 1.1], [15, -12, 1.0], [-6, -26, 1.3], [26, 16, 1.2],
-    [-30, 20, 1.3], [10, 22, 1.0], [32, -4, 1.3], [-20, -24, 1.3],
-  ].map(([x, z, r]) => ({ type: 'circle', x, z, r, y: 0.95 })),
 ];
 
 // Core plaza coordinates (well, inn, Gus, dungeon portal, 4 plaza lanterns) are preserved
@@ -74,25 +69,22 @@ export const OBSTACLES = [
   { type: 'circle', x: 24.3, z: -16, r: 0.7 },
   { type: 'circle', x: 20, z: -20.3, r: 0.7 },
   { type: 'circle', x: 16.4, z: -11.2, r: 0.65 },
-  // Canal Saint-Martin by Alan HQ, crossed by the footbridge at z -16..-14
-  { type: 'box', x: -22.5, z: -23, hw: 1.1, hd: 7 },
-  { type: 'box', x: -22.5, z: -10, hw: 1.1, hd: 4 },
+  // Canal Saint-Martin by Alan HQ (from north edge to footbridge at z -16..-14, then to vaulted tunnel at z -6)
+  { type: 'box', x: -22.5, z: -38, hw: 1.2, hd: 22 },
+  { type: 'box', x: -22.5, z: -10, hw: 1.2, hd: 4.2 },
   // Ruines de Lutèce (SE)
   { type: 'circle', x: 24, z: 24, r: 1.5 }, // central obelisk pedestal
-  // Original & expanded trees (trunks)
+  // Boulevard & Park Trees (trunks synced with TownWorld.jsx TREE_LIST)
   ...[
-    [-10, -4], [9, -8], [-7, 9], [11, 6],
-    [3, 12], [-13, 3], [13, -2], [-4, -12],
-    [-26, -18], [-8, -22], [6, -20], [16, -24], [28, -10],
-    [30, 2], [32, 16], [14, 28], [-12, 26], [-34, -10],
-    [-20, 28], [34, -22], [-32, 24], [38, 10], [-38, -2],
-    [12, -32], [-16, -32], [28, 34], [-26, -30], [40, -14], [-40, 14],
+    [-4.2, 10.5], [4.2, 10.5],
+    [-18.5, -4.5], [-24.5, -4.5], [-30.5, -4.5],
+    [-18.5, 8.8], [-24.5, 8.8], [-30.5, 8.8],
+    [14.5, 0.5], [29.5, 1.5], [29.5, 12.5],
+    [12, -23.5], [20, -24.5], [28, -23.5], [29, -11],
+    [-11, -22], [-26.5, -22], [-26.5, -10],
+    [-3.5, 27], [15.5, 31],
+    [30.5, 29], [31, 19.5], [-12, 26], [-22, 24],
   ].map(([x, z]) => ({ type: 'circle', x, z, r: 0.85 })),
-  // Boulders (climbable!)
-  ...[
-    [-18, 6, 1.2], [15, -12, 1.1], [-6, -26, 1.5], [26, 16, 1.3],
-    [-30, 20, 1.4], [10, 22, 1.1], [32, -4, 1.5], [-20, -24, 1.4],
-  ].map(([x, z, r]) => ({ type: 'circle', x, z, r, topY: 0.95 })),
 ];
 
 function insidePlatform(p, x, z) {
@@ -112,7 +104,8 @@ export function getGroundHeight(x, z, currentY = 0) {
 }
 
 function isOnBridge(x, z) {
-  return Math.abs(x) <= 1.72 && z >= 14.5 && z <= 22.6;
+  return (Math.abs(x) <= 1.75 && z >= 14.3 && z <= 22.8)
+    || (Math.abs(x - 20) <= 1.75 && z >= 17.3 && z <= 25.8);
 }
 
 export function resolveCollision(x, z, y = 0) {
@@ -145,27 +138,15 @@ export function resolveCollision(x, z, y = 0) {
     }
   }
 
-  // Keep Heroes out of the Azure River and Waterfall Pond unless on the bridge,
+  // Keep Heroes out of the continuous horizon-to-horizon Seine River unless on a bridge,
   // on a stepping-stone pillar, or jumping cleanly over the water.
   const groundH = getGroundHeight(nx, nz, y);
   const safeAboveWater = isOnBridge(nx, nz) || groundH >= 0.45 || y >= 0.55;
   if (!safeAboveWater) {
-    // Pond check
-    const pdx = nx - POND.x;
-    const pdz = nz - POND.z;
-    const pdist = Math.hypot(pdx, pdz);
-    if (pdist < POND.r) {
-      const angle = pdist > 0.0001 ? Math.atan2(pdz, pdx) : -Math.PI / 2;
-      nx = POND.x + Math.cos(angle) * POND.r;
-      nz = POND.z + Math.sin(angle) * POND.r;
-    }
-    // River channel check
-    if (nx >= -26 && nx <= 26 && !isOnBridge(nx, nz)) {
-      const centerZ = RIVER_Z0 + nx * RIVER_SLOPE;
-      const dz = nz - centerZ;
-      if (Math.abs(dz) < RIVER_HALF_W) {
-        nz = centerZ + (dz >= 0 ? RIVER_HALF_W : -RIVER_HALF_W);
-      }
+    const centerZ = RIVER_Z0 + nx * RIVER_SLOPE;
+    const dz = nz - centerZ;
+    if (Math.abs(dz) < RIVER_HALF_W) {
+      nz = centerZ + (dz >= 0 ? RIVER_HALF_W : -RIVER_HALF_W);
     }
   }
 
