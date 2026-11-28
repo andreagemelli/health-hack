@@ -174,6 +174,7 @@ export function CameraRig({ posRef, active, yawRef, rightOrbit = false }) {
       minDistance={6.5}
       maxDistance={32}
       mouseButtons={rightOrbit ? { LEFT: null, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : undefined}
+      touches={rightOrbit ? { ONE: null, TWO: THREE.TOUCH.DOLLY_ROTATE } : undefined}
     />
   );
 }

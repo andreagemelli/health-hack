@@ -633,6 +633,7 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack
   const myPosRef = useRef({ x: 0, y: 0, z: 2.5 });
   const aimRef = useRef({ x: 0, z: 0, active: false });
   const holdingRef = useRef(false);
+  const attackPtrRef = useRef(null);
   const floorTex = useGroundTexture(theme.floor, 6);
   const outerTex = useGroundTexture(theme.outer, 40);
   const wallTex = useGroundTexture('cobble', 3);
@@ -653,20 +654,30 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack
     else onAttack();
   }, [onAttack]);
 
-  // Hold left-click to chain combos smoothly at the Hero's fireDelay cadence.
+  // Hold left-click or right-side touch to chain combos smoothly at the Hero's fireDelay cadence.
   useEffect(() => {
     const id = setInterval(() => {
       if (holdingRef.current) fireAtAim();
     }, 105);
-    const stop = () => { holdingRef.current = false; };
+    const stop = (e) => {
+      if (e && attackPtrRef.current !== null && e.pointerId !== undefined && e.pointerId !== attackPtrRef.current) return;
+      holdingRef.current = false;
+      attackPtrRef.current = null;
+    };
+    const stopAll = () => {
+      holdingRef.current = false;
+      attackPtrRef.current = null;
+    };
     const noCtx = (e) => e.preventDefault();
     window.addEventListener('pointerup', stop);
-    window.addEventListener('blur', stop);
+    window.addEventListener('pointercancel', stop);
+    window.addEventListener('blur', stopAll);
     window.addEventListener('contextmenu', noCtx);
     return () => {
       clearInterval(id);
       window.removeEventListener('pointerup', stop);
-      window.removeEventListener('blur', stop);
+      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('blur', stopAll);
       window.removeEventListener('contextmenu', noCtx);
     };
   }, [fireAtAim]);
@@ -702,15 +713,27 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack
           rotation={[-Math.PI / 2, 0, 0]}
           position={[0, 0.005, 0]}
           receiveShadow
+        >
+          <planeGeometry args={[24.6, 24.6]} />
+          <meshStandardMaterial map={floorTex} color={theme.floorTint} roughness={0.92} />
+        </mesh>
+        {/* Full-screen invisible ground plane for aiming & attacking (including right-side mobile taps past the wall) */}
+        <mesh
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.02, 0]}
           onPointerMove={(e) => {
+            if (e.pointerType === 'touch' && attackPtrRef.current !== null && e.pointerId !== attackPtrRef.current) return;
             aimRef.current.x = e.point.x;
             aimRef.current.z = e.point.z;
             aimRef.current.active = true;
           }}
-          onPointerOut={() => { aimRef.current.active = false; }}
+          onPointerOut={(e) => {
+            if (e.pointerType !== 'touch') aimRef.current.active = false;
+          }}
           onPointerDown={(e) => {
-            if (e.button !== 0) return;
+            if (e.pointerType !== 'touch' && e.button !== 0) return;
             e.stopPropagation();
+            attackPtrRef.current = e.pointerId ?? null;
             aimRef.current.x = e.point.x;
             aimRef.current.z = e.point.z;
             aimRef.current.active = true;
@@ -718,8 +741,8 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack
             fireAtAim();
           }}
         >
-          <planeGeometry args={[24.6, 24.6]} />
-          <meshStandardMaterial map={floorTex} color={theme.floorTint} roughness={0.92} />
+          <planeGeometry args={[120, 120]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
 
         {me?.alive && state.status === 'active' && (
