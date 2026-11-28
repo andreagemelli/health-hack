@@ -6,6 +6,12 @@ The phone app that carries your real-life data to your Hero (see `GLOSSARY.md`, 
 - **Water:** a button sends a Check-in, which fills Mana.
 - **Privacy:** only today's step total and Check-ins leave the phone.
 
+## Tabs
+- **Hero:** the same 3D KayKit Hero as in town (the server's `/hero` page in a WebView), Level and XP, Attributes, earned gear, and Customise (model, banner colour).
+- **Train:** today's Just-Right Quest (sized by last night's sleep and resting heart rate, aimed at the Attribute you neglected most), live steps, and what grows each Attribute, tap to log.
+- **Learn:** the live town quiz (Claude writes the questions, code checks them against the care rules) and Calm.
+- **Settings:** Companion code and unlink, Motion permission, a gentle 9:00 reminder (local notification), and Apple Watch through an iOS Shortcut that posts today's totals to `/api/ingest`.
+
 ## Run it (iPhone)
 1. Install **Expo Go** from the App Store on the iPhone.
 2. `cd companion && npm install && npx expo start --tunnel`. The tunnel works even when the phone and laptop are on different networks.
@@ -24,5 +30,5 @@ The server address defaults to the production URL. Change it under "Server addre
 4. Allow Physical activity when asked, then link with the **Companion code**.
 
 ## Not yet
-- Sleep and resting heart rate (HealthKit) need a native build with Xcode. Until then, Health Auto Export can post them to `/api/ingest`.
+- Reading HealthKit directly needs a native build with Xcode. Until then, the Apple Watch Shortcut in Settings posts sleep, resting heart rate and Watch steps to `/api/ingest`.
 - Android day history: Android's step sensor can't report steps taken before the app opened (that needs Health Connect). For now the app picks up from the day total the server already has for your Hero and adds live steps on top.

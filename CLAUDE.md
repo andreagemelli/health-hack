@@ -5,6 +5,7 @@
 - Data is synthetic only. The Thryve wearable dataset is licensed for this hackathon only: it is never committed or baked into an image, and the deployed app loads it at runtime. Tests use fixtures we generate ourselves. `scripts/check.sh` fails if it gets tracked.
 - Claude is called only through the hackathon gateway with the Anthropic SDK: base URL from `HACKATHON_AI_BASE_URL`, key from `HACKATHON_AI_KEY` (environment variables, a secret on Qovery, never in the repo). Team budget: $150.
 - Deploy: Qovery, from this GitHub repo. The public URL must work at 18:00, and every pull request gets a preview environment.
+- Two surfaces, one product: the 3D world (`src/`) and the Companion (`companion/`) must stay in sync (character styles, UI tokens, bars, attributes). Checklist in `docs/design-sync.md`.
 - Demo language: English.
 - Verify with `scripts/check.sh`. It is also run by hooks; a failure blocks completion.
 
@@ -12,6 +13,7 @@
 
 In git:
 - `docs/track.md`: the challenge, the 5 Play topics, jury criteria, side challenges, deadlines. Read it first.
+- `docs/design-sync.md`: what must match between the world and the Companion.
 - `docs/adr/`: decisions (0001: why the Play track).
 - `scripts/check.sh`: harness entry point (data and key guards today; lint and tests once the stack exists).
 - `fixtures/`: synthetic fixtures we generate ourselves, never rows from the Thryve dataset.

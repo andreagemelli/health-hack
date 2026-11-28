@@ -1,6 +1,6 @@
 // One profile per pairing code: the Hero's progression, gear and look. The Companion edits it, the town shows it.
 // ponytail: in-memory like ingest.js; move to the heroes table in Postgres if progress must survive a restart.
-import { applyDay, XP_PER_LEVEL, ATTRIBUTES } from './hero.js';
+import { applyDay, generateQuest, XP_PER_LEVEL, ATTRIBUTES } from './hero.js';
 import { DEFAULT_LOADOUT, GEAR, GEAR_BY_ID, HAIRS, SLOTS, TUNICS, isUnlocked, progress, unlockedIds } from './gear.js';
 
 export const profiles = new Map(); // code -> profile
@@ -41,12 +41,25 @@ const LOG_SIZE = 20;
 
 const today = () => Math.floor(Date.now() / 86_400_000);
 
-export function getProfile(code, { hero, name, color }) {
+export function getProfile(code, { hero, name, color, model, loadout }) {
   let p = profiles.get(code);
   if (!p) {
+    const initialLoadout = { ...DEFAULT_LOADOUT };
+    if (loadout) {
+      for (const slot of SLOTS) {
+        if (slot in loadout) {
+          const id = loadout[slot];
+          if (id === '') initialLoadout[slot] = '';
+          else {
+            const item = GEAR_BY_ID[id];
+            if (item && item.slot === slot && isUnlocked(item, hero)) initialLoadout[slot] = id;
+          }
+        }
+      }
+    }
     p = {
-      hero, name, color: TUNICS.includes(color) ? color : TUNICS[0], hair: HAIRS[0], skin: SKINS[0], hairStyle: 'short', boots: BOOTS[0], eyes: EYES[0], glasses: 'none', beard: 'none', model: MODELS[0],
-      loadout: { ...DEFAULT_LOADOUT }, day: 0, counts: {}, log: [],
+      hero, name, color: TUNICS.includes(color) ? color : TUNICS[0], hair: HAIRS[0], skin: SKINS[0], hairStyle: 'short', boots: BOOTS[0], eyes: EYES[0], glasses: 'none', beard: 'none', model: MODELS.includes(model) ? model : MODELS[0],
+      loadout: initialLoadout, day: 0, counts: {}, log: [],
     };
     profiles.set(code, p);
   }
@@ -138,4 +151,32 @@ export function view(p, day = today()) {
     gear: GEAR.map((x) => ({ id: x.id, slot: x.slot, name: x.name, icon: x.icon, rarity: x.rarity, kind: x.kind, color: x.color, glow: !!x.glow, ...progress(x, hero), unlocked: isUnlocked(x, hero) })),
     look: { tunics: TUNICS, hairs: HAIRS, skins: SKINS, hairStyles: HAIR_STYLES, boots: BOOTS, eyes: EYES, glasses: GLASSES, beards: BEARDS, models: MODELS },
   };
+}
+
+// Today's Just-Right Quest for the phone: the tier comes from last night's sleep and resting HR (hero.js),
+// the target is the Attribute neglected longest, and the suggestions are real activities that grow it.
+// Wording stays descriptive and kind: a short night means a lighter day, never "you're unwell".
+const SUGGEST = {
+  strength: ['gym', 'yoga'], dexterity: ['walk', 'run', 'cycling', 'swim'], constitution: ['walk', 'swim', 'yoga'],
+  wisdom: ['sleep', 'meditate', 'yoga'], intelligence: ['quiz', 'mind'], charisma: ['social', 'walk'],
+};
+const GENTLE = new Set(['walk', 'yoga', 'mind', 'meditate', 'sleep', 'social', 'quiz']);
+const HOW = {
+  Rest: 'Rest day. A calm minute or an early night is the whole Quest, and it counts.',
+  Light: 'Keep it easy today: 10 to 20 gentle minutes is plenty.',
+  Normal: 'A usual session, at your own pace.',
+  Bold: 'You look well rested. Go a little further than usual if it feels good.',
+};
+export function todaysQuest(p, summary = {}, day = today()) {
+  // ponytail: no 14-day history in memory yet, so the baseline is hero.js's default (7h sleep, 65 bpm)
+  const q = generateQuest(p.hero, { sleepMin: summary.sleepMinutes, restingHr: summary.restingHr }, []);
+  const attr = q.targetAttribute;
+  const suggest = q.difficulty === 'Rest' ? ['meditate', 'sleep']
+    : (q.difficulty === 'Light' ? SUGGEST[attr].filter((id) => GENTLE.has(id)) : SUGGEST[attr]).slice(0, 3);
+  const s = summary.sleepMinutes;
+  const why = s === undefined
+    ? 'No sleep data yet. Link your Apple Watch in Settings and the Quest sizes itself to your night.'
+    : `You slept ${Math.floor(s / 60)}h ${String(s % 60).padStart(2, '0')}m${summary.restingHr ? ` and your resting heart rate was ${summary.restingHr}` : ''}.`;
+  const done = p.day === day && p.log.some((e) => Math.floor(e.at / 86_400_000) === day && (e.gains?.[attr] || (q.difficulty === 'Rest' && e.gains?.wisdom)));
+  return { difficulty: q.difficulty, attribute: attr, suggest: suggest.length ? suggest : ['walk'], how: HOW[q.difficulty], why, done };
 }

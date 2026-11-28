@@ -6,14 +6,14 @@ import pg from 'pg';
 import Anthropic from '@anthropic-ai/sdk';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { TownRoom } from './town.js';
+import { TownRoom, codeByUser } from './town.js';
 import { DungeonRoom } from './dungeonRoom.js';
 import { careSafe, FALLBACK_LINES } from './care.js';
 import { parseSummary, merge, issueCode, issued, latest } from './ingest.js';
 import { createDungeon, stepDungeon, triggerAbility } from './dungeon.js';
 import { createStarterHero, matchParty } from './party.js';
 import { createAuthStore, verifyToken } from './auth.js';
-import { profiles, getProfile, logActivity, equip, setLook, view } from './profile.js';
+import { profiles, getProfile, logActivity, equip, setLook, todaysQuest, view } from './profile.js';
 import { createQuiz } from './quiz.js';
 import { createCircle, stepMilestones } from './meditation.js';
 
@@ -28,7 +28,9 @@ if (db) {
   await db.query(`create table if not exists users (
     username_key text primary key, username text not null, password_hash text not null,
     color text not null, focus text not null, sleep text not null,
+    model text not null default 'knight',
     created_at timestamptz not null default now())`);
+  await db.query(`alter table users add column if not exists model text not null default 'knight'`);
 }
 
 // Claude only through the hackathon gateway (CLAUDE.md). Without a key the NPC uses canned lines.
@@ -45,18 +47,18 @@ app.use(express.json({ limit: '4kb' }));
 const authStore = createAuthStore({
   onSave: (u) =>
     db?.query(
-      'insert into users (username_key, username, password_hash, color, focus, sleep) values ($1, $2, $3, $4, $5, $6) on conflict (username_key) do nothing',
-      [u.username.toLowerCase(), u.username, u.passwordHash, u.color, u.focus, u.sleep],
+      'insert into users (username_key, username, password_hash, color, focus, sleep, model) values ($1, $2, $3, $4, $5, $6, $7) on conflict (username_key) do nothing',
+      [u.username.toLowerCase(), u.username, u.passwordHash, u.color, u.focus, u.sleep, u.model],
     ).catch((e) => console.error('db: user insert failed', e.message)),
 });
 if (db) {
-  const { rows } = await db.query('select username, password_hash, color, focus, sleep from users');
+  const { rows } = await db.query('select username, password_hash, color, focus, sleep, model from users');
   authStore.load(rows);
 }
 
 app.post('/api/auth/register', (req, res) => {
-  const { username, password, color, focus, sleep } = req.body || {};
-  const result = authStore.register(username, password, { color, focus, sleep });
+  const { username, password, color, focus, sleep, activity, model, head, cape } = req.body || {};
+  const result = authStore.register(username, password, { color, focus, sleep, activity, model, head, cape });
   if (!result.ok) return res.status(result.status).json({ error: result.error });
   res.json({ token: result.token, user: result.user });
 });
@@ -167,6 +169,16 @@ app.post('/api/ingest', (req, res) => {
   res.json({ ok: true, live, day: next, grown });
 });
 
+// The phone signs in with the same account as the game and gets its Hero's code (the Hero must have entered town once).
+app.post('/api/companion/signin', (req, res) => {
+  const { username, password } = req.body || {};
+  const r = authStore.login(username, password);
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  const code = codeByUser.get(r.user.username.toLowerCase());
+  if (!code) return res.status(404).json({ error: 'Enter the town once in the browser with this account, then sign in here.' });
+  res.json({ code });
+});
+
 // The Companion checks its code before streaming: which Hero is it, and is it in town?
 // Phone-first pairing: the app asks for a code (or re-registers the one it remembered), then the world binds to it.
 app.post('/api/companion/new', (req, res) => {
@@ -192,7 +204,7 @@ const companion = (req, res, next) => {
 const sheet = (req) => {
   const live = town?.heroByCode(req.code);
   const day = latest.get(req.code);
-  return { ...view(req.profile), online: !!live, steps: live?.steps ?? day?.steps ?? 0, mana: live?.mana ?? day?.water ?? 0 };
+  return { ...view(req.profile), quest: todaysQuest(req.profile, day), online: !!live, steps: live?.steps ?? day?.steps ?? 0, mana: live?.mana ?? day?.water ?? 0 };
 };
 
 app.get('/api/companion/:code', companion, (req, res) => res.json(sheet(req)));

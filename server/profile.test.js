@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createStarterHero } from './party.js';
-import { getProfile, logActivity, equip, setLook, view, DAILY_LIMIT } from './profile.js';
+import { getProfile, logActivity, equip, setLook, todaysQuest, view, DAILY_LIMIT } from './profile.js';
 
 const fresh = (code) => getProfile(code, { hero: createStarterHero({ focus: 'cardio' }), name: 'Tess', color: '#6fa8dc' });
 
@@ -57,4 +57,17 @@ test('meditating with others grows Wisdom and Charisma, and lands in the log', (
   assert.deepEqual(r.gains, { xp: 10, wisdom: 1, charisma: 1 });
   assert.equal(p.log[0].label, 'Meditated with others');
   assert.equal(logActivity(p, { type: 'nap' }, 7).error, 'unknown activity');
+});
+
+test("today's Quest never pushes after a short night, and suggests what grows the neglected Attribute", () => {
+  const p = fresh('QQQQQ');
+  const tired = todaysQuest(p, { sleepMinutes: 280 }, 9);
+  assert.equal(tired.difficulty, 'Rest');
+  assert.deepEqual(tired.suggest, ['meditate', 'sleep']);
+  const fresh8h = todaysQuest(p, { sleepMinutes: 480, restingHr: 60 }, 9);
+  assert.equal(fresh8h.difficulty, 'Bold');
+  assert.match(todaysQuest(p, {}, 9).why, /Apple Watch/); // no data: no guess, an invitation
+  const light = todaysQuest(p, { sleepMinutes: 360 }, 9);
+  assert.equal(light.difficulty, 'Light');
+  assert.ok(light.suggest.every((id) => ['walk', 'yoga', 'mind', 'meditate', 'sleep', 'social', 'quiz'].includes(id)));
 });

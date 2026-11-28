@@ -20,7 +20,7 @@ export const GEAR = [
   g('iron_shield', 'shield', 'Iron Shield', '🛡️', 'rare', 'round', '#b0b8c4', { attr: 'constitution', min: 2 }),
   g('aegis', 'shield', 'Aegis', '💠', 'epic', 'round', '#4dd0e1', { attr: 'constitution', min: 5 }, true),
 
-  g('leather_cap', 'head', 'Leather Cap', '🧢', 'common', 'cap', '#8d5a3b'),
+  g('leather_cap', 'head', 'Bear Hood', '🐻', 'common', 'cap', '#8d5a3b'),
   g('iron_helm', 'head', 'Iron Helm', '⛑️', 'rare', 'helm', '#b0b8c4', { attr: 'strength', min: 3 }),
   g('wizard_hat', 'head', 'Wizard Hat', '🧙', 'rare', 'wizard', '#5c6bc0', { attr: 'intelligence', min: 3 }),
   g('laurel', 'head', 'Laurel Wreath', '🌿', 'rare', 'laurel', '#66bb6a', { attr: 'wisdom', min: 3 }),

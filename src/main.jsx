@@ -13,6 +13,7 @@ import { DemoModal } from './DemoModal.jsx';
 import { DungeonHud } from './DungeonHud.jsx';
 import { TownWorld } from './TownWorld.jsx';
 import { WorldMinimap } from './WorldMinimap.jsx';
+import { RegistrationFlow } from './RegistrationFlow.jsx';
 import { fxBus, isMuted, playFxSounds, setMuted, sfx } from './fx.js';
 
 const wsUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
@@ -303,8 +304,12 @@ function App() {
   const [name, setName] = useState(saved?.name || '');
   const [password, setPassword] = useState('');
   const [color, setColor] = useState(saved?.color || COLORS[0]);
+  const [model, setModel] = useState(saved?.model || 'knight');
+  const [head, setHead] = useState(saved?.head || '');
+  const [cape, setCape] = useState(saved?.cape ?? 'traveler');
   const [focus, setFocus] = useState(saved?.focus || 'cardio');
   const [sleep, setSleep] = useState(saved?.sleep || 'steady');
+  const [activity, setActivity] = useState(saved?.activity || 'moderate');
   const [starterHero, setStarterHero] = useState(null);
   const [error, setError] = useState('');
   const [code, setCode] = useState(pairingCode);
@@ -568,8 +573,12 @@ function App() {
     try {
       let heroName = name || 'Hero';
       let heroColor = color;
+      let heroModel = model;
+      let heroHead = head;
+      let heroCape = cape;
       let heroFocus = focus;
       let heroSleep = sleep;
+      let heroActivity = activity;
       let token = localStorage.getItem('health_hack_token') || '';
 
       if (e) {
@@ -577,7 +586,17 @@ function App() {
         const ar = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username: heroName, password, color, focus, sleep }),
+          body: JSON.stringify({
+            username: heroName,
+            password,
+            color,
+            model,
+            head,
+            cape,
+            focus,
+            sleep,
+            activity,
+          }),
         });
         const adata = await ar.json();
         if (!ar.ok) {
@@ -588,14 +607,18 @@ function App() {
         localStorage.setItem('health_hack_token', token);
         heroName = adata.user.username;
         heroColor = adata.user.color;
+        heroModel = adata.user.model || heroModel;
+        heroHead = adata.user.head ?? heroHead;
+        heroCape = adata.user.cape ?? heroCape;
         heroFocus = adata.user.focus;
         heroSleep = adata.user.sleep;
+        heroActivity = adata.user.activity || heroActivity;
       }
 
       const sr = await fetch(`/api/hero/${encodeURIComponent(heroName)}/starter`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ focus: heroFocus, sleep: heroSleep }),
+        body: JSON.stringify({ focus: heroFocus, sleep: heroSleep, activity: heroActivity }),
       });
       if (sr.status === 401 || sr.status === 403) {
         localStorage.removeItem('health_hack_token');
@@ -608,7 +631,18 @@ function App() {
       }
       const { hero } = await sr.json();
       setStarterHero(hero);
-      const r = await new Client(wsUrl).joinOrCreate('town', { token, color: heroColor, code, player });
+      const r = await new Client(wsUrl).joinOrCreate('town', {
+        token,
+        color: heroColor,
+        model: heroModel,
+        head: heroHead,
+        cape: heroCape,
+        focus: heroFocus,
+        sleep: heroSleep,
+        activity: heroActivity,
+        code,
+        player,
+      });
       r.onStateChange((s) => {
         const next = {};
         s.heroes.forEach((h, id) => {
@@ -617,7 +651,12 @@ function App() {
         setHeroes(next);
       });
       setRoom(r);
-      try { localStorage.setItem('health_hack_hero', JSON.stringify({ name: heroName, color: heroColor, focus: heroFocus, sleep: heroSleep, player })); } catch {}
+      try {
+        localStorage.setItem('health_hack_hero', JSON.stringify({
+          name: heroName, color: heroColor, model: heroModel, head: heroHead, cape: heroCape,
+          focus: heroFocus, sleep: heroSleep, activity: heroActivity, player,
+        }));
+      } catch {}
     } catch (err) {
       setError('Could not reach the realm, try again in a moment.');
       console.error(err);
@@ -673,51 +712,40 @@ function App() {
       </Canvas>
       {room && <ChatBox room={room} />}
       {!room ? (
-        <div className="login-overlay">
-          {connecting ? (
+        connecting ? (
+          <div className="login-overlay">
             <div className="rpg-login loading-card">
               <div className="spinner" />
               <p>Entering Emerald Vale…</p>
             </div>
-          ) : (
-            <form className="rpg-login" onSubmit={join}>
-              <div className="brand">
-                <span className="brand-kicker">OPEN-WORLD HEALTH MMORPG</span>
-                <h1>⚔️ Emerald Vale</h1>
-                <p>Real-life habits forge your Hero. Explore the realm &amp; raid dungeons with friends.</p>
-              </div>
-              <div className="seg dark" role="tablist">
-                <button type="button" role="tab" aria-selected={authMode === 'register'} className={authMode === 'register' ? 'on' : ''} onClick={() => setAuthMode('register')}>New Hero</button>
-                <button type="button" role="tab" aria-selected={authMode === 'login'} className={authMode === 'login' ? 'on' : ''} onClick={() => setAuthMode('login')}>Log in</button>
-              </div>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Hero name" maxLength={20} required autoComplete="username" />
-              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 4 chars)" minLength={4} required autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} />
-              {authMode === 'register' && (
-                <>
-                  <div className="swatches">
-                    {COLORS.map((c) => (
-                      <button type="button" key={c} className={c === color ? 'on' : ''} style={{ background: c }} onClick={() => setColor(c)} aria-label={`colour ${c}`} />
-                    ))}
-                  </div>
-                  <div className="row selects">
-                    <select value={focus} onChange={(e) => setFocus(e.target.value)} aria-label="Starter focus">
-                      <option value="cardio">Cardio · Ranger</option>
-                      <option value="strength">Gym · Guardian</option>
-                      <option value="mind">Mind · Sage</option>
-                      <option value="social">Social · Bard</option>
-                    </select>
-                    <select value={sleep} onChange={(e) => setSleep(e.target.value)} aria-label="Sleep habit">
-                      <option value="steady">Sleep: Steady</option>
-                      <option value="short">Sleep: Short</option>
-                    </select>
-                  </div>
-                </>
-              )}
-              <button type="submit" className="enter-btn">{authMode === 'login' ? 'Enter the Realm' : 'Forge My Hero'}</button>
-              {error && <p className="error">{error}</p>}
-            </form>
-          )}
-        </div>
+          </div>
+        ) : (
+          <RegistrationFlow
+            authMode={authMode}
+            setAuthMode={setAuthMode}
+            name={name}
+            setName={setName}
+            password={password}
+            setPassword={setPassword}
+            color={color}
+            setColor={setColor}
+            model={model}
+            setModel={setModel}
+            head={head}
+            setHead={setHead}
+            cape={cape}
+            setCape={setCape}
+            focus={focus}
+            setFocus={setFocus}
+            sleep={sleep}
+            setSleep={setSleep}
+            activity={activity}
+            setActivity={setActivity}
+            error={error}
+            setError={setError}
+            onSubmit={join}
+          />
+        )
       ) : inDungeon ? (
         <DungeonHud
           state={dungeonState}
@@ -880,4 +908,5 @@ class ErrorBoundary extends Component {
   }
 }
 
-createRoot(document.getElementById('root')).render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>);
+if (location.pathname === '/hero') import('./HeroViewer.jsx').then((m) => m.mountHeroViewer());
+else createRoot(document.getElementById('root')).render(<StrictMode><ErrorBoundary><App /></ErrorBoundary></StrictMode>);

@@ -29,6 +29,9 @@ function useGains(hero) {
   return { gains, hop };
 }
 
+// Today's Just-Right tier, shown over the Hero so the whole town sees real life (sleep, resting HR) shaping the day.
+const QUEST_TAG = { Rest: '🌙 Rest day', Light: '🌤️ Light day', Normal: '☀️ Normal day', Bold: '🔥 Bold day' };
+
 // In a dungeon the server owns positions. `predict` ({ dirRef, speed, resolve }) moves your own Hero at once with the
 // same acceleration as in town, then eases it onto the server's position, so it feels the same as walking in town.
 // `fxId` makes the body flinch on hits, `down` lays it on the floor, and children ride along (HP bar, rings).
@@ -342,6 +345,9 @@ export function Hero({ hero, me, preview, myPosRef, localControl, predict, fxId,
         <circleGeometry args={[0.5, 24]} />
         <meshBasicMaterial color="#000" transparent opacity={0.22} />
       </mesh>
+      {!preview && hero.linked && hero.quest && !hero.meditating && (
+        <Html zIndexRange={[5, 0]} position={[0, 2.7, 0]} center className={`label quest ${hero.quest.toLowerCase()}`}>{QUEST_TAG[hero.quest]}</Html>
+      )}
       {!preview && hero.meditating && <Html zIndexRange={[5, 0]} position={[0, 2.75, 0]} center className="label calm">Meditating</Html>}
       {!preview && <Html zIndexRange={[5, 0]} position={[0, 2.3, 0]} center className={`label${me ? ' me' : ''}${hero.synthetic ? ' synthetic' : ''}`}>
         {hero.level > 1 ? `Lv ${hero.level} · ` : ''}{hero.name}{hero.linked ? ` · ${hero.steps.toLocaleString()} steps` : ''}

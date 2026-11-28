@@ -1,0 +1,20 @@
+# Keep the world and the Companion in sync
+
+The project has two surfaces: the 3D **world** (`src/`, web) and the **Companion** phone app (`companion/`, Expo). They show the same Hero and must look and behave like one product.
+Whenever you change one, check the other in the same pull request.
+
+| Shared thing | World | Companion |
+| --- | --- | --- |
+| Colour tokens (ink, accent indigo, peach stage, soft lavender, gold XP) | `:root` in `src/style.css` | `companion/theme.js` |
+| Font (Nunito) | `index.html` | `companion/theme.js` (`F`) |
+| Radius rule: buttons pill, cards 24, chips 14 | `src/style.css` | `companion/theme.js` |
+| Hero look: KayKit model, banner colour, gear | `src/KayKitBody.jsx`, `src/gear3d.jsx` | the same 3D Hero: `/hero?code=` (`src/HeroViewer.jsx`) in a WebView (`HeroStage` in `companion/HeroHome.js`) |
+| Attributes (names, icons, short codes) and gain labels | `src/HeroMenu.jsx` | `ATTR`, `gainLabels` in `companion/theme.js` |
+| Bars: XP gold, Mana blue, attribute tiles | `.gauge`, `.tile` in `src/style.css` | `companion/HeroHome.js` |
+| Today's Quest (tier, target Attribute, suggestions) | not shown yet | Train tab, `quest` in the sheet (`todaysQuest` in `server/profile.js`) |
+| Rules (level, gear unlocks, XP) | `server/` (single source, imported by both) | calls the same API |
+
+Rules of thumb:
+- Rules and numbers live in `server/`, never copied into a client.
+- A new attribute, gear piece, bar or colour is added to both surfaces, or the pull request says why not.
+- Care rules apply to both: no shaming, rest is a valid answer, reward consistency, not volume.
