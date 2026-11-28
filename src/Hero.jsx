@@ -37,7 +37,7 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
   const motion = useRef({ speed: 0, air: false }); // drives the model's animation
   const dustRefs = useRef([]);
   const vel = useRef({ x: 0, z: 0 });
-  const jump = useRef({ y: 0, vy: 0, count: 0, squash: 0, prevSpace: false, flip: 0 });
+  const jump = useRef({ y: 0, vy: 0, count: 0, squash: 0, prevSpace: false, flip: 0, lean: 0 });
   const dash = useRef({ timer: 0, cd: 0, prevE: false });
   const sendAccum = useRef(0);
   const lastSent = useRef({ x: hero.x, z: hero.z });
@@ -182,7 +182,15 @@ export function Hero({ hero, me, preview, myPosRef, localControl }) {
       const walkBob = 0; // the model's own walk cycle bobs the body
       body.current.position.y = Math.sin(hop.current * Math.PI) * 0.6 + jump.current.y + walkBob;
       const targetLean = moving ? speedRatio * 0.14 : 0;
-      body.current.rotation.x = (body.current.rotation.x - jump.current.flip) + (targetLean - (body.current.rotation.x - jump.current.flip)) * (1 - Math.exp(-12 * dt)) + jump.current.flip;
+      // Smooth the lean separately; the flip is applied on top so it always
+      // sweeps a full turn instead of being dragged by the lean smoothing.
+      jump.current.lean += (targetLean - jump.current.lean) * (1 - Math.exp(-12 * dt));
+      const flip = jump.current.flip;
+      body.current.rotation.x = jump.current.lean - flip;
+      // The body origin is at the feet; rotate around the torso instead.
+      const pivot = 0.6;
+      body.current.position.y += pivot * (1 - Math.cos(flip));
+      body.current.position.z = pivot * Math.sin(flip);
       const sq = jump.current.squash;
       body.current.scale.set(1 + sq, 1 - sq, 1 + sq);
     }

@@ -35,19 +35,12 @@ function runFairPlaySim() {
   });
 }
 
-export function DemoModal() {
-  const [open, setOpen] = useState(false);
+export function DemoModal({ open, onClose }) {
   const [tab, setTab] = useState('justright');
   const [sleepMin, setSleepMin] = useState(460);
   const [restingHr, setRestingHr] = useState(60);
 
-  if (!open) {
-    return (
-      <button type="button" className="tool-btn" onClick={() => setOpen(true)}>
-        📊 Fair Play &amp; Just-Right
-      </button>
-    );
-  }
+  if (!open) return null;
 
   const baseline = computeBaseline(Array.from({ length: 14 }, () => ({ steps: 6000, sleepMin: 450, restingHr: 60 })));
   const difficulty = pickQuestDifficulty({ sleepMin, restingHr }, baseline);
@@ -57,57 +50,60 @@ export function DemoModal() {
   const byFairPlay = [...sim].sort((a, b) => b.xp - a.xp);
 
   return (
-    <div className="panel" style={{ top: '50%', transform: 'translate(-50%, -50%)', width: 'min(480px, calc(100vw - 24px))', zIndex: 20 }}>
-      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <strong>Health-Prevention Engine</strong>
-        <button type="button" onClick={() => setOpen(false)} style={{ flex: 'none', padding: '6px 12px' }}>Close</button>
-      </div>
-      <div className="row">
-        <button type="button" onClick={() => setTab('justright')} style={{ opacity: tab === 'justright' ? 1 : 0.6 }}>Just-Right Challenge</button>
-        <button type="button" onClick={() => setTab('fairplay')} style={{ opacity: tab === 'fairplay' ? 1 : 0.6 }}>Fair Play Ranking</button>
-      </div>
+    <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="rpg-modal">
+        <button type="button" className="menu-x" onClick={onClose} aria-label="Close">×</button>
+        <div className="rpg-modal-head">
+          <strong>📊 Health-Prevention Engine</strong>
+          <small>Adaptive difficulty &amp; baseline-fair XP progression</small>
+        </div>
+        <div className="seg dark">
+          <button type="button" className={tab === 'justright' ? 'on' : ''} onClick={() => setTab('justright')}>Just-Right Challenge</button>
+          <button type="button" className={tab === 'fairplay' ? 'on' : ''} onClick={() => setTab('fairplay')}>Fair Play Ranking</button>
+        </div>
 
-      {tab === 'justright' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ fontSize: '0.85rem', opacity: 0.8 }}>
-            14-day baseline: <b>7h 30m</b> sleep · <b>60 bpm</b> resting HR
-          </div>
-          <label style={{ fontSize: '0.9rem' }}>
-            Last night&apos;s sleep: <b>{Math.floor(sleepMin / 60)}h {sleepMin % 60}m</b>
-            <input type="range" min={210} max={540} step={15} value={sleepMin} onChange={(e) => setSleepMin(Number(e.target.value))} style={{ width: '100%' }} />
-          </label>
-          <label style={{ fontSize: '0.9rem' }}>
-            Morning resting HR: <b>{restingHr} bpm</b>
-            <input type="range" min={52} max={74} step={1} value={restingHr} onChange={(e) => setRestingHr(Number(e.target.value))} style={{ width: '100%' }} />
-          </label>
-          <div style={{ background: 'var(--soft)', borderLeft: `5px solid ${info.color}`, borderRadius: 12, padding: 12 }}>
-            <div style={{ fontWeight: 700, fontSize: '1rem' }}>Today&apos;s Quest: {difficulty} — {info.title}</div>
-            <p style={{ margin: '4px 0 0', fontSize: '0.88rem' }}>{info.desc}</p>
-          </div>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: '0.88rem' }}>
-          <div style={{ opacity: 0.8 }}>Same 3 players over 7 days — raw step volume vs. beating your own 14-day baseline:</div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            <div style={{ background: 'var(--soft)', borderRadius: 12, padding: 10 }}>
-              <strong>Raw Steps Ranking</strong>
-              {bySteps.map((p, i) => (
-                <div key={p.name} style={{ marginTop: 6 }}>
-                  {i + 1}. {p.name.split(' ')[0]} — <b>{p.todaySteps.toLocaleString()}</b>
-                </div>
-              ))}
+        {tab === 'justright' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div style={{ fontSize: '0.85rem', opacity: 0.78 }}>
+              14-day baseline: <b>7h 30m</b> sleep · <b>60 bpm</b> resting HR
             </div>
-            <div style={{ background: '#ecfdf5', borderRadius: 12, padding: 10 }}>
-              <strong>Our Fair Play XP</strong>
-              {byFairPlay.map((p, i) => (
-                <div key={p.name} style={{ marginTop: 6 }}>
-                  {i + 1}. {p.name.split(' ')[0]} — <b>{p.xp} XP</b> ({p.pctChange >= 0 ? `+${p.pctChange}%` : `${p.pctChange}%`})
-                </div>
-              ))}
+            <label style={{ fontSize: '0.88rem' }}>
+              Last night&apos;s sleep: <b>{Math.floor(sleepMin / 60)}h {sleepMin % 60}m</b>
+              <input type="range" min={210} max={540} step={15} value={sleepMin} onChange={(e) => setSleepMin(Number(e.target.value))} style={{ width: '100%' }} />
+            </label>
+            <label style={{ fontSize: '0.88rem' }}>
+              Morning resting HR: <b>{restingHr} bpm</b>
+              <input type="range" min={52} max={74} step={1} value={restingHr} onChange={(e) => setRestingHr(Number(e.target.value))} style={{ width: '100%' }} />
+            </label>
+            <div className="rpg-callout" style={{ borderLeftColor: info.color }}>
+              <div style={{ fontWeight: 700, fontSize: '0.98rem' }}>Today&apos;s Quest: {difficulty} — {info.title}</div>
+              <p style={{ margin: '4px 0 0', fontSize: '0.85rem', opacity: 0.85 }}>{info.desc}</p>
             </div>
           </div>
-        </div>
-      )}
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: '0.86rem' }}>
+            <div style={{ opacity: 0.78 }}>Same 3 players over 7 days — raw step volume vs. beating your own 14-day baseline:</div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div className="rpg-stat-card">
+                <strong>Raw Steps Ranking</strong>
+                {bySteps.map((p, i) => (
+                  <div key={p.name} style={{ marginTop: 6 }}>
+                    {i + 1}. {p.name.split(' ')[0]} — <b>{p.todaySteps.toLocaleString()}</b>
+                  </div>
+                ))}
+              </div>
+              <div className="rpg-stat-card highlight">
+                <strong>Our Fair Play XP</strong>
+                {byFairPlay.map((p, i) => (
+                  <div key={p.name} style={{ marginTop: 6 }}>
+                    {i + 1}. {p.name.split(' ')[0]} — <b>{p.xp} XP</b> ({p.pctChange >= 0 ? `+${p.pctChange}%` : `${p.pctChange}%`})
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

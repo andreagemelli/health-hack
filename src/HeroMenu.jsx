@@ -29,17 +29,19 @@ export function HeroMenu({ hero, code, onClose }) {
         <button type="button" className="menu-x" onClick={onClose} aria-label="Close hero menu">×</button>
 
         <div className="menu-stage">
-          <Canvas camera={{ position: [0, 0.9, 5.4], fov: 34 }} dpr={[1, 2]}>
+          <Canvas camera={{ position: [0, 0.35, 4.7], fov: 36 }} dpr={[1, 2]}>
             <hemisphereLight args={['#ffffff', '#3a4a7a', 1.2]} />
             <directionalLight position={[3, 5, 4]} intensity={1.6} />
             <pointLight position={[-3, 1.5, -2]} intensity={14} color="#7aa2ff" />
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
-              <circleGeometry args={[0.95, 40]} /><meshStandardMaterial color="#2a3558" metalness={0.5} roughness={0.35} />
-            </mesh>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-              <ringGeometry args={[0.95, 1.02, 40]} /><meshBasicMaterial color="#ffd166" />
-            </mesh>
-            <Spin><group position={[0, -0.45, 0]}><Hero hero={{ ...hero, x: 0, z: 0, mana: 0, steps: 0 }} preview /></group></Spin>
+            <group position={[0, -0.92, 0]}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+                <circleGeometry args={[0.95, 40]} /><meshStandardMaterial color="#2a3558" metalness={0.5} roughness={0.35} />
+              </mesh>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+                <ringGeometry args={[0.95, 1.02, 40]} /><meshBasicMaterial color="#ffd166" />
+              </mesh>
+              <Spin><Hero hero={{ ...hero, x: 0, z: 0, mana: 0, steps: 0 }} preview /></Spin>
+            </group>
           </Canvas>
           <div className="menu-id">
             <strong>{hero.name}</strong>
@@ -48,7 +50,7 @@ export function HeroMenu({ hero, code, onClose }) {
         </div>
 
         <div className="menu-body">
-          <div className="lvl">
+          <div className="lvl" style={{ paddingRight: 36 }}>
             <span className="lvl-badge">Lv {hero.level}</span>
             <div className="gauge xp lg"><i style={{ width: `${xpInto}%` }} /><em>{xpInto} / {XP_PER_LEVEL} XP</em></div>
           </div>
