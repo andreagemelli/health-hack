@@ -1,13 +1,17 @@
 import { Room } from 'colyseus';
 import { schema, t, MapSchema } from '@colyseus/schema';
+import { CODE, latest, merge } from './ingest.js';
 
-const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean() });
+const Hero = schema({ name: t.string(), color: t.string(), x: t.number(), z: t.number(), synthetic: t.boolean(),
+  steps: t.number(), mana: t.number(), linked: t.boolean() });
 const TownState = schema({ heroes: t.map(Hero) });
 
 const SIZE = 18; // the town is a square from -SIZE to SIZE
 const SPEED = 4; // units per second
 const clamp = (v) => Math.max(-SIZE, Math.min(SIZE, Number(v) || 0));
 const rand = () => (Math.random() * 2 - 1) * SIZE;
+const STROLL = 10; // real steps walk your Hero around this ring
+const RAD_PER_STEP = 0.002; // ~100 real steps = 2 units of stroll
 
 // ponytail: Synthetic Heroes wander at random; drive them from Thryve profiles once the data loader exists.
 const SYNTHETIC = [
@@ -19,9 +23,15 @@ export class TownRoom extends Room {
   maxClients = 80;
   state = new TownState();
   targets = new Map();
+  codes = new Map(); // pairing code -> sessionId
+  angles = new Map(); // sessionId -> position on the stroll ring
 
   messages = {
     move: (client, msg) => this.targets.set(client.sessionId, { x: clamp(msg?.x), z: clamp(msg?.z) }),
+    checkin: (client, msg) => {
+      const code = [...this.codes].find(([, id]) => id === client.sessionId)?.[0];
+      if (code && msg?.kind === 'water') this.applySummary(code, merge(code, { checkin: 'water' }).next);
+    },
   };
 
   onCreate() {
@@ -35,7 +45,13 @@ export class TownRoom extends Room {
   onJoin(client, options = {}) {
     const name = String(options.name || 'Hero').slice(0, 20);
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
-    this.state.heroes.set(client.sessionId, new Hero({ name, color, x: rand() / 3, z: rand() / 3, synthetic: false }));
+    this.state.heroes.set(client.sessionId, new Hero({
+      name, color, x: rand() / 3, z: rand() / 3, synthetic: false, steps: 0, mana: 0, linked: false }));
+    const code = String(options.code || '').toUpperCase();
+    if (CODE.test(code)) {
+      this.codes.set(code, client.sessionId);
+      if (latest.has(code)) this.applySummary(code, latest.get(code), { silent: true });
+    }
     this.onHeroJoined?.(name, color);
   }
 
@@ -46,6 +62,25 @@ export class TownRoom extends Room {
   onLeave(client) {
     this.state.heroes.delete(client.sessionId);
     this.targets.delete(client.sessionId);
+    this.angles.delete(client.sessionId);
+    for (const [code, id] of this.codes) if (id === client.sessionId) this.codes.delete(code);
+  }
+
+  // A day summary arrived for this code: the Hero mirrors it. New steps walk the Hero along the ring.
+  applySummary(code, day, { silent = false } = {}) {
+    const id = this.codes.get(code);
+    const hero = id && this.state.heroes.get(id);
+    if (!hero) return false;
+    const newSteps = Math.max(0, day.steps - hero.steps);
+    if (newSteps > 0 && !silent) {
+      const a = (this.angles.get(id) ?? Math.atan2(hero.z, hero.x)) + Math.min(1, newSteps * RAD_PER_STEP);
+      this.angles.set(id, a);
+      this.targets.set(id, { x: STROLL * Math.cos(a), z: STROLL * Math.sin(a) });
+    }
+    hero.steps = day.steps;
+    hero.mana = day.water;
+    hero.linked = true;
+    return true;
   }
 
   tick(dt) {

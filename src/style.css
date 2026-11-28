@@ -19,7 +19,7 @@ canvas { touch-action: none; }
 .join { top: 50%; transform: translate(-50%, -50%); text-align: center; }
 .join h1 { margin: 0; font-size: 1.5rem; }
 .join p { margin: 0; opacity: 0.8; }
-.npc { bottom: 16px; }
+.npc { bottom: 16px; z-index: 2; }
 .npc p { margin: 0; background: var(--soft); border-radius: 12px; padding: 10px; }
 
 input {
@@ -45,7 +45,7 @@ button {
   background: rgba(255, 253, 248, 0.9); border-radius: 999px; padding: 8px 16px;
   font-size: 0.9rem; white-space: nowrap;
 }
-.npc-btn { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); }
+.npc-btn { position: fixed; top: 52px; right: 16px; }
 
 .label {
   background: rgba(255, 253, 248, 0.92); border-radius: 999px; padding: 2px 8px;
@@ -53,3 +53,15 @@ button {
 }
 .label.me { background: var(--accent); color: white; }
 .label.synthetic { opacity: 0.75; }
+
+.sheet { bottom: 16px; gap: 10px; }
+.stats { justify-content: space-between; font-size: 0.95rem; }
+.pill { font-size: 0.8rem; background: var(--soft); border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+.pill.on { background: #d9f2d0; }
+.gain {
+  font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none;
+  animation: rise 2s ease-out forwards;
+}
+.gain.steps { color: #3d7a2a; }
+.gain.mana { color: #1f78c1; }
+@keyframes rise { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-40px); opacity: 0; } }
