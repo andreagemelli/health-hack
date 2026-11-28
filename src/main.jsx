@@ -194,6 +194,17 @@ function Tree({ position, scale = 1 }) {
   );
 }
 
+function CameraFollow({ target }) {
+  useFrame(({ camera }) => {
+    if (!target) return;
+    camera.position.x += (target.x - camera.position.x) * 0.12;
+    camera.position.y += (12 - camera.position.y) * 0.12;
+    camera.position.z += (target.z + 12 - camera.position.z) * 0.12;
+    camera.lookAt(target.x, 0.8, target.z);
+  });
+  return null;
+}
+
 function Town({ heroes, myId, onTap }) {
   return (
     <>
@@ -265,6 +276,7 @@ function Town({ heroes, myId, onTap }) {
         [3, 12, 1.0], [-13, 3, 1.15], [13, -2, 0.9], [-4, -12, 1.1],
       ].map(([x, z, s]) => <Tree key={`${x},${z}`} position={[x, 0, z]} scale={s} />)}
       {Object.entries(heroes).map(([id, h]) => <Hero key={id} hero={h} me={id === myId} />)}
+      <CameraFollow target={myId ? heroes[myId] : null} />
     </>
   );
 }
