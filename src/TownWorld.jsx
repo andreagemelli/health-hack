@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { Html, OrbitControls } from '@react-three/drei';
 import { Hero } from './Hero.jsx';
+import { KayKitBody } from './KayKitBody.jsx';
 import { RIVER_Z } from '../server/collision.js';
 
 // ---------- Painterly Procedural Canvas Textures ----------
@@ -483,17 +484,12 @@ function HearthTavern() {
 }
 
 function GusNpc({ onTalk }) {
-  const ref = useRef();
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.position.y = Math.sin(clock.getElapsedTime() * 2.6) * 0.035;
-  });
+  const motion = useRef({ speed: 0, air: false });
+  const gusHero = useMemo(() => ({ name: 'Gus', model: 'barbarian', cape: '' }), []);
   return (
-    <group ref={ref} position={[2.6, 0, -5.0]} rotation={[0, -0.4, 0]} onClick={(e) => { e.stopPropagation(); onTalk?.(); }}>
-      <mesh position={[0, 0.58, 0]} castShadow><cylinderGeometry args={[0.28, 0.36, 0.72, 12]} /><meshStandardMaterial color="#a85520" roughness={0.78} /></mesh>
-      <mesh position={[0, 0.52, 0.27]} castShadow><boxGeometry args={[0.38, 0.52, 0.08]} /><meshStandardMaterial color="#f5ebd6" roughness={0.88} /></mesh>
-      <mesh position={[0, 1.18, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#f5cfa8" roughness={0.58} /></mesh>
-      <mesh position={[0, 1.42, 0]} castShadow><cylinderGeometry args={[0.24, 0.26, 0.26, 12]} /><meshStandardMaterial color="#faf7f0" roughness={0.85} /></mesh>
-      <Html zIndexRange={[3, 0]} position={[0, 1.95, 0]} center>
+    <group position={[2.6, 0, -5.0]} rotation={[0, -0.4, 0]} onClick={(e) => { e.stopPropagation(); onTalk?.(); }}>
+      <KayKitBody hero={gusHero} motion={motion} scaleOverride={[0.88, 0.84, 0.88]} tintColor="#d97706" />
+      <Html zIndexRange={[3, 0]} position={[0, 2.35, 0]} center>
         <div className="world-tag npc-tag" onClick={() => onTalk?.()}>🍺 Gus · Innkeeper</div>
       </Html>
     </group>
@@ -537,8 +533,10 @@ function DungeonPortal({ onEnter }) {
   );
 }
 
-// ---------- Sage's Grove (Cohesive Weathered Ancient Stone Circle) ----------
+// ---------- Sage's Grove (Cohesive Weathered Ancient Stone Circle + Rigged KayKit Sage) ----------
 function SageGrove() {
+  const motion = useRef({ speed: 0, air: false });
+  const sageHero = useMemo(() => ({ name: 'Sage', model: 'mage', cape: 'traveler_cape' }), []);
   return (
     <group position={[-6, 0, 2]}>
       <mesh position={[0, 0.07, 0]} receiveShadow>
@@ -555,12 +553,12 @@ function SageGrove() {
         <mesh position={[1.35, 1.25, 0]} castShadow><boxGeometry args={[0.45, 2.5, 0.45]} /><meshStandardMaterial color="#9c9689" roughness={0.92} /></mesh>
         <mesh position={[0, 2.55, 0]} castShadow><boxGeometry args={[3.4, 0.42, 0.52]} /><meshStandardMaterial color="#8a8477" roughness={0.92} /></mesh>
       </group>
-      {/* Sage NPC */}
-      <mesh position={[0, 0.65, 0]} castShadow><coneGeometry args={[0.44, 1.15, 16]} /><meshStandardMaterial color="#5b52c9" roughness={0.76} /></mesh>
-      <mesh position={[0, 1.38, 0]} castShadow><sphereGeometry args={[0.26, 16, 16]} /><meshStandardMaterial color="#e8be8c" roughness={0.6} /></mesh>
-      <mesh position={[0, 1.15, 0.18]}><coneGeometry args={[0.15, 0.4, 12]} /><meshStandardMaterial color="#f5f3ef" roughness={0.85} /></mesh>
-      <pointLight position={[0, 2.0, 0]} color="#a78bfa" intensity={2.8} distance={7} />
-      <Html zIndexRange={[3, 0]} position={[0, 2.1, 0]} center>
+      {/* Rigged KayKit Sage NPC */}
+      <group position={[0, 0.14, 0]} rotation={[0, 0.35, 0]}>
+        <KayKitBody hero={sageHero} motion={motion} scaleOverride={[0.8, 0.9, 0.8]} weaponFileOverride="staff" />
+      </group>
+      <pointLight position={[0, 2.2, 0]} color="#a78bfa" intensity={2.8} distance={7} />
+      <Html zIndexRange={[3, 0]} position={[0, 2.6, 0]} center>
         <div className="world-tag sage-tag">🧘 Sage · Meditation Grove</div>
       </Html>
     </group>
