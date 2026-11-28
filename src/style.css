@@ -1231,4 +1231,11 @@ button.ghost:hover { border-color: var(--accent); color: var(--accent); filter: 
   .picker-emblem { width: 38px; height: 38px; }
   .biome { padding: 13px; gap: 8px; }
   .rpg-stat-grid { grid-template-columns: 1fr; }
+
+  /* Eliminate expensive live backdrop-filter blur passes over the 3D WebGL canvas on smartphones */
+  .unit-frame, .rpg-icon-btn, .minimap-wrap, .hotbar, .chat-card, .chat-fab,
+  .town-joy, .scrim, .boss-bar, .me-card, .party, .pick-wrap, .controls-strip, .intro-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }

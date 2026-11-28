@@ -890,9 +890,9 @@ function App() {
     <>
       <Canvas
         shadows
-        dpr={[1, 1.5]}
+        dpr={isMobile ? 1 : [1, 1.5]}
         camera={{ position: [0, 14, 24], fov: 46 }}
-        gl={{ toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
+        gl={{ powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.06 }}
       >
         {inDungeon ? (
           <DungeonArena
@@ -902,6 +902,7 @@ function App() {
             dirRef={dungeonDirRef}
             yawRef={dungeonYawRef}
             onAttack={(aim) => dungeonRoom.send('attack', aim)}
+            mobile={isMobile}
           />
         ) : (
           <TownWorld
@@ -914,9 +915,10 @@ function App() {
             yawRef={yawRef}
             localControl={localControl}
             introStep={introStep}
+            mobile={isMobile}
           />
         )}
-        <PostFx />
+        {!isMobile && <PostFx />}
       </Canvas>
       {room && !inDungeon && <ChatBox room={room} mobile={isMobile} />}
       {!room ? (

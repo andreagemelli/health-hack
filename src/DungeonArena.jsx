@@ -628,7 +628,7 @@ function AimReticle({ aimRef, myPosRef, color = '#ffd166' }) {
   );
 }
 
-export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack }) {
+export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack, mobile = false }) {
   const theme = BIOME_THEMES[state.biome] || BIOME_THEMES.crypt;
   const myPosRef = useRef({ x: 0, y: 0, z: 2.5 });
   const aimRef = useRef({ x: 0, z: 0, active: false });
@@ -691,7 +691,7 @@ export function DungeonArena({ state, myId, looks = {}, dirRef, yawRef, onAttack
         intensity={theme.sun[1]}
         color={theme.sun[0]}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={mobile ? [512, 512] : [2048, 2048]}
         shadow-camera-left={-24}
         shadow-camera-right={24}
         shadow-camera-top={24}
