@@ -510,6 +510,7 @@ kbd { font: 700 0.65rem/1 ui-monospace, monospace; padding: 2px 5px; border-radi
 .tile b { font-size: 1.5rem; color: var(--gold); line-height: 1.1; }
 .tile small { letter-spacing: 0.12em; font-weight: 800; opacity: 0.7; font-size: 0.68rem; }
 .tile .bar { width: 100%; margin-top: 5px; height: 6px; }
+
 /* Dungeon HUD in the town layout */
 .dungeon-panel { align-items: stretch; min-width: 132px; gap: 6px; padding: 9px 11px; }
 .dungeon-wave { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: #eef2ff; font-size: 0.78rem; }

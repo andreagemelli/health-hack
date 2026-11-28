@@ -3,6 +3,7 @@ import { schema, t, MapSchema } from '@colyseus/schema';
 import { verifyToken } from './auth.js';
 import { profiles } from './profile.js';
 import { UPGRADES } from './upgrades.js';
+import { deriveHeroStats } from './stats.js';
 
 export { UPGRADES };
 
@@ -214,11 +215,9 @@ export class DungeonRoom extends Room {
     const color = /^#[0-9a-f]{6}$/i.test(options.color) ? options.color : '#6fa8dc';
     const code = String(options.code || '').toUpperCase();
     const prof = code ? profiles.get(code) : null;
-    const attrs = prof?.hero?.attributes || {};
     const level = prof?.hero?.level ?? 1;
-    const maxHp = 100 + (attrs.constitution || 0) * 15;
-    const damage = 18 + (attrs.strength || 0) * 3 + (attrs.dexterity || 0) * 2;
-    const speed = 6.5 + Math.min(3, (attrs.dexterity || 0) * 0.25);
+    const derived = deriveHeroStats(prof?.hero || {});
+    const { maxHp, damage, speed, crit, fireDelay, pierce, abilityCd, startShield } = derived;
 
     const angle = Math.random() * Math.PI * 2;
     const spawn = resolveArenaPos(Math.cos(angle) * 2.4, Math.sin(angle) * 2.4, this.biomeCfg.pillars);
@@ -229,9 +228,9 @@ export class DungeonRoom extends Room {
       z: spawn.z,
       hp: maxHp,
       maxHp,
-      shield: 0,
+      shield: startShield,
       cooldown: 0,
-      abilityCd: 5,
+      abilityCd,
       // Joining a run that is already lost: wait for the restart instead of being thrown in alone.
       alive: this.state.status !== 'gameover',
       revive: 0,
@@ -239,15 +238,15 @@ export class DungeonRoom extends Room {
       damage,
       speed,
       multishot: 1,
-      fireDelay: BASE_FIRE_DELAY,
-      crit: 0.05,
-      pierce: 0,
+      fireDelay,
+      crit,
+      pierce,
       kills: 0,
       dealt: 0,
       upgrades: '',
       choices: '',
     });
-    this.baseStats.set(client.sessionId, { maxHp, damage, speed });
+    this.baseStats.set(client.sessionId, derived);
     this.state.heroes.set(client.sessionId, hero);
     // Joining mid-intermission: offer the same pick everyone else is choosing from.
     if (this.state.status === 'intermission') this.rollFor(hero);
@@ -291,20 +290,20 @@ export class DungeonRoom extends Room {
     this.owners.clear();
     this.lootTtl.clear();
     this.state.heroes.forEach((h, id) => {
-      const base = this.baseStats.get(id) || { maxHp: h.maxHp, damage: h.damage, speed: h.speed };
+      const base = this.baseStats.get(id) || deriveHeroStats();
       h.maxHp = base.maxHp;
       h.damage = base.damage;
       h.speed = base.speed;
       h.hp = h.maxHp;
-      h.shield = 0;
+      h.shield = base.startShield || 0;
       h.cooldown = 0;
-      h.abilityCd = 5;
+      h.abilityCd = base.abilityCd || 5;
       h.alive = true;
       h.revive = 0;
       h.multishot = 1;
-      h.fireDelay = BASE_FIRE_DELAY;
-      h.crit = 0.05;
-      h.pierce = 0;
+      h.fireDelay = base.fireDelay || BASE_FIRE_DELAY;
+      h.crit = base.crit ?? 0.05;
+      h.pierce = base.pierce || 0;
       h.kills = 0;
       h.dealt = 0;
       h.upgrades = '';
@@ -354,8 +353,9 @@ export class DungeonRoom extends Room {
   castDash(sessionId) {
     const hero = this.state.heroes.get(sessionId);
     if (!hero || !hero.alive || this.state.status !== 'active') return false;
+    const base = this.baseStats.get(sessionId) || deriveHeroStats();
     const now = Date.now();
-    if (now - (this.dashTimes.get(sessionId) ?? 0) < 2000) return false;
+    if (now - (this.dashTimes.get(sessionId) ?? 0) < (base.dashCdMs || 2000)) return false;
     this.dashTimes.set(sessionId, now);
     const inp = this.inputs.get(sessionId) || { dx: 0, dz: 0 };
     const mag = Math.hypot(inp.dx, inp.dz);
@@ -370,13 +370,16 @@ export class DungeonRoom extends Room {
   castAbility(sessionId) {
     const hero = this.state.heroes.get(sessionId);
     if (!hero || !hero.alive || hero.cooldown > 0 || this.state.status !== 'active') return false;
+    const base = this.baseStats.get(sessionId) || deriveHeroStats();
     hero.cooldown = hero.abilityCd || 5;
-    hero.shield = Math.min(60, hero.shield + 25);
+    hero.shield = Math.min(80, hero.shield + (base.novaShield || 25));
+    const partyHeal = base.novaHeal || 15;
     this.state.heroes.forEach((h) => {
-      if (h.alive) h.hp = Math.min(h.maxHp, h.hp + 15);
+      if (h.alive) h.hp = Math.min(h.maxHp, h.hp + partyHeal);
     });
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
+    const shots = base.novaShots || 8;
+    for (let i = 0; i < shots; i++) {
+      const a = (i / shots) * Math.PI * 2;
       this.spawnProjectile(hero.x, hero.z, Math.cos(a) * PROJ_SPEED, Math.sin(a) * PROJ_SPEED, false, '#ffd166', hero.damage, hero.pierce, sessionId);
     }
     this.emit({ t: 'nova', id: sessionId, x: hero.x, z: hero.z });
@@ -497,15 +500,18 @@ export class DungeonRoom extends Room {
     });
   }
 
-  // Allies stand next to a downed Hero to bring them back: co-op, not grind.
+  // Allies stand next to a downed Hero to bring them back: co-op, not grind. Charisma speeds up revives.
   tickRevives(dt) {
     this.state.heroes.forEach((down, id) => {
       if (down.alive) return;
-      let helped = false;
-      this.state.heroes.forEach((h) => {
-        if (h.alive && Math.hypot(h.x - down.x, h.z - down.z) < REVIVE_RANGE) helped = true;
+      let bestRate = 0;
+      this.state.heroes.forEach((h, hid) => {
+        if (h.alive && Math.hypot(h.x - down.x, h.z - down.z) < REVIVE_RANGE) {
+          const rate = this.baseStats.get(hid)?.reviveRate || 1;
+          if (rate > bestRate) bestRate = rate;
+        }
       });
-      down.revive = helped ? Math.min(1, down.revive + dt / REVIVE_TIME) : Math.max(0, down.revive - dt / (REVIVE_TIME * 2));
+      down.revive = bestRate > 0 ? Math.min(1, down.revive + (dt * bestRate) / REVIVE_TIME) : Math.max(0, down.revive - dt / (REVIVE_TIME * 2));
       if (down.revive >= 1) {
         down.alive = true;
         down.revive = 0;
@@ -538,7 +544,8 @@ export class DungeonRoom extends Room {
       });
       if (!best) return;
       if (bestD < 0.9) {
-        best.hp = Math.min(best.maxHp, best.hp + 25);
+        const orbHeal = this.baseStats.get(bestId)?.healOrb || 25;
+        best.hp = Math.min(best.maxHp, best.hp + orbHeal);
         this.state.loot.delete(lid);
         this.lootTtl.delete(lid);
         this.emit({ t: 'loot', id: bestId, k: l.kind, x: l.x, z: l.z });
@@ -579,7 +586,8 @@ export class DungeonRoom extends Room {
       if (!h.alive) this.emit({ t: 'revive', id, x: h.x, z: h.z });
       h.alive = true;
       h.revive = 0;
-      h.hp = Math.min(h.maxHp, Math.max(h.hp, 40) + 25);
+      const bonus = this.baseStats.get(id)?.waveHealBonus || 0;
+      h.hp = Math.min(h.maxHp, Math.max(h.hp, 40) + 25 + bonus);
     });
     this.emit({ t: 'clear', w: this.state.wave });
     this.rollChoices();
